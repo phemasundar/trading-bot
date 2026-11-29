@@ -15,7 +15,9 @@ public class ConfigControllerTest {
     @BeforeMethod
     public void setup() {
         ConfigController configController = new ConfigController();
-        mockMvc = MockMvcBuilders.standaloneSetup(configController).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(configController)
+                .setControllerAdvice(new GlobalApiExceptionHandler())
+                .build();
     }
 
     @Test

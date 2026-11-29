@@ -3,17 +3,26 @@ package com.hemasundar.options.strategies;
 import com.hemasundar.apis.FinnHubAPIs;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.cache.PriceHistoryCache;
+import com.hemasundar.cache.TechnicalIndicatorCache;
+import com.hemasundar.dto.ExecutionLogEntry;
+import com.hemasundar.options.expectedmove.ExpectedMoveCalculator;
+import com.hemasundar.options.expectedmove.ExpectedMoveResult;
+import com.hemasundar.options.expectedmove.ExpectedMoveTier;
 import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.OptionsStrategyFilter;
+import com.hemasundar.options.models.TradeLeg;
 import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.pojos.EarningsCalendarResponse;
-import com.hemasundar.pojos.PriceHistoryResponse;
-import com.hemasundar.utils.VolatilityCalculator;
+import com.hemasundar.services.FilterLogStore;
+import com.hemasundar.services.SupabaseService;
+import com.hemasundar.technical.TechnicalScreener;
+import com.hemasundar.utils.MathExpressionParser;
+import com.hemasundar.utils.StrategyTestUtils;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -22,10 +31,10 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-import static org.testng.Assert.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import static org.testng.Assert.*;
 
 public class AbstractTradingStrategyTest {
 
@@ -95,6 +104,18 @@ public class AbstractTradingStrategyTest {
 
     // Dummy concrete core model
     private static class DummyTrade implements TradeSetup {
+        private ExpectedMoveResult expectedMove;
+
+        @Override
+        public ExpectedMoveResult getExpectedMove() {
+            return expectedMove;
+        }
+
+        @Override
+        public void setExpectedMove(ExpectedMoveResult expectedMove) {
+            this.expectedMove = expectedMove;
+        }
+
         @Override
         public double getNetCredit() {
             return 0;
@@ -443,4 +464,77 @@ public class AbstractTradingStrategyTest {
         assertEquals(trades.size(), 1); // fail-open allows the trade
     }
 
+    @Test
+    public void testIvAndDteAndExpectedMoveAndStrategyNameBranches() throws Exception {
+        FilterLogStore.getInstance().clear();
+        TechnicalIndicatorCache.getInstance().clear();
+
+        SupabaseService supabase = mock(SupabaseService.class);
+        when(supabase.getIVRank("AAPL")).thenReturn(55.0);
+        when(supabase.getIVPercentile("AAPL")).thenReturn(85.0);
+        when(supabase.getCurrentIV("AAPL")).thenReturn(30.0);
+
+        TechnicalIndicatorCache.getInstance().put("AAPL", TechnicalScreener.ScreeningResult.builder()
+                .symbol("AAPL")
+                .historicalVolatilityRank(40.0)
+                .currentIV(30.0)
+                .build());
+
+        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, ThinkOrSwimAPIs, supabase);
+        ExpectedMoveCalculator mockEmCalc = mock(ExpectedMoveCalculator.class);
+        when(mockEmCalc.calculateExpectedMoveWaterfall(any(), any(), any(), any(), any()))
+                .thenReturn(ExpectedMoveResult.builder()
+                        .valid(true)
+                        .lowerBound(140.0)
+                        .upperBound(160.0)
+                        .tierUsed(ExpectedMoveTier.TIER_2_ATM_STRADDLE)
+                        .reason("ok")
+                        .build());
+        customStrategy.setExpectedMoveCalculator(mockEmCalc);
+
+        OptionChainResponse chain = StrategyTestUtils.createMockChain("AAPL", 150.0);
+        StrategyTestUtils.addOption(chain, "2026-01-02", 30, 150.0, 4.9, 5.0, 0.5, false);
+
+        OptionsStrategyFilter filter = new OptionsStrategyFilter();
+        filter.setStrategyId("Custom Strategy ID");
+        filter.setMinIVRank(20.0);
+        filter.setMaxIVRank(80.0);
+        filter.setMinIVPercentile(20.0);
+        filter.setMaxIVPercentile(90.0);
+        filter.setTargetDTE(30);
+        filter.setFilterExpressions(MathExpressionParser.parseRules(List.of(
+                "DTE >= 20",
+                "IV_RANK >= 50",
+                "IV_PERCENTILE >= HV_RANK",
+                "CURRENT_IV >= 20",
+                "MAX_LOSS <= 1000")));
+
+        assertEquals(customStrategy.getStrategyName(filter), "Custom Strategy ID");
+        List<TradeSetup> trades = customStrategy.findTrades(chain, filter);
+        assertEquals(trades.size(), 1);
+        assertNotNull(trades.get(0).getExpectedMove());
+
+        // Test IV Percentile rejection and IllegalStateException propagation
+        OptionsStrategyFilter failPerc = new OptionsStrategyFilter();
+        failPerc.setMinIVPercentile(95.0);
+        assertTrue(customStrategy.findTrades(chain, failPerc).isEmpty());
+
+        when(supabase.getIVRank("AAPL")).thenThrow(new IllegalStateException("missing iv-min-records"));
+        assertThrows(IllegalStateException.class, () -> customStrategy.resolveIVRank("AAPL"));
+        when(supabase.getIVPercentile("AAPL")).thenThrow(new IllegalStateException("missing iv-min-records"));
+        assertThrows(IllegalStateException.class, () -> customStrategy.resolveIVPercentile("AAPL"));
+        when(supabase.getCurrentIV("AAPL")).thenThrow(new IllegalStateException("missing iv-min-records"));
+        assertThrows(IllegalStateException.class, () -> customStrategy.resolveCurrentIV("AAPL"));
+
+        // Runtime exceptions fail-open gracefully (doThrow avoids re-evaluating prior stub inside when())
+        doThrow(new RuntimeException("transient")).when(supabase).getIVRank("AAPL");
+        assertNull(customStrategy.resolveIVRank("AAPL"));
+        doThrow(new RuntimeException("transient")).when(supabase).getIVPercentile("AAPL");
+        assertNull(customStrategy.resolveIVPercentile("AAPL"));
+        doThrow(new RuntimeException("transient")).when(supabase).getCurrentIV("AAPL");
+        assertNull(customStrategy.resolveCurrentIV("AAPL"));
+
+        assertNull(customStrategy.resolveExpectedMove(null, "2026-01-02"));
+        assertNull(customStrategy.resolveExpectedMove(chain, ""));
+    }
 }

@@ -28,41 +28,49 @@ public class SecuritiesFilterConfig {
 
     private FilterSettings filters;
 
+    /** Returns whitelisted SMA lookback periods from {@code securities-filters.yml}. */
     public List<Integer> getAllowedSmaPeriods() {
         return filters != null && filters.getMovingAverages() != null && filters.getMovingAverages().getPeriods() != null
                 ? filters.getMovingAverages().getPeriods() : Collections.emptyList();
     }
 
+    /** Returns whitelisted EMA lookback periods from {@code securities-filters.yml}. */
     public List<Integer> getAllowedEmaPeriods() {
         return filters != null && filters.getExponentialMovingAverages() != null && filters.getExponentialMovingAverages().getPeriods() != null
                 ? filters.getExponentialMovingAverages().getPeriods() : Collections.emptyList();
     }
 
+    /** Returns whitelisted Volume SMA lookback periods from {@code securities-filters.yml}. */
     public List<Integer> getAllowedVolumeSmaPeriods() {
         return filters != null && filters.getVolume() != null && filters.getVolume().getSmaPeriods() != null
                 ? filters.getVolume().getSmaPeriods() : Collections.emptyList();
     }
 
+    /** Returns whitelisted High/Drop lookback periods from {@code securities-filters.yml}. */
     public List<Integer> getAllowedHighPeriods() {
         return filters != null && filters.getHighs() != null && filters.getHighs().getPeriods() != null
                 ? filters.getHighs().getPeriods() : Collections.emptyList();
     }
 
+    /** Returns whitelisted RSI periods from {@code securities-filters.yml}. */
     public List<Integer> getAllowedRsiPeriods() {
         return filters != null && filters.getRsi() != null
                 ? filters.getRsi().getAllowedPeriods() : Collections.emptyList();
     }
 
+    /** Returns whitelisted Bollinger Band periods from {@code securities-filters.yml}. */
     public List<Integer> getAllowedBollingerPeriods() {
         return filters != null && filters.getBollinger() != null
                 ? filters.getBollinger().getAllowedPeriods() : Collections.emptyList();
     }
 
+    /** Returns whitelisted ATR periods from {@code securities-filters.yml}. */
     public List<Integer> getAllowedAtrPeriods() {
         return filters != null && filters.getVolatility() != null
                 ? filters.getVolatility().getAllowedAtrPeriods() : Collections.emptyList();
     }
 
+    /** Returns whitelisted Historical Volatility periods from {@code securities-filters.yml}. */
     public List<Integer> getAllowedHvPeriods() {
         return filters != null && filters.getVolatility() != null
                 ? filters.getVolatility().getAllowedHvPeriods() : Collections.emptyList();

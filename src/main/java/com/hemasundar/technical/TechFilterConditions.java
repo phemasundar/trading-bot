@@ -2,6 +2,7 @@ package com.hemasundar.technical;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.apache.commons.collections4.CollectionUtils;
 import java.util.List;
 import java.util.ArrayList;
 
@@ -75,7 +76,7 @@ public class TechFilterConditions {
         if (bollingerCondition != null) {
             sb.append("BB: ").append(bollingerCondition.name()).append(" | ");
         }
-        if (filterExpressions != null && !filterExpressions.isEmpty()) {
+        if (CollectionUtils.isNotEmpty(filterExpressions)) {
             for (MathExpression expression : filterExpressions) {
                 sb.append(expression.toString()).append(" | ");
             }

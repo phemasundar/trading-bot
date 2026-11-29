@@ -1,11 +1,17 @@
 package com.hemasundar.jobs;
 
 import com.hemasundar.config.properties.JobConfig;
+import com.hemasundar.utils.SchwabTokenGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+/**
+ * Boot-time {@link CommandLineRunner} that executes standalone scheduled jobs
+ * ({@code IV_DATA}, {@code SCREENER}, or {@code GENERATE_TOKEN}) when {@code app.job.name}
+ * is configured to a value other than {@code NONE}.
+ */
 @Component
 @Log4j2
 @RequiredArgsConstructor
@@ -14,7 +20,7 @@ public class ScheduledJobRunner implements CommandLineRunner {
     private final JobConfig jobConfig;
     private final IVDataJobService ivDataJobService;
     private final ScreenerJobService screenerJobService;
-    private final com.hemasundar.utils.SchwabTokenGenerator schwabTokenGenerator;
+    private final SchwabTokenGenerator schwabTokenGenerator;
 
     @Override
     public void run(String... args) throws Exception {

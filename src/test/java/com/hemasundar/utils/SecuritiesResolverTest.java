@@ -1,5 +1,6 @@
 package com.hemasundar.utils;
 
+import com.hemasundar.dto.SecuritiesGroupDto;
 import com.hemasundar.pojos.Securities;
 import com.hemasundar.technical.SecuritiesFilterConfig;
 import org.mockito.MockedStatic;
@@ -10,6 +11,7 @@ import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -127,5 +129,44 @@ public class SecuritiesResolverTest {
         assertNotNull(config.getFilters());
         assertTrue(config.getFilters().getRsi().isEnabled());
         assertEquals(config.getFilters().getRsi().getPeriod(), 14);
+    }
+
+    @Test
+    public void testResolveSymbols_StaticDynamicInlineAndMissing() throws IOException {
+        WikipediaSecuritiesFetcher mockWiki = mock(WikipediaSecuritiesFetcher.class);
+        when(mockWiki.fetch("SPY")).thenReturn(List.of("AAPL", "MSFT"));
+        when(mockWiki.fetch("QQQ")).thenReturn(List.of("NVDA"));
+
+        Map<String, List<String>> staticMap = Map.of(
+                "portfolio", List.of("GOOG"),
+                "emptygroup", Collections.emptyList()
+        );
+        SecuritiesResolver withWiki = new SecuritiesResolver(mockWiki);
+
+        List<String> resolved = withWiki.resolveTargetSymbols(
+                "PORTFOLIO, emptygroup, SPY, QQQ, unknownKey, ", " tsla , aapl , ", staticMap, null);
+
+        assertEquals(resolved, List.of("GOOG", "AAPL", "MSFT", "NVDA", "TSLA"));
+        verify(mockWiki).fetch("SPY");
+        verify(mockWiki).fetch("QQQ");
+
+        List<String> inlineOnly = resolver.resolveTargetSymbols("", " amd , nvda ");
+        assertEquals(inlineOnly, List.of("AMD", "NVDA"));
+
+        String mockYaml = "securities:\n  - AAPL";
+        when(FilePaths.readResource(anyString())).thenReturn(mockYaml);
+        when(JavaUtils.convertYamlToPojo(eq(mockYaml), eq(Securities.class)))
+                .thenReturn(new Securities(List.of("AAPL")));
+        List<String> loaded = resolver.resolveTargetSymbols("portfolio", "msft");
+        assertEquals(loaded, List.of("AAPL", "MSFT"));
+    }
+
+    @Test
+    public void testLoadSecuritiesGroups_DiscoversClasspathYamlFiles() throws IOException {
+        when(JavaUtils.convertYamlToPojo(anyString(), eq(Securities.class))).thenCallRealMethod();
+        List<SecuritiesGroupDto> groups = resolver.loadSecuritiesGroups();
+        assertNotNull(groups);
+        assertFalse(groups.isEmpty(), "Expected classpath securities/*.yaml groups to be discovered");
+        assertTrue(groups.stream().allMatch(g -> g.getId() != null && g.getDisplayName() != null));
     }
 }

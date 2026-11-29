@@ -7,7 +7,8 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "jest"
+    "test": "jest",
+    "test:e2e": "playwright test"
   },
   "repository": {
     "type": "git",
@@ -22,6 +23,8 @@
   },
   "homepage": "https://github.com/phemasundar/trading-bot#readme",
   "devDependencies": {
+    "@babel/preset-env": "^7.29.14",
+    "@playwright/test": "^1.65.1",
     "jest": "^30.4.2",
     "jest-environment-jsdom": "^30.4.1"
   }

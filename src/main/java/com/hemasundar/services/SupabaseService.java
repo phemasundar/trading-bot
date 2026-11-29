@@ -1,5 +1,7 @@
 package com.hemasundar.services;
 
+import com.hemasundar.dto.ScreenerExecutionResult;
+import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.supabase.*;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
@@ -145,14 +147,14 @@ public class SupabaseService {
     /**
      * Saves or updates the latest result for a single strategy.
      */
-    public void saveStrategyResult(com.hemasundar.dto.StrategyResult result) throws IOException {
+    public void saveStrategyResult(StrategyResult result) throws IOException {
         strategyResultRepository.saveStrategyResult(result);
     }
 
     /**
      * Retrieves all latest strategy results from Supabase.
      */
-    public java.util.List<com.hemasundar.dto.StrategyResult> getAllLatestStrategyResults() throws IOException {
+    public List<StrategyResult> getAllLatestStrategyResults() throws IOException {
         return strategyResultRepository.getAllLatestStrategyResults();
     }
 
@@ -161,14 +163,14 @@ public class SupabaseService {
     /**
      * Saves or updates the latest result for a single technical screener.
      */
-    public void saveScreenerResult(com.hemasundar.dto.ScreenerExecutionResult result) throws IOException {
+    public void saveScreenerResult(ScreenerExecutionResult result) throws IOException {
         screenerResultRepository.saveScreenerResult(result);
     }
 
     /**
      * Retrieves all latest screener results from Supabase.
      */
-    public java.util.List<com.hemasundar.dto.ScreenerExecutionResult> getAllLatestScreenerResults() throws IOException {
+    public List<ScreenerExecutionResult> getAllLatestScreenerResults() throws IOException {
         return screenerResultRepository.getAllLatestScreenerResults();
     }
 
@@ -177,23 +179,23 @@ public class SupabaseService {
     /**
      * Saves a custom execution result to the dedicated table.
      */
-    public void saveCustomExecutionResult(com.hemasundar.dto.StrategyResult result,
-            java.util.List<String> securities) throws IOException {
+    public void saveCustomExecutionResult(StrategyResult result,
+            List<String> securities) throws IOException {
         customExecutionRepository.saveCustomExecutionResult(result, securities);
     }
 
     /**
      * Updates an existing custom execution result in Supabase by its database ID.
      */
-    public void updateCustomExecutionResult(Long id, com.hemasundar.dto.StrategyResult result,
-            java.util.List<String> securities) throws IOException {
+    public void updateCustomExecutionResult(Long id, StrategyResult result,
+            List<String> securities) throws IOException {
         customExecutionRepository.updateCustomExecutionResult(id, result, securities);
     }
 
     /**
      * Retrieves the most recent custom execution results.
      */
-    public java.util.List<com.hemasundar.dto.StrategyResult> getRecentCustomExecutions(int limit) throws IOException {
+    public List<StrategyResult> getRecentCustomExecutions(int limit) throws IOException {
         return customExecutionRepository.getRecentCustomExecutions(limit);
     }
 
@@ -210,23 +212,23 @@ public class SupabaseService {
      * Saves a custom screener execution result to the dedicated table,
      * including the original request parameters for the "Load Filters" feature.
      */
-    public void saveCustomScreenerResult(com.hemasundar.dto.ScreenerExecutionResult result,
-            java.util.List<String> securities, java.util.Map<String, Object> requestParams) throws IOException {
+    public void saveCustomScreenerResult(ScreenerExecutionResult result,
+            List<String> securities, Map<String, Object> requestParams) throws IOException {
         customScreenerRepository.saveCustomScreenerResult(result, securities, requestParams);
     }
 
     /**
      * Updates an existing custom screener execution result in Supabase by its database ID.
      */
-    public void updateCustomScreenerResult(Long id, com.hemasundar.dto.ScreenerExecutionResult result,
-            java.util.List<String> securities, java.util.Map<String, Object> requestParams) throws IOException {
+    public void updateCustomScreenerResult(Long id, ScreenerExecutionResult result,
+            List<String> securities, Map<String, Object> requestParams) throws IOException {
         customScreenerRepository.updateCustomScreenerResult(id, result, securities, requestParams);
     }
 
     /**
      * Retrieves the most recent custom screener execution results.
      */
-    public java.util.List<com.hemasundar.dto.ScreenerExecutionResult> getRecentCustomScreenerExecutions(int limit) throws IOException {
+    public List<ScreenerExecutionResult> getRecentCustomScreenerExecutions(int limit) throws IOException {
         return customScreenerRepository.getRecentCustomScreenerExecutions(limit);
     }
 

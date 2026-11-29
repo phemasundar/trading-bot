@@ -241,6 +241,13 @@ public class OptionFilterValueResolver {
         return isSupportedTradeVariable(normalized) || isSupportedLegVariable(normalized);
     }
 
+    /**
+     * Returns {@code true} if {@code prefix} identifies a supported strategy leg prefix
+     * such as {@code SHORT_LEG}, {@code PUT_SHORT}, or {@code LEG1}.
+     *
+     * @param prefix leg prefix token before the dot in dotted filter expressions
+     * @return {@code true} if recognized as a supported leg prefix
+     */
     public static boolean isSupportedLegPrefix(String prefix) {
         if (StringUtils.isBlank(prefix)) return false;
         String clean = prefix.replace("_", "").toUpperCase();
@@ -256,6 +263,13 @@ public class OptionFilterValueResolver {
                clean.equals("LEG4");
     }
 
+    /**
+     * Returns {@code true} if {@code var} is a recognized option-leg metric variable
+     * such as {@code DELTA}, {@code MARK}, {@code OPEN_INTEREST}, or {@code IV}.
+     *
+     * @param var variable name to check
+     * @return {@code true} if valid at option-leg scope
+     */
     public static boolean isSupportedLegVariable(String var) {
         if (StringUtils.isBlank(var)) return false;
         return switch (var.trim().toUpperCase()) {
@@ -284,6 +298,13 @@ public class OptionFilterValueResolver {
         };
     }
 
+    /**
+     * Returns {@code true} if {@code var} is a supported trade-level metric variable,
+     * including risk/return, breakeven, and Expected Move variables.
+     *
+     * @param var variable name to check
+     * @return {@code true} if valid at trade scope
+     */
     public static boolean isSupportedTradeVariable(String var) {
         if (StringUtils.isBlank(var)) return false;
         String upper = var.trim().toUpperCase();

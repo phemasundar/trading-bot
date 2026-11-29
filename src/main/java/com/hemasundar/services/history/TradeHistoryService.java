@@ -2,12 +2,17 @@ package com.hemasundar.services.history;
 
 import com.hemasundar.dto.Trade;
 import com.hemasundar.services.supabase.TradeHistoryRepository;
+import com.hemasundar.utils.TradeHashUtil;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -15,6 +20,7 @@ import java.util.stream.Collectors;
  */
 @Log4j2
 @Service
+@RequiredArgsConstructor
 public class TradeHistoryService {
 
     private final TradeHistoryRepository tradeHistoryRepository;
@@ -22,11 +28,6 @@ public class TradeHistoryService {
 
     @Value("${trading.history.enabled:true}")
     private boolean historyEnabled;
-
-    public TradeHistoryService(TradeHistoryRepository tradeHistoryRepository, TradeSimilarityCondition similarityCondition) {
-        this.tradeHistoryRepository = tradeHistoryRepository;
-        this.similarityCondition = similarityCondition;
-    }
 
     /**
      * Finds historical trades similar to a target trade.
@@ -42,7 +43,7 @@ public class TradeHistoryService {
             return Collections.emptyList();
         }
 
-        if (targetTrade == null || targetTrade.getSymbol() == null || targetTrade.getSymbol().isBlank()) {
+        if (targetTrade == null || StringUtils.isBlank(targetTrade.getSymbol())) {
             return Collections.emptyList();
         }
 
@@ -52,12 +53,12 @@ public class TradeHistoryService {
                     targetTrade.getSymbol(), strategyId, fetchLimit);
 
             int maxResults = limit > 0 ? limit : 20;
-            java.util.Set<String> seenTradeKeys = new java.util.HashSet<>();
+            Set<String> seenTradeKeys = new HashSet<>();
             return candidates.stream()
                     .filter(candidate -> similarityCondition.isSimilar(targetTrade, candidate))
                     .filter(candidate -> {
-                        String date = candidate.getFoundDate() != null ? candidate.getFoundDate() : "";
-                        String key = date + ":" + com.hemasundar.utils.TradeHashUtil.generateTradeHash("", candidate, date);
+                        String date = StringUtils.defaultString(candidate.getFoundDate());
+                        String key = date + ":" + TradeHashUtil.generateTradeHash("", candidate, date);
                         return seenTradeKeys.add(key);
                     })
                     .limit(maxResults)

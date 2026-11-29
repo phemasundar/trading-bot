@@ -17,18 +17,28 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiConsumer;
-
+import com.hemasundar.cache.TechnicalIndicatorCache;
 import com.hemasundar.options.strategies.FilterStage;
 import com.hemasundar.services.FilterLogStore;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.collections4.MapUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
+import org.ta4j.core.indicators.SMAIndicator;
+import org.ta4j.core.indicators.helpers.HighestValueIndicator;
+import org.ta4j.core.indicators.helpers.VolumeIndicator;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+
+import org.ta4j.core.indicators.helpers.HighPriceIndicator;
 
 /**
  * Technical stock screener that filters stocks based on technical criteria
@@ -36,7 +46,7 @@ import org.springframework.stereotype.Component;
  */
 @Log4j2
 @Component
-@lombok.RequiredArgsConstructor
+@RequiredArgsConstructor
 public class TechnicalScreener {
 
     private final ThinkOrSwimAPIs ThinkOrSwimAPIs;
@@ -192,7 +202,7 @@ public class TechnicalScreener {
 
             // Implied Volatility
             if (ivPercentile != null || ivRank != null || currentIV != null) {
-                java.util.List<String> ivParts = new java.util.ArrayList<>();
+                List<String> ivParts = new ArrayList<>();
                 if (ivPercentile != null) ivParts.add(String.format("Percentile: %.1f%%", ivPercentile));
                 if (ivRank != null) ivParts.add(String.format("Rank: %.1f%%", ivRank));
                 if (currentIV != null) ivParts.add(String.format("ATM: %.1f%%", currentIV));
@@ -304,7 +314,7 @@ public class TechnicalScreener {
                     return volumeMaValues.get(period);
                 }
             }
-            Integer highPeriod = extractHighPeriod(key);
+            Integer highPeriod = TechnicalIndicatorUtils.extractHighPeriod(key);
             if (highPeriod != null && highValues != null) {
                 if (key.startsWith("ATR_DROP_FROM_HIGH_")) {
                     if (atr != null && atr > 0) {
@@ -471,6 +481,16 @@ public class TechnicalScreener {
         return results;
     }
 
+    /**
+     * Screens {@code symbols} against technical indicators and fundamental conditions
+     * without attaching a screener log prefix.
+     *
+     * @param symbols               list of stock tickers to evaluate
+     * @param filterChain           technical indicator settings and filter expressions
+     * @param fundamentalConditions optional fundamental filter conditions (nullable)
+     * @param alertCallback         optional error notification callback
+     * @return list of matching {@link ScreeningResult} entries
+     */
     public List<ScreeningResult> screenStocks(
             List<String> symbols,
             TechnicalFilterChain filterChain,
@@ -480,12 +500,26 @@ public class TechnicalScreener {
     }
 
     /**
-     * Backward-compatible overload without fundamental conditions.
+     * Convenience overload without fundamental conditions or screener log prefix.
+     *
+     * @param symbols       list of stock tickers to evaluate
+     * @param filterChain   technical indicator settings and filter expressions
+     * @param alertCallback optional error notification callback
+     * @return list of matching {@link ScreeningResult} entries
      */
     public List<ScreeningResult> screenStocks(List<String> symbols, TechnicalFilterChain filterChain, BiConsumer<String, String> alertCallback) {
         return screenStocks(symbols, filterChain, null, alertCallback, null);
     }
 
+    /**
+     * Convenience overload without fundamental conditions.
+     *
+     * @param symbols       list of stock tickers to evaluate
+     * @param filterChain   technical indicator settings and filter expressions
+     * @param alertCallback optional error notification callback
+     * @param screenerName  optional screener label for filter logging
+     * @return list of matching {@link ScreeningResult} entries
+     */
     public List<ScreeningResult> screenStocks(
             List<String> symbols,
             TechnicalFilterChain filterChain,
@@ -499,7 +533,7 @@ public class TechnicalScreener {
      */
     public ScreeningResult analyzeStock(String symbol, TechnicalIndicators indicators, TechFilterConditions conditions) {
         // If a fully populated result is already in cache, use it immediately
-        ScreeningResult cachedResult = com.hemasundar.cache.TechnicalIndicatorCache.getInstance().get(symbol);
+        ScreeningResult cachedResult = TechnicalIndicatorCache.getInstance().get(symbol);
         if (cachedResult != null) {
             ScreeningResult.ScreeningResultBuilder builder = cachedResult.toBuilder();
             builder.allTechnicalIndicatorsSummary(cachedResult.getFormattedSummary());
@@ -518,7 +552,7 @@ public class TechnicalScreener {
             
             // Filter MAs
             if (indicators.getMaFilters() != null) {
-                java.util.Map<Integer, Double> filteredMa = new java.util.HashMap<>();
+                Map<Integer, Double> filteredMa = new HashMap<>();
                 for (Integer p : indicators.getMaFilters().keySet()) {
                     if (cachedResult.getMaValues() != null && cachedResult.getMaValues().containsKey(p)) {
                         filteredMa.put(p, cachedResult.getMaValues().get(p));
@@ -531,7 +565,7 @@ public class TechnicalScreener {
             
             // Filter EMAs
             if (indicators.getEmaFilters() != null) {
-                java.util.Map<Integer, Double> filteredEma = new java.util.HashMap<>();
+                Map<Integer, Double> filteredEma = new HashMap<>();
                 for (Integer p : indicators.getEmaFilters().keySet()) {
                     if (cachedResult.getEmaValues() != null && cachedResult.getEmaValues().containsKey(p)) {
                         filteredEma.put(p, cachedResult.getEmaValues().get(p));
@@ -620,7 +654,7 @@ public class TechnicalScreener {
 
         // Volume SMA calculation when any VOLUME_SMA<N> expression is configured
         if (conditions != null && conditions.getFilterExpressions() != null) {
-            java.util.Set<Integer> volumeSmaPeriods = new java.util.LinkedHashSet<>();
+            Set<Integer> volumeSmaPeriods = new LinkedHashSet<>();
             for (MathExpression expr : conditions.getFilterExpressions()) {
                 Integer p = extractVolumeSmaPeriod(expr.getLeftVariable());
                 if (p != null) {
@@ -632,10 +666,10 @@ public class TechnicalScreener {
                 }
             }
             if (!volumeSmaPeriods.isEmpty()) {
-                org.ta4j.core.indicators.helpers.VolumeIndicator volumeInd = new org.ta4j.core.indicators.helpers.VolumeIndicator(series);
+                VolumeIndicator volumeInd = new VolumeIndicator(series);
                 Map<Integer, Double> volumeMaValues = new HashMap<>();
                 for (Integer period : volumeSmaPeriods) {
-                    org.ta4j.core.indicators.SMAIndicator sma = new org.ta4j.core.indicators.SMAIndicator(volumeInd, period);
+                    SMAIndicator sma = new SMAIndicator(volumeInd, period);
                     double value = sma.getValue(series.getEndIndex()).doubleValue();
                     volumeMaValues.put(period, value);
                     if (period <= 20) {
@@ -648,22 +682,22 @@ public class TechnicalScreener {
                 builder.volumeMaValues(volumeMaValues);
             }
 
-            java.util.Set<Integer> highPeriods = new java.util.LinkedHashSet<>();
+            Set<Integer> highPeriods = new LinkedHashSet<>();
             for (MathExpression expr : conditions.getFilterExpressions()) {
-                Integer p = extractHighPeriod(expr.getLeftVariable());
+                Integer p = TechnicalIndicatorUtils.extractHighPeriod(expr.getLeftVariable());
                 if (p != null) {
                     highPeriods.add(p);
                 }
-                p = extractHighPeriod(expr.getRightVariable());
+                p = TechnicalIndicatorUtils.extractHighPeriod(expr.getRightVariable());
                 if (p != null) {
                     highPeriods.add(p);
                 }
             }
             if (!highPeriods.isEmpty()) {
-                org.ta4j.core.indicators.helpers.HighPriceIndicator highPrice = new org.ta4j.core.indicators.helpers.HighPriceIndicator(series);
+                HighPriceIndicator highPrice = new HighPriceIndicator(series);
                 Map<Integer, Double> highValuesMap = new HashMap<>();
                 for (Integer period : highPeriods) {
-                    org.ta4j.core.indicators.helpers.HighestValueIndicator highest = new org.ta4j.core.indicators.helpers.HighestValueIndicator(highPrice, period);
+                    HighestValueIndicator highest = new HighestValueIndicator(highPrice, period);
                     double value = highest.getValue(series.getEndIndex()).doubleValue();
                     highValuesMap.put(period, value);
                 }
@@ -716,56 +750,6 @@ public class TechnicalScreener {
             }
         }
         return null;
-    }
-
-    private static Integer extractHighPeriod(String variable) {
-        if (variable == null) {
-            return null;
-        }
-        String key = variable.trim().toUpperCase();
-        try {
-            if (key.startsWith("ATR_DROP_FROM_HIGH_")) {
-                String sub = key.substring(19);
-                if (sub.endsWith("D")) sub = sub.substring(0, sub.length() - 1);
-                return Integer.parseInt(sub);
-            }
-            if (key.startsWith("PRICE_DROP_FROM_HIGH_")) {
-                String sub = key.substring(21);
-                if (sub.endsWith("D")) sub = sub.substring(0, sub.length() - 1);
-                return Integer.parseInt(sub);
-            }
-            if (key.startsWith("HIGH_")) {
-                String sub = key.substring(5);
-                if (sub.endsWith("D")) sub = sub.substring(0, sub.length() - 1);
-                return Integer.parseInt(sub);
-            }
-            if (key.startsWith("HIGH")) {
-                return Integer.parseInt(key.substring(4));
-            }
-        } catch (NumberFormatException e) {
-            return null;
-        }
-        return null;
-    }
-
-    /**
-     * Checks if the screening result meets all technical filter conditions.
-     */
-    private boolean meetsAllCriteria(ScreeningResult result, TechFilterConditions conditions) {
-        return MathExpressionEvaluator.evaluateAll(conditions.getFilterExpressions(), result::getIndicatorValue);
-    }
-
-    /**
-     * Checks if the screening result meets all fundamental filter conditions
-     * (e.g. Market Cap). Returns true if {@code fundamentalConditions} is null
-     * or has no expressions.
-     */
-    private boolean meetsFundamentalCriteria(ScreeningResult result, FundamentalFilterConditions fundamentalConditions) {
-        if (fundamentalConditions == null) {
-            return true;
-        }
-        return MathExpressionEvaluator.evaluateAll(
-                fundamentalConditions.getFilterExpressions(), result::getIndicatorValue);
     }
 
     private String formatIndicatorExpressionDetails(MathExpression expr, ScreeningResult result) {

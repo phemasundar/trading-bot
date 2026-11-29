@@ -3,24 +3,17 @@ package com.hemasundar.technical;
 import com.hemasundar.pojos.PriceHistoryResponse;
 import lombok.experimental.UtilityClass;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.ta4j.core.BarSeries;
 import org.ta4j.core.BaseBarSeriesBuilder;
-import org.ta4j.core.indicators.RSIIndicator;
-import org.ta4j.core.indicators.bollinger.BollingerBandsLowerIndicator;
-import org.ta4j.core.indicators.bollinger.BollingerBandsMiddleIndicator;
-import org.ta4j.core.indicators.bollinger.BollingerBandsUpperIndicator;
-import org.ta4j.core.indicators.helpers.ClosePriceIndicator;
-import org.ta4j.core.num.Num;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.Collections;
-import java.util.List;
 
 /**
- * Utility class for building ta4j BarSeries from price history data.
+ * Utility class for technical indicator calculations and indicator variable parsing.
  */
 @UtilityClass
 public class TechnicalIndicatorUtils {
@@ -40,12 +33,10 @@ public class TechnicalIndicatorUtils {
         }
 
         for (PriceHistoryResponse.CandleData candle : response.getCandles()) {
-            // Convert milliseconds timestamp to ZonedDateTime
             ZonedDateTime endTime = ZonedDateTime.ofInstant(
                     Instant.ofEpochMilli(candle.getDatetime()),
                     ZoneId.of("America/New_York"));
 
-            // Add bar using the addBar method with Duration
             series.addBar(
                     Duration.ofDays(1),
                     endTime,
@@ -57,5 +48,44 @@ public class TechnicalIndicatorUtils {
         }
 
         return series;
+    }
+
+    /**
+     * Extracts the lookback period (in trading days) from high or drop-from-high
+     * indicator variable names such as {@code HIGH_20D}, {@code HIGH252},
+     * {@code PRICE_DROP_FROM_HIGH_20D}, or {@code ATR_DROP_FROM_HIGH_252D}.
+     *
+     * @param variable raw variable name
+     * @return parsed positive period, or {@code null} if not a high-period variable
+     */
+    public static Integer extractHighPeriod(String variable) {
+        if (StringUtils.isBlank(variable)) {
+            return null;
+        }
+        String key = variable.trim().toUpperCase();
+        try {
+            if (key.startsWith("ATR_DROP_FROM_HIGH_")) {
+                return parsePeriodToken(key.substring(19), true);
+            }
+            if (key.startsWith("PRICE_DROP_FROM_HIGH_")) {
+                return parsePeriodToken(key.substring(21), true);
+            }
+            if (key.startsWith("HIGH_")) {
+                return parsePeriodToken(key.substring(5), true);
+            }
+            if (key.startsWith("HIGH")) {
+                return parsePeriodToken(key.substring(4), false);
+            }
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    private static Integer parsePeriodToken(String token, boolean allowDaySuffix) {
+        String clean = allowDaySuffix && token.endsWith("D")
+                ? token.substring(0, token.length() - 1)
+                : token;
+        return Integer.parseInt(clean);
     }
 }

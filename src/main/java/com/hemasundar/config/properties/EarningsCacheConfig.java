@@ -20,6 +20,10 @@ public class EarningsCacheConfig {
     @Value("${earnings.cache-validity-days:${finnhub.cache-validity-days:0}}")
     private int cacheValidityDays;
 
+    /**
+     * Propagates the configured cache validity window to {@link EarningsCacheManager}
+     * once Spring property injection completes.
+     */
     @PostConstruct
     public void init() {
         EarningsCacheManager.setCacheValidityDays(cacheValidityDays);

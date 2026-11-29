@@ -1,11 +1,18 @@
 package com.hemasundar.options.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.hemasundar.technical.MathExpression;
+import com.hemasundar.technical.MathExpressionEvaluator;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.apache.commons.collections4.CollectionUtils;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Reusable filter for any single option leg.
@@ -42,13 +49,12 @@ public class LegFilter {
 
     /**
      * Mathematical expression conditions for this leg.
-     * Example: ["DELTA <= 0.2", "OPEN_INTEREST >= 500"]
      */
-    private java.util.List<String> conditions;
+    private List<String> conditions;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
-    @lombok.Builder.Default
-    private java.util.List<com.hemasundar.technical.MathExpression> filterExpressions = new java.util.ArrayList<>();
+    @JsonIgnore
+    @Builder.Default
+    private List<MathExpression> filterExpressions = new ArrayList<>();
 
     /**
      * Returns true if delta passes the minDelta filter.
@@ -73,6 +79,7 @@ public class LegFilter {
         return passesMinDelta(absDelta) && passesMaxDelta(absDelta);
     }
 
+    /** Returns {@code true} if the leg passes configured min/max delta bounds. */
     public boolean passesDelta(OptionChainResponse.OptionData leg) {
         if (leg == null) return false;
         if (minDelta != null && leg.getAbsDelta() < minDelta) return false;
@@ -80,6 +87,7 @@ public class LegFilter {
         return true;
     }
 
+    /** Returns {@code true} if the leg mark price passes configured min/max premium bounds. */
     public boolean passesPremium(OptionChainResponse.OptionData leg) {
         if (leg == null) return false;
         if (minPremium != null && leg.getMark() < minPremium) return false;
@@ -87,18 +95,21 @@ public class LegFilter {
         return true;
     }
 
+    /** Returns {@code true} if the leg meets the configured minimum daily volume. */
     public boolean passesVolume(OptionChainResponse.OptionData leg) {
         if (leg == null) return false;
         if (minVolume != null && leg.getTotalVolume() < minVolume) return false;
         return true;
     }
 
+    /** Returns {@code true} if the leg meets the configured minimum open interest. */
     public boolean passesOpenInterest(OptionChainResponse.OptionData leg) {
         if (leg == null) return false;
         if (minOpenInterest != null && leg.getOpenInterest() < minOpenInterest) return false;
         return true;
     }
 
+    /** Returns {@code true} if the leg implied volatility passes configured min/max bounds. */
     public boolean passesVolatility(OptionChainResponse.OptionData leg) {
         if (leg == null) return false;
         if (minVolatility != null && leg.getVolatility() < minVolatility) return false;
@@ -129,9 +140,13 @@ public class LegFilter {
      * @return true if leg passes all expressions (or if no expressions are configured)
      */
     public boolean passesExpressions(OptionChainResponse.OptionData leg) {
-        if (leg == null) return false;
-        if (filterExpressions == null || filterExpressions.isEmpty()) return true;
-        return com.hemasundar.technical.MathExpressionEvaluator.evaluateAll(
+        if (leg == null) {
+            return false;
+        }
+        if (CollectionUtils.isEmpty(filterExpressions)) {
+            return true;
+        }
+        return MathExpressionEvaluator.evaluateAll(
                 filterExpressions,
                 var -> OptionFilterValueResolver.resolveLegValue(leg, var));
     }

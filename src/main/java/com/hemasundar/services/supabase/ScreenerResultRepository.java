@@ -4,10 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.ScreenerExecutionResult;
+import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
-import io.restassured.response.Response;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -17,117 +18,102 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Repository for handling Technical Screener execution results with Supabase.
+ * Repository for persisting and retrieving latest technical screener results
+ * in Supabase ({@code latest_screener_results}).
  */
 @Log4j2
 @Component
+@RequiredArgsConstructor
 public class ScreenerResultRepository {
     private static final String LATEST_SCREENER_RESULTS_PATH = "/rest/v1/latest_screener_results";
 
     private final SupabaseClient client;
-    private final ObjectMapper mapper;
-
-    public ScreenerResultRepository(SupabaseClient client) {
-        this.client = client;
-        this.mapper = client.getObjectMapper();
-    }
 
     /**
-     * Saves or updates the latest result for a single technical screener.
+     * Upserts the latest execution result for a single predefined technical screener.
      *
-     * @param result Screener execution result to save
-     * @throws IOException if API call fails
+     * @param result screener execution result to save
+     * @throws IOException if serialization or the Supabase HTTP request fails
      */
     public void saveScreenerResult(ScreenerExecutionResult result) throws IOException {
         try {
-            String resultsJson = mapper.writeValueAsString(result.getResults());
-            String updatedAt = Instant.now().toString();
-
+            ObjectMapper mapper = client.getObjectMapper();
             ObjectNode payloadNode = mapper.createObjectNode();
             payloadNode.put("screener_id", result.getScreenerId());
             payloadNode.put("screener_name", result.getScreenerName());
             payloadNode.put("execution_time_ms", result.getExecutionTimeMs());
             payloadNode.put("results_found", result.getResultsFound());
-            payloadNode.set("results", mapper.readTree(resultsJson));
-            payloadNode.put("updated_at", updatedAt);
+            payloadNode.set("results", mapper.valueToTree(result.getResults()));
+            payloadNode.put("updated_at", Instant.now().toString());
 
             String payload = mapper.writeValueAsString(payloadNode);
-            String url = client.getUrl(LATEST_SCREENER_RESULTS_PATH);
+            SupabaseResponse response = client.post(
+                    LATEST_SCREENER_RESULTS_PATH, "resolution=merge-duplicates", payload);
 
-            Response response = client.request()
-                    .header("Prefer", "resolution=merge-duplicates")
-                    .body(payload)
-                    .post(url);
-
-            int statusCode = response.getStatusCode();
+            int statusCode = response.statusCode();
             if (statusCode == 200 || statusCode == 201) {
                 log.debug("Successfully saved screener result: {} finding {} stocks",
                         result.getScreenerId(), result.getResultsFound());
             } else {
-                String errorBody = response.getBody().asString();
                 throw new IOException(String.format(
-                        "Failed to save screener result: %d - %s. Body: %s",
-                        statusCode, response.getStatusLine(), errorBody));
+                        "Failed to save screener result: %d. Body: %s",
+                        statusCode, StringUtils.defaultString(response.body())));
             }
+        } catch (IOException e) {
+            throw e;
         } catch (Exception e) {
-            if (e instanceof IOException) throw (IOException) e;
             throw new IOException("Failed to save screener result: " + e.getMessage(), e);
         }
     }
 
     /**
-     * Retrieves all latest screener results from Supabase.
+     * Retrieves all latest screener results from Supabase ordered most recent first.
+     *
+     * @return list of latest {@link ScreenerExecutionResult} entries
+     * @throws IOException if the Supabase request or JSON parsing fails
      */
     public List<ScreenerExecutionResult> getAllLatestScreenerResults() throws IOException {
         try {
-            String url = client.getUrl(LATEST_SCREENER_RESULTS_PATH + "?select=*&order=updated_at.desc");
+            SupabaseResponse response = client.get(
+                    LATEST_SCREENER_RESULTS_PATH + "?select=*&order=updated_at.desc");
 
-            Response response = client.request().get(url);
-
-            int statusCode = response.getStatusCode();
+            int statusCode = response.statusCode();
             if (statusCode == 200) {
-                String body = response.getBody().asString();
-
-                if (body.equals("[]") || body.isEmpty()) {
+                String body = StringUtils.defaultString(response.body());
+                if (StringUtils.isEmpty(body) || "[]".equals(body)) {
                     log.debug("No screener results found in database");
                     return Collections.emptyList();
                 }
 
+                ObjectMapper mapper = client.getObjectMapper();
                 JsonNode arrayNode = mapper.readTree(body);
                 List<ScreenerExecutionResult> results = new ArrayList<>();
-
                 for (JsonNode node : arrayNode) {
-                    results.add(parseScreenerResult(node));
+                    results.add(parseScreenerResult(mapper, node));
                 }
 
                 log.debug("Retrieved {} screener results from database", results.size());
                 return results;
-            } else {
-                String errorBody = response.getBody().asString();
-                throw new IOException(String.format(
-                        "Failed to retrieve screener results: %d - %s. Body: %s",
-                        statusCode, response.getStatusLine(), errorBody));
             }
+            throw new IOException(String.format(
+                    "Failed to retrieve screener results: %d. Body: %s",
+                    statusCode, StringUtils.defaultString(response.body())));
+        } catch (IOException e) {
+            throw e;
         } catch (Exception e) {
-            if (e instanceof IOException) throw (IOException) e;
             throw new IOException("Failed to retrieve screener results: " + e.getMessage(), e);
         }
     }
 
-    private ScreenerExecutionResult parseScreenerResult(JsonNode node) throws IOException {
+    private ScreenerExecutionResult parseScreenerResult(ObjectMapper mapper, JsonNode node) throws IOException {
         try {
             String screenerId = node.get("screener_id").asText();
             String screenerName = node.get("screener_name").asText();
             long executionTimeMs = node.get("execution_time_ms").asLong();
             int resultsFound = node.get("results_found").asInt();
 
-            JsonNode resultsNode = node.get("results");
-            List<ScreeningResult> results = mapper.readValue(
-                    resultsNode.toString(),
-                    mapper.getTypeFactory().constructCollectionType(List.class, ScreeningResult.class));
-
-            String updatedAtStr = node.get("updated_at").asText();
-            Instant updatedAt = Instant.parse(updatedAtStr);
+            List<ScreeningResult> results = mapper.readerForListOf(ScreeningResult.class).readValue(node.get("results"));
+            Instant updatedAt = Instant.parse(node.get("updated_at").asText());
 
             return ScreenerExecutionResult.builder()
                     .screenerId(screenerId)

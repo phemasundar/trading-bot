@@ -10,6 +10,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Serialized on-disk cache structure storing per-symbol earnings calendar entries and fetch timestamps.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -22,6 +25,9 @@ public class EarningsCache {
     @Builder.Default
     private Map<String, CacheEntry> cache = new HashMap<>();
 
+    /**
+     * Cached earnings events and last fetch timestamp for a single stock symbol.
+     */
     @Data
     @Builder
     @NoArgsConstructor

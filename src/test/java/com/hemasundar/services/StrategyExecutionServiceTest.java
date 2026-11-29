@@ -3,21 +3,30 @@ package com.hemasundar.services;
 import com.hemasundar.apis.FinnHubAPIs;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.config.StrategiesConfigLoader;
+import com.hemasundar.dto.ExecutionAlert;
+import com.hemasundar.dto.ExecutionLogEntry;
 import com.hemasundar.dto.ExecutionResult;
+import com.hemasundar.events.StrategyExecutionCompletedEvent;
 import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.OptionsConfig;
+import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.options.strategies.AbstractTradingStrategy;
+import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.pojos.Securities;
 import com.hemasundar.technical.TechnicalScreener;
+import com.hemasundar.utils.EarningsCacheManager;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.JavaUtils;
+import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
+import com.hemasundar.utils.VolatilityCalculator;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+import org.springframework.context.ApplicationEventPublisher;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -462,5 +471,103 @@ public class StrategyExecutionServiceTest {
         for (String sym : twentySymbols) {
             verify(ThinkOrSwimAPIs, times(1)).getOptionChain(sym);
         }
+    }
+
+    @Test
+    public void testStatusSnapshotAlertsAndCrudHelpers() throws IOException {
+        strategyExecutionService.clearAlerts();
+        Map<String, Object> idle = strategyExecutionService.buildStatusSnapshot();
+        assertEquals(idle.get("running"), false);
+        assertNull(idle.get("alerts"));
+
+        strategyExecutionService.startGlobalExecution("Batch Task");
+        strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "AAPL", "Bad chain");
+        strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "MSFT", "Bad chain");
+        strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "NVDA", "Bad chain");
+        strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "TSLA", "Bad chain");
+        strategyExecutionService.addAlert(ExecutionAlert.Severity.WARNING, "FINNHUB", "Rate limited");
+
+        Map<String, Object> running = strategyExecutionService.buildStatusSnapshot();
+        assertEquals(running.get("running"), true);
+        assertEquals(running.get("currentTask"), "Batch Task");
+        List<?> alerts = (List<?>) running.get("alerts");
+        assertEquals(alerts.size(), 2);
+        ExecutionAlert grouped = (ExecutionAlert) alerts.get(0);
+        assertTrue(grouped.getSource().contains("(+1 more)"));
+
+        strategyExecutionService.finishGlobalExecution();
+        strategyExecutionService.clearAlerts();
+        assertTrue(strategyExecutionService.getAlerts().isEmpty());
+
+        strategyExecutionService.deleteCustomExecution("99");
+        verify(supabaseService).deleteCustomExecution("99");
+
+        strategyExecutionService.clearFilterLogs();
+        assertNotNull(strategyExecutionService.getFilterLogs());
+
+        when(supabaseService.getAllLatestStrategyResults()).thenThrow(new IOException("db down"));
+        assertTrue(strategyExecutionService.getAllLatestStrategyResults().isEmpty());
+
+        strategyExecutionService.pullEarningsForSymbols(Collections.emptyList(), false);
+        verify(finnHubAPIs, never()).getEarningsByTicker(anyString(), any(), anyBoolean());
+
+        when(finnHubAPIs.getEarningsByTicker(eq("ERR"), any())).thenThrow(new RuntimeException("finnhub err"));
+        strategyExecutionService.pullEarningsForSymbols(List.of("ERR"), false);
+    }
+
+    @Test
+    public void testExecuteStrategies_PersistenceAndAlertErrorBranches() throws IOException {
+        OptionsConfig config = mock(OptionsConfig.class);
+        when(config.getName()).thenReturn("Faulty Strategy");
+        when(config.getStrategyId()).thenReturn("Faulty Strategy");
+        when(config.getSecurities()).thenReturn(List.of("AAPL"));
+        when(config.getMaxTradesToSend()).thenReturn(5);
+        AbstractTradingStrategy strategy = mock(AbstractTradingStrategy.class);
+        when(config.getStrategy()).thenReturn(strategy);
+        when(strategy.getStrategyName()).thenReturn("Faulty Strategy");
+        when(strategy.getStrategyType()).thenReturn(StrategyType.PUT_CREDIT_SPREAD);
+
+        TradeSetup setup = mock(TradeSetup.class);
+        when(setup.getLegs()).thenReturn(Collections.emptyList());
+        when(setup.getExpiryDate()).thenReturn("2026-06-19");
+        when(setup.getNetCredit()).thenReturn(100.0);
+        when(setup.getMaxLoss()).thenReturn(500.0);
+        when(setup.getReturnOnRisk()).thenReturn(20.0);
+        when(setup.getBreakEvenPrice()).thenReturn(145.0);
+        when(setup.getBreakEvenPercentage()).thenReturn(3.0);
+        when(strategy.findTrades(any(), any())).thenReturn(List.of(setup));
+
+        when(strategiesConfigLoader.load(anyString(), anyMap())).thenReturn(List.of(config));
+        doThrow(new RuntimeException("tg err")).when(telegramUtils).sendTradeAlerts(any());
+        doThrow(new IOException("supabase err")).when(supabaseService).saveStrategyResult(any());
+        doThrow(new RuntimeException("event err")).when(eventPublisher).publishEvent(any(StrategyExecutionCompletedEvent.class));
+
+        strategyExecutionService.startGlobalExecution("Faulty Run");
+        ExecutionResult res = strategyExecutionService.executeStrategies(Set.of(0));
+        strategyExecutionService.finishGlobalExecution();
+
+        assertEquals(res.getTotalTradesFound(), 1);
+        List<ExecutionAlert> alerts = strategyExecutionService.getAlerts();
+        assertTrue(alerts.size() >= 3);
+    }
+
+    @Test
+    public void testExecuteCustomStrategy_PersistenceErrorBranch() throws IOException {
+        OptionsConfig config = mock(OptionsConfig.class);
+        when(config.getName()).thenReturn("Custom Error");
+        when(config.getStrategyId()).thenReturn("Custom Error");
+        when(config.getSecurities()).thenReturn(List.of("AAPL"));
+        AbstractTradingStrategy strategy = mock(AbstractTradingStrategy.class);
+        when(config.getStrategy()).thenReturn(strategy);
+        when(strategy.getStrategyName()).thenReturn("Custom Error");
+        when(strategy.getStrategyType()).thenReturn(StrategyType.PUT_CREDIT_SPREAD);
+        when(strategy.findTrades(any(), any())).thenReturn(Collections.emptyList());
+
+        doThrow(new IOException("update err")).when(supabaseService)
+                .updateCustomExecutionResult(eq(77L), any(), anyList());
+
+        ExecutionResult res = strategyExecutionService.executeCustomStrategy(config, 77L);
+        assertNotNull(res);
+        assertFalse(strategyExecutionService.getAlerts().isEmpty());
     }
 }

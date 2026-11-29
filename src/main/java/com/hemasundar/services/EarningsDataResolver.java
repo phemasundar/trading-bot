@@ -12,6 +12,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
 
+/**
+ * Utility resolving upcoming earnings timing metrics ({@code DTE},
+ * {@code DAYS_TO_NEXT_EARNINGS}, and {@code EARNINGS_NEAREST_TO_DTE}) for mathematical
+ * earnings-filter expression evaluation.
+ */
 @Log4j2
 @UtilityClass
 public class EarningsDataResolver {

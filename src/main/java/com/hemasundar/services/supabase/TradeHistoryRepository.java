@@ -5,66 +5,72 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.Trade;
+import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.utils.TradeHashUtil;
-import io.restassured.response.Response;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Repository for persisting and retrieving historical strategy trade records from Supabase.
+ * Repository for persisting and retrieving historical strategy trade records
+ * from Supabase ({@code historical_trades}).
  */
 @Log4j2
 @Component
+@RequiredArgsConstructor
 public class TradeHistoryRepository {
     private static final String HISTORICAL_TRADES_PATH = "/rest/v1/historical_trades";
     private static final ZoneId CDT_ZONE = ZoneId.of("America/Chicago");
+    private static final ZoneId NY_ZONE = ZoneId.of("America/New_York");
 
     private final SupabaseClient client;
-    private final ObjectMapper mapper;
-
-    public TradeHistoryRepository(SupabaseClient client) {
-        this.client = client;
-        this.mapper = client.getObjectMapper();
-    }
 
     /**
-     * Saves or updates a collection of strategy execution trades into the historical_trades table.
-     * Uses merge-duplicates on trade_hash so that the latest trade details on a given day overwrite earlier entries.
+     * Upserts a collection of strategy execution trades into {@code historical_trades},
+     * deduplicating by {@code trade_hash} so newer runs on the same day overwrite earlier records.
      *
-     * @param trades          List of Trade objects
-     * @param strategyId      Strategy ID
-     * @param strategyName    Strategy name
-     * @param executionTimeMs Execution time in milliseconds
-     * @throws IOException if database insert fails
+     * @param trades          list of executed {@link Trade} candidates
+     * @param strategyId      canonical strategy identifier
+     * @param strategyName    human-readable strategy name
+     * @param executionTimeMs execution timestamp/duration metric
+     * @throws IOException if serialization or the Supabase HTTP request fails
      */
     public void saveHistoricalTrades(List<Trade> trades, String strategyId, String strategyName, long executionTimeMs) throws IOException {
-        if (trades == null || trades.isEmpty()) {
+        if (CollectionUtils.isEmpty(trades)) {
             return;
         }
 
         try {
+            ObjectMapper mapper = client.getObjectMapper();
             ArrayNode payloadArray = mapper.createArrayNode();
-            java.util.Map<String, ObjectNode> uniqueNodesByHash = new java.util.LinkedHashMap<>();
+            Map<String, ObjectNode> uniqueNodesByHash = new LinkedHashMap<>();
 
             for (Trade trade : trades) {
-                if (trade == null || trade.getSymbol() == null) continue;
-
+                if (trade == null || trade.getSymbol() == null) {
+                    continue;
+                }
                 String hash = TradeHashUtil.generateTradeHash(strategyId, trade, executionTimeMs);
 
                 ObjectNode node = mapper.createObjectNode();
                 node.put("trade_hash", hash);
                 node.put("strategy_id", strategyId);
-                node.put("strategy_name", strategyName != null ? strategyName : strategyId);
+                node.put("strategy_name", StringUtils.defaultIfBlank(strategyName, strategyId));
                 node.put("symbol", trade.getSymbol().toUpperCase());
-                node.put("expiry_date", trade.getExpiryDate() != null ? trade.getExpiryDate() : "");
+                node.put("expiry_date", StringUtils.defaultString(trade.getExpiryDate()));
                 node.put("execution_time_ms", executionTimeMs);
                 node.put("created_at", OffsetDateTime.now(CDT_ZONE).toString());
                 node.set("trade_data", mapper.valueToTree(trade));
@@ -72,51 +78,46 @@ public class TradeHistoryRepository {
                 uniqueNodesByHash.put(hash, node);
             }
 
-            for (ObjectNode node : uniqueNodesByHash.values()) {
-                payloadArray.add(node);
+            uniqueNodesByHash.values().forEach(payloadArray::add);
+            if (payloadArray.isEmpty()) {
+                return;
             }
 
-            if (payloadArray.isEmpty()) return;
-
             String payload = mapper.writeValueAsString(payloadArray);
-            String url = client.getUrl(HISTORICAL_TRADES_PATH + "?on_conflict=trade_hash");
+            SupabaseResponse response = client.post(
+                    HISTORICAL_TRADES_PATH + "?on_conflict=trade_hash", "resolution=merge-duplicates", payload);
 
-            Response response = client.request()
-                    .header("Prefer", "resolution=merge-duplicates")
-                    .body(payload)
-                    .post(url);
-
-            int statusCode = response.getStatusCode();
+            int statusCode = response.statusCode();
             if (statusCode == 200 || statusCode == 201) {
                 log.debug("Successfully persisted {} historical trades for strategy: {}", payloadArray.size(), strategyId);
             } else {
-                String errorBody = response.getBody().asString();
-                throw new IOException(String.format("Failed to save historical trades: %d - %s. Body: %s",
-                        statusCode, response.getStatusLine(), errorBody));
+                throw new IOException(String.format("Failed to save historical trades: %d. Body: %s",
+                        statusCode, StringUtils.defaultString(response.body())));
             }
+        } catch (IOException e) {
+            throw e;
         } catch (Exception e) {
-            if (e instanceof IOException) throw (IOException) e;
             throw new IOException("Failed to save historical trades: " + e.getMessage(), e);
         }
     }
 
     /**
-     * Finds historical trades matching the target symbol and strategy, limited to the top N results.
+     * Finds historical trades matching {@code symbol} and {@code strategyId}, falling back to
+     * symbol-only lookup when no strategy-specific matches exist.
      *
-     * @param symbol     Stock symbol
-     * @param strategyId Strategy ID
-     * @param limit      Maximum number of historical trades to retrieve
-     * @return List of Trade objects
-     * @throws IOException if query fails
+     * @param symbol     stock ticker symbol
+     * @param strategyId strategy identifier
+     * @param limit      maximum number of historical trades to retrieve
+     * @return list of matching historical {@link Trade} entries
+     * @throws IOException if querying Supabase fails
      */
     public List<Trade> findHistoricalTradesBySymbolAndStrategy(String symbol, String strategyId, int limit) throws IOException {
-        if (symbol == null || symbol.isBlank()) {
+        if (StringUtils.isBlank(symbol)) {
             return Collections.emptyList();
         }
 
         List<Trade> trades = fetchHistoricalTradesFromSupabase(symbol, strategyId, limit);
-        if (trades.isEmpty() && strategyId != null && !strategyId.isBlank()) {
-            // Fallback to symbol-only query if strategyId formatting differed so similarity condition can match candidates
+        if (trades.isEmpty() && StringUtils.isNotBlank(strategyId)) {
             trades = fetchHistoricalTradesFromSupabase(symbol, null, limit);
         }
         return trades;
@@ -126,61 +127,68 @@ public class TradeHistoryRepository {
         try {
             int fetchLimit = limit > 0 ? limit : 50;
             StringBuilder pathBuilder = new StringBuilder(HISTORICAL_TRADES_PATH)
-                    .append("?symbol=eq.").append(java.net.URLEncoder.encode(symbol.trim().toUpperCase(), java.nio.charset.StandardCharsets.UTF_8))
+                    .append("?symbol=eq.").append(URLEncoder.encode(symbol.trim().toUpperCase(), StandardCharsets.UTF_8))
                     .append("&select=*&order=created_at.desc&limit=").append(fetchLimit);
 
-            if (strategyId != null && !strategyId.isBlank()) {
-                pathBuilder.append("&strategy_id=eq.").append(java.net.URLEncoder.encode(strategyId.trim(), java.nio.charset.StandardCharsets.UTF_8));
+            if (StringUtils.isNotBlank(strategyId)) {
+                pathBuilder.append("&strategy_id=eq.").append(URLEncoder.encode(strategyId.trim(), StandardCharsets.UTF_8));
             }
 
-            String url = client.getUrl(pathBuilder.toString());
-            Response response = client.request().get(url);
-
-            int statusCode = response.getStatusCode();
-            if (statusCode == 200) {
-                String body = response.getBody().asString();
-                if (body.equals("[]") || body.isEmpty()) {
-                    return Collections.emptyList();
-                }
-
-                JsonNode arrayNode = mapper.readTree(body);
-                List<Trade> trades = new ArrayList<>();
-
-                for (JsonNode node : arrayNode) {
-                    JsonNode tradeDataNode = node.get("trade_data");
-                    if (tradeDataNode != null && !tradeDataNode.isNull()) {
-                        Trade trade = mapper.treeToValue(tradeDataNode, Trade.class);
-                        if (trade.getFoundDate() == null || trade.getFoundDate().isBlank() || "1969-12-31".equals(trade.getFoundDate()) || "1970-01-01".equals(trade.getFoundDate())) {
-                            if (node.hasNonNull("execution_time_ms") && node.get("execution_time_ms").asLong() > 86400000L) {
-                                trade.setFoundDate(Instant.ofEpochMilli(node.get("execution_time_ms").asLong())
-                                        .atZone(ZoneId.of("America/New_York")).toLocalDate().toString());
-                            } else if (node.hasNonNull("created_at")) {
-                                String ca = node.get("created_at").asText();
-                                try {
-                                    trade.setFoundDate(Instant.parse(ca)
-                                            .atZone(ZoneId.of("America/New_York")).toLocalDate().toString());
-                                } catch (Exception e) {
-                                    if (ca.length() >= 10 && !ca.startsWith("1969") && !ca.startsWith("1970") && !ca.equals("null")) {
-                                        trade.setFoundDate(ca.substring(0, 10));
-                                    }
-                                }
-                            }
-                            if ("1969-12-31".equals(trade.getFoundDate()) || "1970-01-01".equals(trade.getFoundDate())) {
-                                trade.setFoundDate(null);
-                            }
-                        }
-                        trades.add(trade);
-                    }
-                }
-                return trades;
-            } else {
-                String errorBody = response.getBody().asString();
-                throw new IOException(String.format("Failed to retrieve historical trades: %d - %s. Body: %s",
-                        statusCode, response.getStatusLine(), errorBody));
+            SupabaseResponse response = client.get(pathBuilder.toString());
+            int statusCode = response.statusCode();
+            if (statusCode != 200) {
+                throw new IOException(String.format("Failed to retrieve historical trades: %d. Body: %s",
+                        statusCode, StringUtils.defaultString(response.body())));
             }
+
+            String body = StringUtils.defaultString(response.body());
+            if ("[]".equals(body) || StringUtils.isEmpty(body)) {
+                return Collections.emptyList();
+            }
+
+            ObjectMapper mapper = client.getObjectMapper();
+            JsonNode arrayNode = mapper.readTree(body);
+            List<Trade> trades = new ArrayList<>();
+
+            for (JsonNode node : arrayNode) {
+                JsonNode tradeDataNode = node.get("trade_data");
+                if (tradeDataNode != null && !tradeDataNode.isNull()) {
+                    Trade trade = mapper.treeToValue(tradeDataNode, Trade.class);
+                    backfillFoundDate(node, trade);
+                    trades.add(trade);
+                }
+            }
+            return trades;
+        } catch (IOException e) {
+            throw e;
         } catch (Exception e) {
-            if (e instanceof IOException) throw (IOException) e;
             throw new IOException("Failed to retrieve historical trades: " + e.getMessage(), e);
         }
+    }
+
+    private void backfillFoundDate(JsonNode node, Trade trade) {
+        if (!isInvalidFoundDate(trade.getFoundDate())) {
+            return;
+        }
+        if (node.hasNonNull("execution_time_ms") && node.get("execution_time_ms").asLong() > 86400000L) {
+            trade.setFoundDate(Instant.ofEpochMilli(node.get("execution_time_ms").asLong())
+                    .atZone(NY_ZONE).toLocalDate().toString());
+        } else if (node.hasNonNull("created_at")) {
+            String ca = node.get("created_at").asText();
+            try {
+                trade.setFoundDate(Instant.parse(ca).atZone(NY_ZONE).toLocalDate().toString());
+            } catch (Exception e) {
+                if (ca.length() >= 10 && !ca.startsWith("1969") && !ca.startsWith("1970") && !"null".equals(ca)) {
+                    trade.setFoundDate(ca.substring(0, 10));
+                }
+            }
+        }
+        if ("1969-12-31".equals(trade.getFoundDate()) || "1970-01-01".equals(trade.getFoundDate())) {
+            trade.setFoundDate(null);
+        }
+    }
+
+    private boolean isInvalidFoundDate(String foundDate) {
+        return StringUtils.isBlank(foundDate) || "1969-12-31".equals(foundDate) || "1970-01-01".equals(foundDate);
     }
 }

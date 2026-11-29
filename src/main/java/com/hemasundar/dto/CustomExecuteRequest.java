@@ -5,6 +5,10 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import java.util.Map;
 
+/**
+ * Request payload for {@code POST /api/execute/custom} carrying ad-hoc strategy filters,
+ * technical filter overrides, ticker universe selection, and optional in-place update ID.
+ */
 @Value
 @Builder(toBuilder = true)
 @Jacksonized

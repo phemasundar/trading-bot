@@ -8,7 +8,7 @@ on:
 jobs:
     coverage-check:
         runs-on: ubuntu-latest
-        name: Verify 60% Unit Test Coverage
+        name: Verify 90% Unit Test Coverage & E2E Smoke Suite
 
         env:
             # Inject secrets as environment variables required by application context
@@ -29,7 +29,7 @@ jobs:
                   cache: maven
 
             - name: Run Unit Tests and Verify Coverage
-              # This will run the `jacoco:check` goal and fail the build if coverage is < 60%
+              # This will run the `jacoco:check` goal and fail the build if coverage is < 90%
               run: mvn clean verify
 
             - name: Set up Node.js
@@ -42,6 +42,25 @@ jobs:
 
             - name: Run Frontend Tests and Verify Coverage
               run: npm test
+
+            - name: Install Playwright Chromium Browser
+              run: npx playwright install --with-deps chromium
+
+            - name: Run Playwright E2E Smoke Tests
+              env:
+                  SUPABASE_URL: ""
+                  SUPABASE_ANON_KEY: ""
+                  SUPABASE_SERVICE_ROLE_KEY: ""
+                  TELEGRAM_ENABLED: "false"
+              run: npm run test:e2e
+
+            - name: Upload Playwright Failure Artifacts
+              uses: actions/upload-artifact@v4
+              if: failure()
+              with:
+                  name: playwright-test-results
+                  path: test-results/
+                  if-no-files-found: ignore
 
             - name: Upload Coverage Report
               uses: actions/upload-artifact@v4

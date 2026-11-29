@@ -5,8 +5,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
-import io.restassured.response.Response;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.ListUtils;
@@ -24,17 +25,12 @@ import java.util.*;
  */
 @Log4j2
 @Component
+@RequiredArgsConstructor
 public class SecurityIndicatorsRepository {
     private static final String SECURITY_INDICATORS_PATH = "/rest/v1/latest_security_indicators";
     private static final int BATCH_SIZE = 50;
 
     private final SupabaseClient client;
-    private final ObjectMapper mapper;
-
-    public SecurityIndicatorsRepository(SupabaseClient client) {
-        this.client = client;
-        this.mapper = client.getObjectMapper();
-    }
 
     /**
      * Saves or updates calculated technical indicators for a collection of securities.
@@ -49,7 +45,7 @@ public class SecurityIndicatorsRepository {
             return;
         }
 
-        String url = client.getUrl(SECURITY_INDICATORS_PATH);
+        ObjectMapper mapper = client.getObjectMapper();
         String nowStr = Instant.now().toString();
 
         for (List<ScreeningResult> batch : ListUtils.partition(results, BATCH_SIZE)) {
@@ -144,15 +140,13 @@ public class SecurityIndicatorsRepository {
 
             try {
                 String payload = mapper.writeValueAsString(arrayNode);
-                Response response = client.request()
-                        .header("Prefer", "resolution=merge-duplicates")
-                        .body(payload)
-                        .post(url);
+                SupabaseResponse response = client.post(
+                        SECURITY_INDICATORS_PATH, "resolution=merge-duplicates", payload);
 
-                int statusCode = response.getStatusCode();
+                int statusCode = response.statusCode();
                 if (statusCode != 200 && statusCode != 201) {
-                    log.error("Failed to save security indicators batch of {} records: {} - {}. Body: {}",
-                            batch.size(), statusCode, response.getStatusLine(), response.getBody().asString());
+                    log.error("Failed to save security indicators batch of {} records: {}. Body: {}",
+                            batch.size(), statusCode, StringUtils.defaultString(response.body()));
                 } else {
                     log.debug("Successfully saved/updated indicators for {} securities in Supabase", arrayNode.size());
                 }
@@ -164,27 +158,30 @@ public class SecurityIndicatorsRepository {
 
     /**
      * Retrieves all saved security indicators from Supabase.
+     *
+     * @return list of parsed {@link ScreeningResult} indicator records
+     * @throws IOException if the Supabase request or JSON parsing fails
      */
     public List<ScreeningResult> getAllSecurityIndicators() throws IOException {
         try {
-            String url = client.getUrl(SECURITY_INDICATORS_PATH + "?select=*&order=symbol.asc");
-            Response response = client.request().get(url);
+            SupabaseResponse response = client.get(SECURITY_INDICATORS_PATH + "?select=*&order=symbol.asc");
 
-            if (response.getStatusCode() != 200) {
+            if (response.statusCode() != 200) {
                 throw new IOException(String.format(
                         "Failed to retrieve security indicators: %d - %s",
-                        response.getStatusCode(), response.getBody().asString()));
+                        response.statusCode(), StringUtils.defaultString(response.body())));
             }
 
-            String body = response.getBody().asString();
-            if (body.isEmpty() || body.equals("[]")) {
+            String body = StringUtils.defaultString(response.body());
+            if (body.isEmpty() || "[]".equals(body)) {
                 return Collections.emptyList();
             }
 
+            ObjectMapper mapper = client.getObjectMapper();
             JsonNode arrayNode = mapper.readTree(body);
             List<ScreeningResult> results = new ArrayList<>();
             for (JsonNode node : arrayNode) {
-                ScreeningResult res = mapJsonToScreeningResult(node);
+                ScreeningResult res = mapJsonToScreeningResult(mapper, node);
                 if (res != null) {
                     results.add(res);
                 }
@@ -198,6 +195,10 @@ public class SecurityIndicatorsRepository {
 
     /**
      * Retrieves saved security indicators for a specified set of ticker symbols.
+     *
+     * @param symbols ticker symbols to fetch
+     * @return map of uppercase ticker symbol to parsed {@link ScreeningResult}
+     * @throws IOException if the Supabase request or JSON parsing fails
      */
     public Map<String, ScreeningResult> getSecurityIndicatorsForSymbols(Collection<String> symbols) throws IOException {
         if (CollectionUtils.isEmpty(symbols)) {
@@ -206,24 +207,25 @@ public class SecurityIndicatorsRepository {
 
         try {
             String inFilter = String.join(",", symbols.stream().map(String::toUpperCase).toList());
-            String url = client.getUrl(SECURITY_INDICATORS_PATH + "?symbol=in.(" + inFilter + ")&select=*");
-            Response response = client.request().get(url);
+            SupabaseResponse response = client.get(
+                    SECURITY_INDICATORS_PATH + "?symbol=in.(" + inFilter + ")&select=*");
 
-            if (response.getStatusCode() != 200) {
+            if (response.statusCode() != 200) {
                 throw new IOException(String.format(
                         "Failed to retrieve security indicators for symbols: %d - %s",
-                        response.getStatusCode(), response.getBody().asString()));
+                        response.statusCode(), StringUtils.defaultString(response.body())));
             }
 
-            String body = response.getBody().asString();
-            if (body.isEmpty() || body.equals("[]")) {
+            String body = StringUtils.defaultString(response.body());
+            if (body.isEmpty() || "[]".equals(body)) {
                 return Collections.emptyMap();
             }
 
+            ObjectMapper mapper = client.getObjectMapper();
             JsonNode arrayNode = mapper.readTree(body);
             Map<String, ScreeningResult> map = new HashMap<>();
             for (JsonNode node : arrayNode) {
-                ScreeningResult res = mapJsonToScreeningResult(node);
+                ScreeningResult res = mapJsonToScreeningResult(mapper, node);
                 if (res != null && res.getSymbol() != null) {
                     map.put(res.getSymbol().toUpperCase(), res);
                 }
@@ -235,7 +237,7 @@ public class SecurityIndicatorsRepository {
         }
     }
 
-    private ScreeningResult mapJsonToScreeningResult(JsonNode node) {
+    private ScreeningResult mapJsonToScreeningResult(ObjectMapper mapper, JsonNode node) {
         try {
             ScreeningResult.ScreeningResultBuilder builder = ScreeningResult.builder()
                     .symbol(node.path("symbol").asText(null))

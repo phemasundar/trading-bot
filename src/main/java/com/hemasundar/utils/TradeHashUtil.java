@@ -2,14 +2,16 @@ package com.hemasundar.utils;
 
 import com.hemasundar.dto.Trade;
 import com.hemasundar.dto.TradeLegDTO;
-import org.apache.commons.codec.digest.DigestUtils;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.stream.Collectors;
-
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * Utility for generating deterministic SHA-256 trade hashes for historical trade deduplication per day.
@@ -49,7 +51,7 @@ public class TradeHashUtil {
     public static String generateTradeHash(String strategyId, Trade trade, String dateStr) {
         String date = dateStr != null ? dateStr : "";
         if (trade == null) {
-            return DigestUtils.sha256Hex(strategyId + ":" + date);
+            return sha256Hex(strategyId + ":" + date);
         }
 
         String symbol = trade.getSymbol() != null ? trade.getSymbol().toUpperCase() : "";
@@ -63,7 +65,17 @@ public class TradeHashUtil {
         }
 
         String raw = String.format("%s:%s:%s:%s:%s", strategyId, symbol, expiry, legsSummary, date);
-        return DigestUtils.sha256Hex(raw);
+        return sha256Hex(raw);
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(input.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm unavailable", e);
+        }
     }
 
     private static String formatLegStructural(TradeLegDTO leg) {

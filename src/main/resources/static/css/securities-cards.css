@@ -1,0 +1,302 @@
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.sec-header-block {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sec-company-name {
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    margin: 0;
+    line-height: 1.15;
+    word-break: break-word;
+}
+
+.sec-symbol-tag {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.sec-narrative {
+    font-size: 0.86rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    margin: 0;
+    word-break: break-word;
+}
+
+/* Price Action Progression Box */
+.sec-progression-box {
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-top: 4px;
+}
+
+[data-theme="light"] .sec-progression-box {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.sec-progression-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+.sec-progression-steps {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+}
+
+.sec-step {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sec-step:first-child {
+    text-align: left;
+}
+
+.sec-step:nth-child(3) {
+    text-align: center;
+}
+
+.sec-step-label {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sec-step-value {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.sec-step-arrow {
+    color: var(--text-muted);
+    font-size: 1rem;
+    font-weight: 300;
+    user-select: none;
+    flex-shrink: 0;
+    opacity: 0.6;
+    padding: 0 2px;
+}
+
+.sec-step-highlight {
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    padding: 5px 12px;
+    border-radius: 8px;
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.sec-step-highlight .sec-step-label {
+    color: var(--success);
+    font-weight: 600;
+    font-size: 0.68rem;
+}
+
+.sec-step-highlight .sec-step-value {
+    color: var(--success);
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+
+/* Right Column: Dynamic Tracker Card */
+.sec-right-col {
+    width: 100%;
+    min-width: 0;
+}
+
+.sec-tracker-card {
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+[data-theme="light"] .sec-tracker-card {
+    background: rgba(0, 0, 0, 0.02);
+    border-color: rgba(0, 0, 0, 0.08);
+}
+
+.sec-tracker-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.sec-metrics-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.sec-metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+[data-theme="light"] .sec-metric-row {
+    border-bottom-color: rgba(0, 0, 0, 0.04);
+}
+
+.sec-metric-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.sec-metric-label {
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    min-width: 0;
+    line-height: 1.35;
+}
+
+.sec-metric-label.text-success {
+    color: var(--success);
+    font-weight: 600;
+}
+
+.sec-metric-label small {
+    font-size: 0.68rem;
+    font-weight: 600;
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    vertical-align: middle;
+}
+
+.sec-metric-values {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--text-primary);
+    text-align: right;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 0.82rem;
+}
+
+.badge-inline {
+    font-size: 0.65rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: 2px;
+    white-space: nowrap;
+}
+
+/* Trading Playbook Box */
+.sec-playbook-callout {
+    background: rgba(16, 185, 129, 0.06);
+    border-left: 3px solid var(--success);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-top: 2px;
+}
+
+.sec-playbook-header {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--success);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+}
+
+.sec-playbook-text {
+    font-size: 0.78rem;
+    color: var(--success);
+    line-height: 1.45;
+    word-break: break-word;
+}
+
+/* Pending Card State */
+.sec-card-pending {
+    opacity: 0.85;
+    border-style: dashed;
+}
+
+.sec-pending-action {
+    margin-top: 8px;
+}
+
+.sec-tracker-card-empty {
+    min-height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.empty-tracker-notice {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.empty-cards-notice {
+    text-align: center;
+    padding: 28px;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+
+.loading-inline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 20px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.spinner-sm {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+

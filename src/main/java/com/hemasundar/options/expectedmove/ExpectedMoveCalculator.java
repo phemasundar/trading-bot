@@ -60,10 +60,19 @@ public class ExpectedMoveCalculator {
 
     private final Clock clock;
 
+    /**
+     * Creates an {@link ExpectedMoveCalculator} backed by the system UTC clock.
+     */
     public ExpectedMoveCalculator() {
         this(Clock.systemUTC());
     }
 
+    /**
+     * Creates an {@link ExpectedMoveCalculator} using an explicit {@link Clock} for
+     * deterministic DTE-to-expiration time calculations in tests.
+     *
+     * @param clock time source, defaulting to {@link Clock#systemUTC()} when {@code null}
+     */
     public ExpectedMoveCalculator(Clock clock) {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }

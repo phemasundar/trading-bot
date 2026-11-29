@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.pojos.IVDataPoint;
-import io.restassured.response.Response;
+import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -80,7 +80,7 @@ public class IVDataRepository {
             return;
         }
 
-        String url = client.getUrl(IV_DATA_PATH + "?on_conflict=symbol,date");
+        String path = IV_DATA_PATH + "?on_conflict=symbol,date";
 
         for (List<IVDataPoint> chunk : ListUtils.partition(dataPoints, BATCH_SIZE)) {
             ArrayNode arrayNode = client.getObjectMapper().createArrayNode();
@@ -101,22 +101,19 @@ public class IVDataRepository {
             if (arrayNode.isEmpty()) continue;
 
             String jsonPayload = client.getObjectMapper().writeValueAsString(arrayNode);
-            sendUpsertBatchWithRetry(url, jsonPayload, chunk);
+            sendUpsertBatchWithRetry(path, jsonPayload, chunk);
         }
     }
 
-    private void sendUpsertBatchWithRetry(String url, String jsonPayload, List<IVDataPoint> batch) throws IOException {
+    private void sendUpsertBatchWithRetry(String path, String jsonPayload, List<IVDataPoint> batch) throws IOException {
         int maxRetries = 3;
         int retryCount = 0;
 
         while (retryCount <= maxRetries) {
             try {
-                Response response = client.request()
-                        .header("Prefer", "resolution=merge-duplicates,return=minimal")
-                        .body(jsonPayload)
-                        .post(url);
+                SupabaseResponse response = client.post(path, "resolution=merge-duplicates,return=minimal", jsonPayload);
 
-                int statusCode = response.getStatusCode();
+                int statusCode = response.statusCode();
 
                 if (statusCode == 200 || statusCode == 201) {
                     for (IVDataPoint dp : batch) {
@@ -132,9 +129,8 @@ public class IVDataRepository {
                     log.warn("Rate limit exceeded (429), retry {}/{} after {}ms", retryCount, maxRetries, waitTime);
                     Thread.sleep(waitTime);
                 } else {
-                    String errorBody = response.getBody() != null ? response.getBody().asString() : "";
-                    throw new IOException(String.format("Supabase API error: %d - %s. Body: %s",
-                            statusCode, response.getStatusLine(), errorBody));
+                    throw new IOException(String.format("Supabase API error: %d. Body: %s",
+                            statusCode, StringUtils.defaultString(response.body())));
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -284,19 +280,16 @@ public class IVDataRepository {
 
     private void fetchAndCacheBulkIVStats(List<String> symbols) {
         try {
-            String url = client.getUrl(IV_STATS_BULK_RPC_PATH);
             ObjectNode requestBody = client.getObjectMapper().createObjectNode();
             ArrayNode symbolsNode = requestBody.putArray("p_symbols");
             symbols.forEach(symbolsNode::add);
             requestBody.put("p_min_records", minIVRecords);
 
             String payload = client.getObjectMapper().writeValueAsString(requestBody);
-            Response response = client.request()
-                    .body(payload)
-                    .post(url);
+            SupabaseResponse response = client.post(IV_STATS_BULK_RPC_PATH, null, payload);
 
-            if (response.getStatusCode() == 200) {
-                String body = response.getBody().asString();
+            if (response.statusCode() == 200) {
+                String body = StringUtils.defaultString(response.body());
                 JsonNode arrayNode = client.getObjectMapper().readTree(body);
 
                 if (arrayNode.isArray()) {
@@ -322,7 +315,7 @@ public class IVDataRepository {
                 }
             } else {
                 log.error("Failed to fetch bulk IV stats from Supabase RPC: {} - {}",
-                        response.getStatusCode(), response.getStatusLine());
+                        response.statusCode(), StringUtils.defaultString(response.body()));
             }
         } catch (Exception e) {
             log.error("Exception fetching bulk IV stats via RPC: {}", e.getMessage(), e);

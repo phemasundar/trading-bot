@@ -8,6 +8,10 @@ import lombok.AllArgsConstructor;
 
 import java.util.List;
 
+/**
+ * Trade setup model representing a two-leg Bear Call Credit Spread
+ * (short lower-strike call paired with a long higher-strike protective call).
+ */
 @Data
 @Builder
 @NoArgsConstructor

@@ -5,6 +5,7 @@ import com.hemasundar.pojos.Securities;
 import com.hemasundar.technical.SecuritiesFilterConfig;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
@@ -13,18 +14,137 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
  * Loads static and dynamically discovered securities lists from YAML files
- * in the {@code securities/} classpath folder, and loads filter configurations.
+ * in the {@code securities/} classpath folder, resolves target symbol universes,
+ * and loads filter whitelist configurations.
  */
 @Log4j2
 @Component
 public class SecuritiesResolver {
 
     private final ResourcePatternResolver resourcePatternResolver = new PathMatchingResourcePatternResolver();
+    private final WikipediaSecuritiesFetcher wikipediaFetcher;
+
+    /**
+     * Creates a resolver without dynamic Wikipedia fetching (static YAML loading only).
+     */
+    public SecuritiesResolver() {
+        this(null);
+    }
+
+    /**
+     * Creates a resolver backed by {@link WikipediaSecuritiesFetcher} for dynamic index
+     * keys ({@code SPY}, {@code QQQ}) when resolving target symbol universes.
+     *
+     * @param wikipediaFetcher optional fetcher for dynamic index constituents
+     */
+    @Autowired
+    public SecuritiesResolver(WikipediaSecuritiesFetcher wikipediaFetcher) {
+        this.wikipediaFetcher = wikipediaFetcher;
+    }
+
+    /**
+     * Resolves a combined, deduplicated list of uppercase stock symbols from
+     * comma-separated securities file keys and/or inline ticker symbols, loading
+     * static securities maps from YAML on demand.
+     *
+     * @param securitiesFile   comma-separated file keys or dynamic index keys ({@code SPY}, {@code QQQ})
+     * @param inlineSecurities comma-separated inline ticker symbols
+     * @return ordered list of unique target ticker symbols
+     * @throws IOException if static securities YAML files cannot be read
+     */
+    public List<String> resolveTargetSymbols(String securitiesFile, String inlineSecurities) throws IOException {
+        Map<String, List<String>> securitiesMap = StringUtils.isNotBlank(securitiesFile)
+                ? loadSecuritiesMaps()
+                : Collections.emptyMap();
+        return resolveTargetSymbols(securitiesFile, inlineSecurities, securitiesMap, null);
+    }
+
+    /**
+     * Resolves a combined, deduplicated list of target stock symbols using a pre-loaded
+     * securities map and optional fallback {@link WikipediaSecuritiesFetcher}.
+     *
+     * @param securitiesFile          comma-separated file keys or dynamic index keys
+     * @param inlineSecurities        comma-separated inline ticker symbols
+     * @param securitiesMap           pre-loaded static securities map
+     * @param fallbackFetcher         optional Wikipedia fetcher fallback when not Spring-injected
+     * @return ordered list of unique target ticker symbols
+     */
+    public List<String> resolveTargetSymbols(
+            String securitiesFile,
+            String inlineSecurities,
+            Map<String, List<String>> securitiesMap,
+            WikipediaSecuritiesFetcher fallbackFetcher) {
+        WikipediaSecuritiesFetcher fetcher = wikipediaFetcher != null ? wikipediaFetcher : fallbackFetcher;
+        return resolveSymbols(securitiesFile, inlineSecurities, securitiesMap, fetcher);
+    }
+
+    /**
+     * Stateless helper that resolves a combined, deduplicated list of uppercase target
+     * stock symbols from comma-separated file keys, lazy {@code SPY}/{@code QQQ} Wikipedia
+     * lookups, and inline ticker symbols.
+     *
+     * @param securitiesFile   comma-separated file keys or dynamic index keys ({@code SPY}, {@code QQQ})
+     * @param inlineSecurities comma-separated inline ticker symbols
+     * @param securitiesMap    pre-loaded static securities map
+     * @param fetcher          optional fetcher used for {@code SPY} and {@code QQQ}
+     * @return ordered list of unique target ticker symbols
+     */
+    public static List<String> resolveSymbols(
+            String securitiesFile,
+            String inlineSecurities,
+            Map<String, List<String>> securitiesMap,
+            WikipediaSecuritiesFetcher fetcher) {
+
+        Set<String> uniqueSecurities = new LinkedHashSet<>();
+
+        if (StringUtils.isNotBlank(securitiesFile)) {
+            Map<String, List<String>> resolvedMap = securitiesMap != null ? securitiesMap : Collections.emptyMap();
+            for (String fileName : securitiesFile.split(",")) {
+                String key = fileName.trim();
+                if (key.isEmpty()) {
+                    continue;
+                }
+                List<String> fileSymbols = resolvedMap.get(key);
+                if (fileSymbols == null) {
+                    fileSymbols = resolvedMap.get(key.toLowerCase());
+                }
+                if (fileSymbols != null) {
+                    uniqueSecurities.addAll(fileSymbols);
+                    if (fileSymbols.isEmpty()) {
+                        log.warn("Securities key '{}' is present in the map but empty", key);
+                    }
+                } else if (fetcher != null && (key.equalsIgnoreCase("SPY") || key.equalsIgnoreCase("QQQ"))) {
+                    log.debug("Lazily fetching dynamic securities for keyword '{}' from Wikipedia", key);
+                    uniqueSecurities.addAll(fetcher.fetch(key.toUpperCase()));
+                } else {
+                    log.warn("Securities key '{}' not found in static map. Available: {}", key, resolvedMap.keySet());
+                }
+            }
+        }
+
+        if (StringUtils.isNotBlank(inlineSecurities)) {
+            Arrays.stream(inlineSecurities.split(","))
+                    .map(String::trim)
+                    .filter(StringUtils::isNotBlank)
+                    .map(String::toUpperCase)
+                    .forEach(uniqueSecurities::add);
+        }
+
+        return new ArrayList<>(uniqueSecurities);
+    }
 
     /**
      * Loads predefined static securities maps from YAML classpath resources.

@@ -1,6 +1,7 @@
 package com.hemasundar;
 
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
@@ -12,17 +13,22 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 @ConfigurationPropertiesScan
 public class TradingBotApplication {
 
+    /**
+     * Application entry point. Disables the embedded web server when invoked with a
+     * non-{@code NONE} {@code app.job.name} argument for headless scheduled jobs.
+     *
+     * @param args CLI and Spring Boot runtime arguments
+     */
     public static void main(String[] args) {
         SpringApplication app = new SpringApplication(TradingBotApplication.class);
-        
-        // If this is running as a scheduled job, don't boot an unnecessary Tomcat instance on port 8080
+
         for (String arg : args) {
             if (arg.contains("app.job.name") && !arg.contains("NONE")) {
-                app.setWebApplicationType(org.springframework.boot.WebApplicationType.NONE);
+                app.setWebApplicationType(WebApplicationType.NONE);
                 break;
             }
         }
-        
+
         app.run(args);
     }
 }

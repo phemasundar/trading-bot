@@ -4,11 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark light">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Trading Bot — Sign In</title>
     <meta name="description" content="Sign in to access the Trading Bot dashboard">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/style.css?v=10">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
     <script src="/theme.js"></script>
 </head>
 
@@ -53,126 +56,15 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script>
-        let supabaseClient = null;
-
-        async function initLogin() {
-            // Check for explicit auth errors from app.js
-            const authError = localStorage.getItem('authError');
-            if (authError) {
-                showError(authError);
-                localStorage.removeItem('authError');
-            }
-
-            try {
-                // Fetch Supabase config from backend
-                const res = await fetch('/api/auth/config');
-                if (!res.ok) throw new Error('Failed to fetch auth config');
-                const config = await res.json();
-                supabaseClient = supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
-
-                // Check if user is already logged in
-                const { data: { session } } = await supabaseClient.auth.getSession();
-                if (session) {
-                    window.location.href = '/';
-                    return;
-                }
-
-                // Handle OAuth callback (token in URL hash)
-                supabaseClient.auth.onAuthStateChange((event, session) => {
-                    if (event === 'SIGNED_IN' && session) {
-                        // Verify the user is authorized by calling the backend
-                        verifyAccess(session.access_token);
-                    }
-                });
-
-                showLoading(false);
-            } catch (e) {
-                showError('Failed to initialize authentication. Try refreshing.');
-                console.error('Auth init failed:', e);
-                showLoading(false);
-            }
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script type="module">
+        import { initLoginPage } from '/js/auth-api.js';
+        const run = () => initLoginPage();
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', run);
+        } else {
+            run();
         }
-
-        async function verifyAccess(token) {
-            showLoading(true);
-            try {
-                const res = await fetch('/api/status', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    window.location.href = '/';
-                } else if (res.status === 403) {
-                    const data = await res.json();
-                    try { await supabaseClient.auth.signOut(); } catch(e) {}
-                    localStorage.clear();
-                    sessionStorage.clear();
-                    showError(data.error || 'You are not authorized to access this application.');
-                    showLoading(false);
-                } else {
-                    // Backend threw 401 or 500 — Do NOT redirect to /
-                    try { await supabaseClient.auth.signOut(); } catch(e) {}
-                    localStorage.clear();
-                    sessionStorage.clear();
-                    showError('Authentication failed. The token is invalid or expired.');
-                    showLoading(false);
-                }
-            } catch (e) {
-                showError('Network error. Could not verify authentication.');
-                try { await supabaseClient.auth.signOut(); } catch(err) {}
-                localStorage.clear();
-                sessionStorage.clear();
-                showLoading(false);
-            }
-        }
-
-        async function signInWithGoogle() {
-            if (!supabaseClient) return showError('Auth not initialized. Please refresh.');
-            showLoading(true);
-            const { error } = await supabaseClient.auth.signInWithOAuth({
-                provider: 'google',
-                options: {
-                    redirectTo: window.location.origin + '/login.html'
-                }
-            });
-            if (error) {
-                showError(error.message);
-                showLoading(false);
-            }
-        }
-
-        async function signInWithApple() {
-            if (!supabaseClient) return showError('Auth not initialized. Please refresh.');
-            showLoading(true);
-            const { error } = await supabaseClient.auth.signInWithOAuth({
-                provider: 'apple',
-                options: {
-                    redirectTo: window.location.origin + '/login.html'
-                }
-            });
-            if (error) {
-                showError(error.message);
-                showLoading(false);
-            }
-        }
-
-        function showError(msg) {
-            const el = document.getElementById('login-error');
-            el.textContent = msg;
-            el.style.display = 'block';
-        }
-
-        function showLoading(show, text = 'Signing in...') {
-            document.getElementById('login-loading').style.display = show ? 'flex' : 'none';
-            document.getElementById('login-buttons').style.display = show ? 'none' : 'flex';
-            if (show) {
-                const textEl = document.getElementById('login-loading-text');
-                if (textEl) textEl.textContent = text;
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', initLogin);
     </script>
 </body>
 

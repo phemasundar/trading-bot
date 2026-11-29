@@ -1,0 +1,559 @@
+/* ══════════════════════════════════════════════════════════════════
+   Securities Page & Indicator Cards (Reference Design Inspired)
+   ══════════════════════════════════════════════════════════════════ */
+
+.page-header-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    margin-right: 6px;
+    box-shadow: 0 0 6px var(--success);
+}
+
+/* ── Securities Toolbar ── */
+.securities-toolbar {
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.toolbar-search-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.toolbar-search-wrapper .search-icon {
+    position: absolute;
+    left: 14px;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.toolbar-search-wrapper .search-input {
+    width: 100%;
+    padding: 10px 38px 10px 40px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    background: var(--bg-primary);
+}
+
+.btn-clear {
+    position: absolute;
+    right: 12px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 4px;
+}
+
+.btn-clear:hover {
+    color: var(--text-primary);
+}
+
+.filter-badges-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.filter-summary-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-right: 4px;
+}
+
+.chip-indicator {
+    background: rgba(19, 73, 236, 0.08);
+    border: 1px solid rgba(19, 73, 236, 0.2);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-family: var(--font-mono);
+}
+
+/* ── Collapsible Securities File Blocks ── */
+.securities-groups-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.securities-group-block {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    transition: border-color 0.2s;
+}
+
+.securities-group-block:hover {
+    border-color: rgba(19, 73, 236, 0.4);
+}
+
+.group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 18px;
+    cursor: pointer;
+    user-select: none;
+    background: var(--bg-card);
+    transition: background 0.15s;
+}
+
+.group-header:hover {
+    background: var(--bg-card-hover);
+}
+
+.group-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.group-icon {
+    font-size: 1.1rem;
+}
+
+.group-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    word-break: break-word;
+}
+
+.group-header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.badge-count {
+    background: rgba(19, 73, 236, 0.12);
+    color: var(--primary);
+    border: 1px solid rgba(19, 73, 236, 0.25);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 9999px;
+}
+
+.status-indicator {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.group-body {
+    padding: 16px 18px 20px;
+    background: rgba(0, 0, 0, 0.15);
+    border-top: 1px solid var(--border);
+}
+
+[data-theme="light"] .group-body {
+    background: rgba(0, 0, 0, 0.02);
+}
+
+.group-inner-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.group-search-wrapper {
+    position: relative;
+    flex: 1;
+    max-width: 320px;
+}
+
+.group-search-wrapper .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.group-search-input {
+    width: 100%;
+    padding: 6px 12px 6px 30px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    background: var(--bg-input);
+}
+
+.group-stats-label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+/* ── Securities Cards Grid & Individual Card (Reference Design) ── */
+.securities-cards-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+}
+
+.sec-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px 24px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 24px;
+    align-items: start;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.sec-card:hover {
+    border-color: rgba(19, 73, 236, 0.35);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* Left Column */
+.sec-left-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.sec-top-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sec-alert-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    line-height: 1.3;
+    max-width: 100%;
+}
+
+.pill-success {
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: var(--success);
+}
+
+.pill-danger {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: var(--danger);
+}
+
+.pill-warning {
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: var(--warning);
+}
+
+.pill-neutral {
+    background: rgba(19, 73, 236, 0.10);
+    border: 1px solid rgba(19, 73, 236, 0.25);
+    color: var(--primary);
+}
+
+.sec-ticker-label {
+
+/* ── Responsive Rules for Securities Screen ── */
+@media (max-width: 1100px) {
+    .sec-card {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 18px 20px;
+    }
+}
+
+@media (max-width: 640px) {
+    .page-header,
+    .page-header-flex {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+    .page-header-actions,
+    .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .cal-sync-badge {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 0.75rem;
+        padding: 5px 8px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .cal-refresh-btn {
+        flex: 0 0 auto;
+        padding: 5px 10px;
+        font-size: 0.78rem;
+        white-space: nowrap;
+    }
+
+    .cal-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 14px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .cal-month-label {
+        font-size: 1rem;
+        min-width: 0;
+        flex: 1 1 auto;
+        text-align: center;
+    }
+
+    .cal-nav .btn {
+        padding: 5px 8px;
+        font-size: 0.78rem;
+        flex-shrink: 0;
+    }
+
+    .cal-today-btn {
+        margin-left: 0;
+    }
+
+    .securities-toolbar {
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        gap: 10px;
+    }
+
+    .toolbar-search-wrapper .search-input {
+        font-size: 0.85rem;
+        padding: 8px 32px 8px 34px;
+    }
+
+    .filter-badges-bar {
+        gap: 5px;
+    }
+
+    .filter-summary-label {
+        font-size: 0.7rem;
+        width: 100%;
+        margin-bottom: 2px;
+    }
+
+    .chip-indicator {
+        font-size: 0.68rem;
+        padding: 2px 7px;
+    }
+
+    .group-header {
+        padding: 12px 14px;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .group-header-left {
+        gap: 8px;
+        flex: 1;
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+
+    .group-title {
+        font-size: 0.95rem;
+        word-break: break-word;
+    }
+
+    .group-header-right {
+        margin-left: auto;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .badge-count {
+        font-size: 0.7rem;
+        padding: 3px 8px;
+    }
+
+    .status-indicator {
+        font-size: 0.72rem;
+    }
+
+    .group-body {
+        padding: 10px 8px 14px;
+    }
+
+    .group-inner-toolbar {
+        margin-bottom: 10px;
+        gap: 8px;
+    }
+
+    .group-search-wrapper {
+        max-width: 100%;
+        width: 100%;
+    }
+
+    .sec-card {
+        padding: 14px 12px;
+        gap: 14px;
+        border-radius: 12px;
+    }
+
+    .sec-company-name {
+        font-size: 1.35rem;
+        word-break: break-word;
+    }
+
+    .sec-alert-pill {
+        font-size: 0.68rem;
+        padding: 3px 8px;
+    }
+
+    .sec-progression-box {
+        padding: 10px 10px;
+    }
+
+    .sec-progression-steps {
+        gap: 4px;
+    }
+
+    .sec-step-label {
+        font-size: 0.65rem;
+    }
+
+    .sec-step-value {
+        font-size: 0.82rem;
+    }
+
+    .sec-step-arrow {
+        font-size: 0.85rem;
+        padding: 0 1px;
+    }
+
+    .sec-step-highlight {
+        padding: 4px 8px;
+    }
+
+    .sec-step-highlight .sec-step-label {
+        font-size: 0.65rem;
+    }
+
+    .sec-step-highlight .sec-step-value {
+        font-size: 0.88rem;
+    }
+
+    .sec-tracker-card {
+        padding: 12px 10px;
+        gap: 10px;
+    }
+
+    .sec-metric-row {
+        font-size: 0.78rem;
+        gap: 6px;
+        padding: 5px 0;
+    }
+
+    .sec-metric-label {
+        font-size: 0.76rem;
+        gap: 3px;
+    }
+
+    .sec-metric-values {
+        font-size: 0.78rem;
+    }
+
+    .badge-inline {
+        font-size: 0.62rem;
+        padding: 1px 4px;
+    }
+
+    .sec-playbook-callout {
+        padding: 8px 10px;
+        margin-top: 4px;
+    }
+
+    .sec-playbook-header {
+        font-size: 0.68rem;
+    }
+
+    .sec-playbook-text {
+        font-size: 0.75rem;
+        line-height: 1.4;
+    }
+}
+
+@media (max-width: 380px) {
+    .sec-step-label {
+        max-width: 65px;
+    }
+
+    .sec-step-value {
+        font-size: 0.78rem;
+    }
+
+    .sec-step-highlight .sec-step-value {
+        font-size: 0.82rem;
+    }
+
+    .sec-metric-row {
+        font-size: 0.74rem;
+    }
+
+    .sec-metric-values {
+        font-size: 0.74rem;
+    }
+}
+

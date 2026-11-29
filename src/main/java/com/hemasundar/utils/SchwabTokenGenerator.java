@@ -2,64 +2,98 @@ package com.hemasundar.utils;
 
 import com.hemasundar.config.properties.SchwabConfig;
 import com.hemasundar.pojos.RefreshToken;
-import io.restassured.RestAssured;
-import io.restassured.response.Response;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
 
+import java.io.InputStream;
 import java.util.Scanner;
 
 /**
- * Interactive utility class to generate a new Schwab Refresh Token.
- * Run via ScheduledJobRunner with --app.job.name=GENERATE_TOKEN
+ * Interactive utility to generate a new Schwab OAuth refresh token via authorization code exchange.
+ * Run via {@code ScheduledJobRunner} with {@code --app.job.name=GENERATE_TOKEN}.
  */
 @Log4j2
 @Component
-@RequiredArgsConstructor
 public class SchwabTokenGenerator {
 
+    private static final String REDIRECT_URI = "https://127.0.0.1";
+    private static final String OAUTH_TOKEN_URL = "https://api.schwabapi.com/v1/oauth/token";
+
     private final SchwabConfig schwabConfig;
+    private final RestClient restClient;
 
+    /**
+     * Initializes the interactive token generator with default HTTP client configuration.
+     *
+     * @param schwabConfig Schwab application credentials
+     */
+    @Autowired
+    public SchwabTokenGenerator(SchwabConfig schwabConfig) {
+        this(schwabConfig, RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
+    }
+
+    SchwabTokenGenerator(SchwabConfig schwabConfig, RestClient.Builder restClientBuilder) {
+        this.schwabConfig = schwabConfig;
+        this.restClient = restClientBuilder
+                .defaultStatusHandler(HttpStatusCode::isError, (req, res) -> {})
+                .build();
+    }
+
+    /**
+     * Launches an interactive stdin prompt guiding the operator through Schwab OAuth
+     * browser authorization and exchanges the pasted redirect code for a refresh token.
+     */
     public void runInteractiveGenerator() {
-        // 1. YOUR CONFIGURATION
-        String redirectUri = "https://127.0.0.1";
+        runInteractiveGenerator(System.in);
+    }
 
-        // 2. GET THE URL FROM BROWSER
-        Scanner scanner = new Scanner(System.in);
-        System.out.println(
-                "1. Log in via your browser. \nhttps://api.schwabapi.com/v1/oauth/authorize?client_id="
-                        + schwabConfig.getAppKey()
-                        + "&redirect_uri=https://127.0.0.1");
-        System.out.println(
-                "2. Copy the FULL URL of the page you are redirected to (the one starting with https://127.0.0.1).");
-        System.out.print("Paste the full URL here: ");
-        String fullUrl = scanner.nextLine();
+    /**
+     * Executes the interactive OAuth authorization code exchange reading the redirect URL from {@code inputStream}.
+     *
+     * @param inputStream stream supplying the pasted browser redirect URL
+     */
+    public void runInteractiveGenerator(InputStream inputStream) {
+        try (Scanner scanner = new Scanner(inputStream)) {
+            System.out.println(
+                    "1. Log in via your browser. \nhttps://api.schwabapi.com/v1/oauth/authorize?client_id="
+                            + schwabConfig.getAppKey()
+                            + "&redirect_uri=" + REDIRECT_URI);
+            System.out.println(
+                    "2. Copy the FULL URL of the page you are redirected to (the one starting with https://127.0.0.1).");
+            System.out.print("Paste the full URL here: ");
+            String fullUrl = scanner.nextLine();
 
-        // 3. AUTO-EXTRACT AND CLEAN THE CODE
-        String code = fullUrl.split("code=")[1].split("&")[0];
-        code = code.replace("%40", "@"); // Vital fix for Schwab's encoding
+            String code = fullUrl.split("code=")[1].split("&")[0].replace("%40", "@");
+            System.out.println("Extracted Code: " + code);
+            System.out.println("Exchanging... (9-second timer active)");
 
-        System.out.println("Extracted Code: " + code);
-        System.out.println("Exchanging... (9-second timer active)");
+            MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+            formData.add("grant_type", "authorization_code");
+            formData.add("code", code);
+            formData.add("redirect_uri", REDIRECT_URI);
 
-        // 4. REST-ASSURED REQUEST
-        Response response = RestAssured.given()
-                .auth()
-                .preemptive()
-                .basic(schwabConfig.getAppKey(), schwabConfig.getAppSecret())
-                .contentType("application/x-www-form-urlencoded")
-                .formParam("grant_type", "authorization_code")
-                .formParam("code", code)
-                .formParam("redirect_uri", redirectUri)
-                .when()
-                .log().all()
-                .post("https://api.schwabapi.com/v1/oauth/token");
+            ResponseEntity<String> response = restClient.post()
+                    .uri(OAUTH_TOKEN_URL)
+                    .headers(headers -> headers.setBasicAuth(schwabConfig.getAppKey(), schwabConfig.getAppSecret()))
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(formData)
+                    .retrieve()
+                    .toEntity(String.class);
 
-        System.out.println("Response Code: " + response.statusCode());
-        System.out.println("Response Body: \n" + response.asPrettyString());
-        RefreshToken refreshToken = JavaUtils.convertJsonToPojo(response.asString(), RefreshToken.class);
-        System.out.println("Refresh Token: " + refreshToken.getRefresh_token());
-        scanner.close();
+            String body = StringUtils.defaultString(response.getBody());
+            System.out.println("Response Code: " + response.getStatusCode().value());
+            System.out.println("Response Body: \n" + body);
+            RefreshToken refreshToken = JavaUtils.convertJsonToPojo(body, RefreshToken.class);
+            System.out.println("Refresh Token: " + refreshToken.getRefresh_token());
+        }
     }
 }

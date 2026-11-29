@@ -33,6 +33,12 @@ import java.util.HashMap;
 @Builder(toBuilder = true)
 public class TechnicalIndicators {
 
+    /**
+     * Builds default indicator settings covering standard RSI(14), Bollinger(20, 2.0),
+     * SMAs(20, 50, 100, 200), EMAs(9, 21), dollar volume, and ATR(14).
+     *
+     * @return populated default {@link TechnicalIndicators} instance
+     */
     public static TechnicalIndicators createDefaults() {
         return TechnicalIndicators.builder()
                 .rsiFilter(RSIFilter.builder().period(14).oversoldThreshold(30.0).overboughtThreshold(70.0).build())

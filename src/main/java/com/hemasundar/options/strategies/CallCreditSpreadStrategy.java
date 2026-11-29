@@ -27,14 +27,25 @@ import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.SupabaseService;
 
+/**
+ * Strategy implementation for bearish two-leg Call Credit Spreads.
+ */
 @Log4j2
 public class CallCreditSpreadStrategy extends AbstractTradingStrategy {
 
+    /**
+     * Constructs a Call Credit Spread strategy evaluator.
+     *
+     * @param strategyType    strategy type identifier
+     * @param finnHubAPIs     earnings calendar API client
+     * @param thinkOrSwimAPIs Schwab market data client
+     * @param supabaseService optional Supabase facade for IV lookups
+     */
     public CallCreditSpreadStrategy(StrategyType strategyType,
                                    FinnHubAPIs finnHubAPIs,
-                                   ThinkOrSwimAPIs ThinkOrSwimAPIs,
-                                   java.util.Optional<SupabaseService> supabaseService) {
-        super(strategyType, finnHubAPIs, ThinkOrSwimAPIs, supabaseService);
+                                   ThinkOrSwimAPIs thinkOrSwimAPIs,
+                                   Optional<SupabaseService> supabaseService) {
+        super(strategyType, finnHubAPIs, thinkOrSwimAPIs, supabaseService);
     }
 
     @Override

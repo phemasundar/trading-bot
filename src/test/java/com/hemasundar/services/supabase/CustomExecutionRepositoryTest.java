@@ -3,8 +3,7 @@ package com.hemasundar.services.supabase;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.hemasundar.dto.StrategyResult;
-import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
+import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.Assert;
@@ -16,18 +15,15 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class CustomExecutionRepositoryTest {
 
     @Mock
     private SupabaseClient client;
-
-    @Mock
-    private RequestSpecification requestSpec;
-
-    @Mock
-    private Response response;
 
     private CustomExecutionRepository repository;
     private ObjectMapper mapper;
@@ -39,9 +35,6 @@ public class CustomExecutionRepositoryTest {
         mapper.registerModule(new JavaTimeModule());
 
         when(client.getObjectMapper()).thenReturn(mapper);
-        when(client.request()).thenReturn(requestSpec);
-        when(client.getUrl(anyString())).thenAnswer(invocation -> "https://test.supabase.co" + invocation.getArgument(0));
-
         repository = new CustomExecutionRepository(client);
     }
 
@@ -55,14 +48,12 @@ public class CustomExecutionRepositoryTest {
                 .filterConfig("{\"key\":\"val\"}")
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(201);
+        when(client.post(anyString(), eq("return=minimal"), anyString()))
+                .thenReturn(new SupabaseResponse(201, ""));
 
         repository.saveCustomExecutionResult(result, List.of("AAPL"));
 
-        verify(requestSpec).post(contains("custom_execution_results"));
+        verify(client).post(contains("custom_execution_results"), eq("return=minimal"), anyString());
     }
 
     @Test(expectedExceptions = IOException.class)
@@ -74,13 +65,8 @@ public class CustomExecutionRepositoryTest {
                 .executionTimeMs(50)
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(500);
-        when(response.getStatusLine()).thenReturn("Internal Server Error");
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("error");
+        when(client.post(anyString(), eq("return=minimal"), anyString()))
+                .thenReturn(new SupabaseResponse(500, "error"));
 
         repository.saveCustomExecutionResult(result, List.of("AAPL"));
     }
@@ -94,14 +80,12 @@ public class CustomExecutionRepositoryTest {
                 .executionTimeMs(50)
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.patch(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(204);
+        when(client.patch(anyString(), eq("return=representation"), anyString()))
+                .thenReturn(new SupabaseResponse(204, ""));
 
         repository.updateCustomExecutionResult(123L, result, List.of("AAPL"));
 
-        verify(requestSpec).patch(contains("custom_execution_results?id=eq.123"));
+        verify(client).patch(contains("custom_execution_results?id=eq.123"), eq("return=representation"), anyString());
     }
 
     @Test(expectedExceptions = IOException.class)
@@ -113,13 +97,8 @@ public class CustomExecutionRepositoryTest {
                 .executionTimeMs(50)
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.patch(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(404);
-        when(response.getStatusLine()).thenReturn("Not Found");
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("not found");
+        when(client.patch(anyString(), eq("return=representation"), anyString()))
+                .thenReturn(new SupabaseResponse(404, "not found"));
 
         repository.updateCustomExecutionResult(123L, result, List.of("AAPL"));
     }
@@ -137,10 +116,7 @@ public class CustomExecutionRepositoryTest {
                 "\"filter_config\":\"{}\"" +
                 "}]";
 
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn(jsonResponse);
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, jsonResponse));
 
         List<StrategyResult> results = repository.getRecentCustomExecutions(10);
 
@@ -150,12 +126,11 @@ public class CustomExecutionRepositoryTest {
 
     @Test
     public void testDeleteCustomExecution_Success() throws IOException {
-        when(requestSpec.delete(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(204);
+        when(client.delete(anyString())).thenReturn(new SupabaseResponse(204, ""));
 
         repository.deleteCustomExecution("123");
 
-        verify(requestSpec).delete(contains("custom_execution_results?id=eq.123"));
+        verify(client).delete(contains("custom_execution_results?id=eq.123"));
     }
 
     @Test
@@ -167,13 +142,11 @@ public class CustomExecutionRepositoryTest {
                 .executionTimeMs(50)
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(201);
+        when(client.post(anyString(), eq("return=minimal"), anyString()))
+                .thenReturn(new SupabaseResponse(201, ""));
 
         repository.saveCustomExecutionResult(result, null);
 
-        verify(requestSpec).post(anyString());
+        verify(client).post(anyString(), eq("return=minimal"), anyString());
     }
 }

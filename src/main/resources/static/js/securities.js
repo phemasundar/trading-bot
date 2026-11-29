@@ -4,6 +4,9 @@
  * and renders modern interactive cards with dynamic indicator tracking.
  */
 
+import { registerModuleExports } from './utils.js';
+import './auth-api.js';
+
 let securitiesGroups = [];
 let filterConfig = null;
 const indicatorsCache = new Map();
@@ -545,25 +548,34 @@ function toggleAllBlocks() {
     btn.textContent = isExpanding ? 'Collapse All' : 'Expand All';
 }
 
-if (typeof module !== 'undefined' && module.exports) {
-    const utils = require('./utils');
-    Object.assign(global, utils);
+registerModuleExports({
+    initSecuritiesPage,
+    loadFilterConfig,
+    loadSecuritiesGroups,
+    toggleGroupBlock,
+    loadGroupData,
+    renderGroupCards,
+    createSecurityCardHtml,
+    createPendingCardHtml,
+    filterGroupSymbols,
+    handleGlobalSearch,
+    clearSearch,
+    toggleAllBlocks
+});
 
-    module.exports = {
-        initSecuritiesPage,
-        loadFilterConfig,
-        loadSecuritiesGroups,
-        toggleGroupBlock,
-        loadGroupData,
-        renderGroupCards,
-        createSecurityCardHtml,
-        createPendingCardHtml,
-        filterGroupSymbols,
-        handleGlobalSearch,
-        clearSearch,
-        toggleAllBlocks,
-        formatVolume: utils.formatVolume,
-        escapeHtml: utils.escapeHtml
-    };
-}
+export { formatVolume, escapeHtml } from './utils.js';
+export {
+    initSecuritiesPage,
+    loadFilterConfig,
+    loadSecuritiesGroups,
+    toggleGroupBlock,
+    loadGroupData,
+    renderGroupCards,
+    createSecurityCardHtml,
+    createPendingCardHtml,
+    filterGroupSymbols,
+    handleGlobalSearch,
+    clearSearch,
+    toggleAllBlocks
+};
 

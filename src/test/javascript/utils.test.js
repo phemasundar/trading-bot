@@ -26,6 +26,8 @@ const {
     showInfo,
     autoAdjustSelectWidth,
     pollUntilComplete,
+    parseSseFrames,
+    openEventStream,
     initMarkedMath,
     renderMarkdown
 } = require('../../main/resources/static/app');
@@ -241,6 +243,8 @@ describe('App Utility Functions', () => {
 
     test('pollUntilComplete polls until status.running is false and resolves', async () => {
         jest.useFakeTimers();
+        const savedGlobalApi = global.API;
+        const savedWindowApi = window.API;
         global.API = {
             get: jest.fn().mockResolvedValue({ running: false, alerts: [] })
         };
@@ -253,6 +257,8 @@ describe('App Utility Functions', () => {
         await pollPromise;
         expect(global.API.get).toHaveBeenCalledWith('/api/status');
 
+        global.API = savedGlobalApi;
+        window.API = savedWindowApi;
         jest.useRealTimers();
     });
 
@@ -297,5 +303,142 @@ describe('App Utility Functions', () => {
 
         delete global.marked;
         delete global.markedKatex;
+    });
+
+    test('parseSseFrames parses complete frames and retains trailing partial buffer', () => {
+        const received = [];
+        const remainder = parseSseFrames(
+            ': heartbeat\n\nevent: status\ndata: {"running":true}\n\nevent: logs\ndata: plain-text\n\nevent: status\ndata: {"incomplete":',
+            (evt, payload) => received.push({ evt, payload })
+        );
+        expect(received).toEqual([
+            { evt: 'status', payload: { running: true } },
+            { evt: 'logs', payload: 'plain-text' }
+        ]);
+        expect(remainder).toBe('event: status\ndata: {"incomplete":');
+    });
+
+    test('openEventStream streams UTF-8 chunks with bearer token and falls back on non-ok', async () => {
+        const { TextEncoder: NodeTextEncoder, TextDecoder: NodeTextDecoder } = require('util');
+        global.TextDecoder = NodeTextDecoder;
+
+        const enc = new NodeTextEncoder();
+        const chunks = [
+            enc.encode('event: status\ndata: {"running":true,"task":"'),
+            enc.encode('🚀"}\n\nevent: logs\ndata: {"totalEntries":3}\n\n')
+        ];
+        let idx = 0;
+        const originalFetch = global.fetch;
+        API._accessToken = 'jwt-token';
+        if (window.API) window.API._accessToken = 'jwt-token';
+
+        global.fetch = jest.fn().mockResolvedValueOnce({
+            ok: true,
+            body: {
+                getReader: () => ({
+                    read: async () => idx < chunks.length
+                        ? { value: chunks[idx++], done: false }
+                        : { value: undefined, done: true }
+                })
+            }
+        });
+
+        const statuses = [];
+        const logs = [];
+        let fellBack = false;
+
+        const stream = openEventStream({
+            onStatus: (d) => statuses.push(d),
+            onLogs: (d) => logs.push(d),
+            onFallback: () => { fellBack = true; }
+        });
+
+        await new Promise((r) => setTimeout(r, 20));
+        expect(global.fetch).toHaveBeenCalledWith('/api/events/stream', expect.objectContaining({
+            headers: expect.objectContaining({
+                Accept: 'text/event-stream',
+                Authorization: 'Bearer jwt-token'
+            })
+        }));
+        expect(statuses).toEqual([{ running: true, task: '🚀' }]);
+        expect(logs).toEqual([{ totalEntries: 3 }]);
+        expect(fellBack).toBe(true);
+        stream.close();
+
+        // Non-ok response triggers fallback immediately
+        let errorFallback = false;
+        global.fetch = jest.fn().mockResolvedValueOnce({ ok: false, status: 500 });
+        openEventStream({ onFallback: () => { errorFallback = true; } });
+        await new Promise((r) => setTimeout(r, 10));
+        expect(errorFallback).toBe(true);
+
+        API._accessToken = null;
+        global.fetch = originalFetch;
+    });
+
+    test('createModalOverlay, closeModalOverlay, and showInfo fallback & error paths', async () => {
+        const { createModalOverlay, closeModalOverlay } = require('../../main/resources/static/app');
+        const overlay = createModalOverlay({ id: 'test-dlg', contentHtml: '<p>Modal</p>' });
+        expect(document.getElementById('test-dlg')).not.toBeNull();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(document.getElementById('test-dlg')).toBeNull();
+
+        const overlay2 = createModalOverlay({ id: 'test-dlg-2', contentHtml: '<button id="inner-cls">X</button>' });
+        overlay2.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(document.getElementById('test-dlg-2')).toBeNull();
+
+        const overlay3 = createModalOverlay({ id: 'test-dlg-3', contentHtml: '<p>Three</p>' });
+        closeModalOverlay('test-dlg-3');
+        expect(document.getElementById('test-dlg-3')).toBeNull();
+
+        global.fetch = jest.fn()
+            .mockResolvedValueOnce({ ok: false })
+            .mockResolvedValueOnce({ ok: false });
+        await showInfo(null, 'strategies/missing.md', 'Missing Strategy');
+        expect(document.querySelector('.info-modal-overlay .empty-state')).not.toBeNull();
+        document.querySelector('.info-modal-overlay')?.remove();
+    });
+
+    test('showTechFilterHelp, showScreenerTypeHelp, tooltip close, and autoAdjustSelectWidth branches', () => {
+        jest.useFakeTimers();
+        const { showTechFilterHelp, showScreenerTypeHelp } = require('../../main/resources/static/app');
+        document.body.innerHTML = `
+            <select data-tech-filter="RSI" data-tech-field="condition">
+                <option value="OVERSOLD" selected>Oversold</option>
+            </select>
+            <select data-tech-filter="BOLLINGER_BAND" data-tech-field="condition">
+                <option value="LOWER_BAND" selected>Lower Band</option>
+            </select>
+            <select id="screener-type"><option value="">None</option><option value="PRICE_DROP" selected>Price Drop</option></select>
+            <div class="form-group"><select id="fg-sel"><option>Opt</option></select></div>
+        `;
+        const btn = document.createElement('button');
+        btn.getBoundingClientRect = () => ({ left: 1000, top: 20, width: 20, height: 20, bottom: 40 });
+        document.body.appendChild(btn);
+
+        showTechFilterHelp({ currentTarget: btn, stopPropagation: jest.fn(), preventDefault: jest.fn() }, 'RSI');
+        showTechFilterHelp({ currentTarget: btn, stopPropagation: jest.fn(), preventDefault: jest.fn() }, 'BOLLINGER_BAND');
+        showTechFilterHelp({ currentTarget: btn, stopPropagation: jest.fn(), preventDefault: jest.fn() }, 'customField');
+        showScreenerTypeHelp({ currentTarget: btn, stopPropagation: jest.fn(), preventDefault: jest.fn() });
+
+        btn.setAttribute('data-filter-help', 'minDelta');
+        btn.setAttribute('data-help-label', 'Min Delta');
+        btn.click();
+        btn.setAttribute('data-tech-filter-help', 'RSI');
+        btn.click();
+
+        jest.advanceTimersByTime(50);
+        document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        jest.advanceTimersByTime(200);
+
+        const fgSel = document.getElementById('fg-sel');
+        autoAdjustSelectWidth(fgSel);
+        expect(fgSel.style.width).toBe('');
+
+        const savedWidth = window.innerWidth;
+        window.innerWidth = 500;
+        autoAdjustSelectWidth(document.getElementById('screener-type'));
+        window.innerWidth = savedWidth;
+        jest.useRealTimers();
     });
 });

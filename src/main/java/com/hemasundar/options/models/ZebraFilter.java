@@ -1,5 +1,6 @@
 package com.hemasundar.options.models;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.function.BiConsumer;
 import lombok.Getter;
@@ -17,7 +18,9 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ZebraFilter extends OptionsStrategyFilter {
+    @JsonAlias("shortLeg")
     private LegFilter shortCall; // The option being sold (usually ~0.5 Delta)
+    @JsonAlias("longLeg")
     private LegFilter longCall; // The options being bought (usually 2 at ~0.7 Delta)
 
     @Override

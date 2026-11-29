@@ -3,9 +3,7 @@ package com.hemasundar.services.supabase;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.hemasundar.dto.ScreenerExecutionResult;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
-import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
+import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.Assert;
@@ -17,18 +15,15 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class ScreenerResultRepositoryTest {
 
     @Mock
     private SupabaseClient client;
-
-    @Mock
-    private RequestSpecification requestSpec;
-
-    @Mock
-    private Response response;
 
     private ScreenerResultRepository repository;
     private ObjectMapper mapper;
@@ -38,11 +33,8 @@ public class ScreenerResultRepositoryTest {
         MockitoAnnotations.openMocks(this);
         mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
-        
+
         when(client.getObjectMapper()).thenReturn(mapper);
-        when(client.request()).thenReturn(requestSpec);
-        when(client.getUrl(anyString())).thenAnswer(invocation -> "https://test.supabase.co" + invocation.getArgument(0));
-        
         repository = new ScreenerResultRepository(client);
     }
 
@@ -56,14 +48,12 @@ public class ScreenerResultRepositoryTest {
                 .executionTimeMs(100)
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(201);
+        when(client.post(anyString(), eq("resolution=merge-duplicates"), anyString()))
+                .thenReturn(new SupabaseResponse(201, ""));
 
         repository.saveScreenerResult(result);
 
-        verify(requestSpec).post(contains("latest_screener_results"));
+        verify(client).post(contains("latest_screener_results"), eq("resolution=merge-duplicates"), anyString());
     }
 
     @Test(expectedExceptions = IOException.class)
@@ -73,13 +63,8 @@ public class ScreenerResultRepositoryTest {
                 .results(Collections.emptyList())
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(400);
-        when(response.getStatusLine()).thenReturn("Bad Request");
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("{\"error\":\"bad\"}");
+        when(client.post(anyString(), eq("resolution=merge-duplicates"), anyString()))
+                .thenReturn(new SupabaseResponse(400, "{\"error\":\"bad\"}"));
 
         repository.saveScreenerResult(result);
     }
@@ -95,10 +80,7 @@ public class ScreenerResultRepositoryTest {
                 "\"updated_at\":\"2024-03-20T10:00:00Z\"" +
                 "}]";
 
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn(jsonResponse);
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, jsonResponse));
 
         List<ScreenerExecutionResult> results = repository.getAllLatestScreenerResults();
 
@@ -109,10 +91,7 @@ public class ScreenerResultRepositoryTest {
 
     @Test
     public void testGetAllLatestScreenerResults_Empty() throws IOException {
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("[]");
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, "[]"));
 
         List<ScreenerExecutionResult> results = repository.getAllLatestScreenerResults();
         Assert.assertTrue(results.isEmpty());
@@ -120,10 +99,7 @@ public class ScreenerResultRepositoryTest {
 
     @Test(expectedExceptions = IOException.class)
     public void testGetAllLatestScreenerResults_ParseError() throws IOException {
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("[{\"invalid\":\"json\"}]");
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, "[{\"invalid\":\"json\"}]"));
 
         repository.getAllLatestScreenerResults();
     }

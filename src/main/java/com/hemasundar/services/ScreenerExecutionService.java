@@ -7,24 +7,36 @@ import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.ScreenerExecutionResult;
-import com.hemasundar.technical.*;
+import com.hemasundar.technical.MathExpression;
+import com.hemasundar.technical.PriceDropScreener;
+import com.hemasundar.technical.RelationalOperator;
+import com.hemasundar.technical.ScreenerConfig;
+import com.hemasundar.technical.TechFilterConditions;
+import com.hemasundar.technical.TechnicalScreener;
+import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
-import com.hemasundar.utils.SchwabApiExecutor;
-import com.hemasundar.utils.VolatilityCalculator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
+/**
+ * Service orchestrating predefined and custom technical screener executions,
+ * including indicator cache prewarming, execution dispatching, Telegram alerting,
+ * and Supabase result persistence.
+ */
 @Service
 @Log4j2
 @RequiredArgsConstructor
@@ -33,13 +45,12 @@ public class ScreenerExecutionService {
     private final SupabaseService supabaseService;
     private final SecuritiesResolver securitiesResolver;
     private final StrategyExecutionService strategyExecutionService;
-    private final ThinkOrSwimAPIs ThinkOrSwimAPIs;
+    private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final TelegramUtils telegramUtils;
     private final TechnicalScreener technicalScreener;
     private final PriceDropScreener priceDropScreener;
     private final StrategiesConfigLoader strategiesConfigLoader;
     private final SchwabApiExecutor schwabApiExecutor;
-    private final VolatilityCalculator volatilityCalculator;
     private final TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService;
 
     /**
@@ -135,29 +146,7 @@ public class ScreenerExecutionService {
             supabaseService.clearIVStatsCache();
         }
 
-        // PREWARM CACHE (Parallel Fetch) for all unique symbols
-        List<String> allSymbolsToPrewarm = configs.stream()
-                .filter(s -> s.getSecurities() != null)
-                .flatMap(s -> s.getSecurities().stream())
-                .distinct()
-                .toList();
-
-        if (!allSymbolsToPrewarm.isEmpty()) {
-            java.util.function.BiConsumer<String, String> prewarmAlertCallback = (sourceContext, errorMsg) -> {
-                if (strategyExecutionService != null) {
-                    strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "Prewarm: " + sourceContext, errorMsg);
-                }
-            };
-            PriceHistoryCache.getInstance().prewarm(allSymbolsToPrewarm, schwabApiExecutor,
-                    symbol -> PriceHistoryCache.getInstance().getHistoricalData(symbol, ThinkOrSwimAPIs),
-                    prewarmAlertCallback);
-
-            QuotesCache.getInstance().prewarm(allSymbolsToPrewarm, schwabApiExecutor,
-                    symbol -> ThinkOrSwimAPIs.getQuote(symbol, null),
-                    prewarmAlertCallback);
-
-            technicalIndicatorPreCalculationService.preCalculateAll(allSymbolsToPrewarm, prewarmAlertCallback);
-        }
+        prewarmCachesForConfigs(configs);
 
         for (int i = 0; i < configs.size(); i++) {
             if (strategyExecutionService != null && strategyExecutionService.isCancellationRequested()) {
@@ -189,38 +178,12 @@ public class ScreenerExecutionService {
             supabaseService.clearIVStatsCache();
         }
 
-        // Filter to only selected screener indices
         List<ScreenerConfig> selectedScreeners = screenerIndices.stream()
                 .filter(i -> i >= 0 && i < allScreeners.size())
-                .map(i -> allScreeners.get(i))
+                .map(allScreeners::get)
                 .collect(Collectors.toList());
 
-        // PREWARM CACHE (Parallel Fetch) - Performance Optimization
-        List<String> allSymbolsToPrewarm = selectedScreeners.stream()
-                .filter(s -> s.getSecurities() != null)
-                .flatMap(s -> s.getSecurities().stream())
-                .distinct()
-                .toList();
-
-        if (!allSymbolsToPrewarm.isEmpty()) {
-            java.util.function.BiConsumer<String, String> prewarmAlertCallback = (sourceContext, errorMsg) -> {
-                if (strategyExecutionService != null) {
-                    strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "Prewarm: " + sourceContext, errorMsg);
-                }
-            };
-            PriceHistoryCache.getInstance().prewarm(allSymbolsToPrewarm, schwabApiExecutor, 
-                    symbol -> PriceHistoryCache.getInstance().getHistoricalData(symbol, ThinkOrSwimAPIs),
-                    prewarmAlertCallback);
-
-            // Prewarm QuotesCache — parallel fetch using single-symbol Quote API
-            log.debug("[Prewarm] Starting QuotesCache prewarm for {} symbols", allSymbolsToPrewarm.size());
-            QuotesCache.getInstance().prewarm(allSymbolsToPrewarm, schwabApiExecutor,
-                    symbol -> ThinkOrSwimAPIs.getQuote(symbol, null),
-                    prewarmAlertCallback);
-
-            // Pre-calculate indicators universally so screeners/strategies can fetch from cache
-            technicalIndicatorPreCalculationService.preCalculateAll(allSymbolsToPrewarm, prewarmAlertCallback);
-        }
+        prewarmCachesForConfigs(selectedScreeners);
 
         for (ScreenerConfig screenerConfig : selectedScreeners) {
             if (strategyExecutionService != null && strategyExecutionService.isCancellationRequested()) {
@@ -235,6 +198,34 @@ public class ScreenerExecutionService {
         }
     }
 
+    private void prewarmCachesForConfigs(List<ScreenerConfig> configs) {
+        List<String> allSymbolsToPrewarm = configs.stream()
+                .filter(s -> s.getSecurities() != null)
+                .flatMap(s -> s.getSecurities().stream())
+                .distinct()
+                .toList();
+
+        if (CollectionUtils.isEmpty(allSymbolsToPrewarm)) {
+            return;
+        }
+
+        BiConsumer<String, String> prewarmAlertCallback = (sourceContext, errorMsg) -> {
+            if (strategyExecutionService != null) {
+                strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "Prewarm: " + sourceContext, errorMsg);
+            }
+        };
+        PriceHistoryCache.getInstance().prewarm(allSymbolsToPrewarm, schwabApiExecutor,
+                symbol -> PriceHistoryCache.getInstance().getHistoricalData(symbol, thinkOrSwimAPIs),
+                prewarmAlertCallback);
+
+        log.debug("[Prewarm] Starting QuotesCache prewarm for {} symbols", allSymbolsToPrewarm.size());
+        QuotesCache.getInstance().prewarm(allSymbolsToPrewarm, schwabApiExecutor,
+                symbol -> thinkOrSwimAPIs.getQuote(symbol, null),
+                prewarmAlertCallback);
+
+        technicalIndicatorPreCalculationService.preCalculateAll(allSymbolsToPrewarm, prewarmAlertCallback);
+    }
+
     private void executeSingleScreener(ScreenerConfig screenerConfig, boolean isCustom, Map<String, Object> requestParams, Long customResultId) {
         long screenerStartTime = System.currentTimeMillis();
 
@@ -247,26 +238,26 @@ public class ScreenerExecutionService {
             return;
         }
 
-        java.util.function.BiConsumer<String, String> alertCallback = (sourceContext, errorMsg) -> {
+        BiConsumer<String, String> alertCallback = (sourceContext, errorMsg) -> {
             if (strategyExecutionService != null) {
                 String source = String.format("Screener %s (%s)", screenerConfig.getName(), sourceContext);
                 strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, source, errorMsg);
             }
         };
 
-        List<TechnicalScreener.ScreeningResult> screenerResults;
+        List<ScreeningResult> screenerResults;
         try {
             // Route to appropriate screener based on type
             screenerResults = switch (screenerConfig.getScreenerType()) {
                 case PRICE_DROP -> {
                     TechFilterConditions cond = screenerConfig.getConditions();
-                    List<com.hemasundar.technical.MathExpression> dropRules = extractDropExpressions(cond, 5.0);
+                    List<MathExpression> dropRules = extractDropExpressions(cond, 5.0);
                     int days = cond.getLookbackDays() != null ? cond.getLookbackDays() : 0;
                     yield priceDropScreener.screenPriceDrop(securitiesToScan, dropRules, days, alertCallback, screenerConfig.getName());
                 }
                 case HIGH_52W_DROP -> {
                     TechFilterConditions cond = screenerConfig.getConditions();
-                    List<com.hemasundar.technical.MathExpression> dropRules = extractDropExpressions(cond, 20.0);
+                    List<MathExpression> dropRules = extractDropExpressions(cond, 20.0);
                     yield priceDropScreener.screen52WeekHighDrop(securitiesToScan, dropRules, alertCallback, screenerConfig.getName());
                 }
                 default -> {
@@ -289,7 +280,7 @@ public class ScreenerExecutionService {
 
         if (!screenerResults.isEmpty()) {
             log.debug("[{}] Matching stocks: {}", screenerConfig.getName(),
-                    screenerResults.stream().map(TechnicalScreener.ScreeningResult::getSymbol)
+                    screenerResults.stream().map(ScreeningResult::getSymbol)
                             .toList());
             try {
                 telegramUtils.sendTechnicalScreenerAlert(screenerConfig.getName(), screenerResults);
@@ -338,21 +329,21 @@ public class ScreenerExecutionService {
      * Extracts DROP_PCT math expressions from the conditions, falling back to a
      * default threshold expression when none are configured.
      */
-    private List<com.hemasundar.technical.MathExpression> extractDropExpressions(
-            com.hemasundar.technical.TechFilterConditions cond, double defaultThreshold) {
+    private List<MathExpression> extractDropExpressions(
+            TechFilterConditions cond, double defaultThreshold) {
 
-        List<com.hemasundar.technical.MathExpression> expressions = new java.util.ArrayList<>();
+        List<MathExpression> expressions = new ArrayList<>();
         if (cond.getFilterExpressions() != null) {
-            for (com.hemasundar.technical.MathExpression expr : cond.getFilterExpressions()) {
+            for (MathExpression expr : cond.getFilterExpressions()) {
                 if ("DROP_PCT".equalsIgnoreCase(expr.getLeftVariable())) {
                     expressions.add(expr);
                 }
             }
         }
         if (expressions.isEmpty()) {
-            expressions.add(com.hemasundar.technical.MathExpression.builder()
+            expressions.add(MathExpression.builder()
                     .leftVariable("DROP_PCT")
-                    .operator(com.hemasundar.technical.RelationalOperator.GREATER_THAN_OR_EQUAL)
+                    .operator(RelationalOperator.GREATER_THAN_OR_EQUAL)
                     .rightVariable(String.valueOf(defaultThreshold))
                     .build());
         }

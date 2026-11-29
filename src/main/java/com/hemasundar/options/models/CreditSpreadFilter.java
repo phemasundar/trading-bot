@@ -1,5 +1,6 @@
 package com.hemasundar.options.models;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.function.BiConsumer;
 import lombok.Getter;
@@ -17,7 +18,9 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class CreditSpreadFilter extends OptionsStrategyFilter {
+    @JsonAlias({"shortPut", "shortCall"})
     private LegFilter shortLeg; // The option being sold (optional)
+    @JsonAlias({"longPut", "longCall"})
     private LegFilter longLeg; // The option being bought for protection (optional)
 
     @Override

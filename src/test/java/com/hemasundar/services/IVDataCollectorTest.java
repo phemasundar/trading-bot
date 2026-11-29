@@ -3,6 +3,7 @@ package com.hemasundar.services;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.pojos.IVDataPoint;
+import com.hemasundar.pojos.QuotesResponse;
 import com.hemasundar.utils.StrategyTestUtils;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -392,5 +393,45 @@ public class IVDataCollectorTest {
 
         assertNotNull(result);
         assertEquals(result.getAtmPutIV(), 26.0, 0.01);
+    }
+
+    @Test
+    public void testCollectIV_EdgeCasesAndFallbacks() {
+        when(ThinkOrSwimAPIs.getOptionChain("NULLCHAIN")).thenReturn(null);
+        assertNull(ivDataCollector.collectIVDataPoint("NULLCHAIN"));
+
+        when(ThinkOrSwimAPIs.getOptionChain("BOOM")).thenThrow(new RuntimeException("api error"));
+        assertNull(ivDataCollector.collectIVDataPoint("BOOM"));
+
+        // Invalid underlying price & failing fallback quote
+        OptionChainResponse badPrice = StrategyTestUtils.createMockChain("BADP", 0.0);
+        StrategyTestUtils.addOptionWithIV(badPrice, "2026-01-02", 30, 55.0, 1.0, 1.2, 0.50, true, 30.0);
+        when(ThinkOrSwimAPIs.getOptionChain("BADP")).thenReturn(badPrice);
+        when(ThinkOrSwimAPIs.getQuote("BADP")).thenThrow(new RuntimeException("quote fail"));
+        assertNull(ivDataCollector.collectIVDataPoint("BADP"));
+
+        // Expired (0 DTE) only -> no usable expiry
+        OptionChainResponse zeroDte = StrategyTestUtils.createMockChain("Z0", 100.0);
+        StrategyTestUtils.addOptionWithIV(zeroDte, "2026-01-01", 0, 100.0, 1.0, 1.2, 0.50, true, 30.0);
+        when(ThinkOrSwimAPIs.getOptionChain("Z0")).thenReturn(zeroDte);
+        assertNull(ivDataCollector.collectIVDataPoint("Z0"));
+
+        // Dual expiry where T2 (35 DTE) has invalid 0.0 IV -> falls back to near-term T1 (25 DTE)
+        OptionChainResponse nearFallback = StrategyTestUtils.createMockChain("NF", 100.0);
+        StrategyTestUtils.addOptionWithIV(nearFallback, "2026-01-02", 25, 100.0, 1.0, 1.2, 0.50, true, 27.0);
+        StrategyTestUtils.addOptionWithIV(nearFallback, "2026-01-09", 35, 100.0, 0.0, 0.0, 0.50, true, 0.0);
+        when(ThinkOrSwimAPIs.getOptionChain("NF")).thenReturn(nearFallback);
+        IVDataPoint nearRes = ivDataCollector.collectIVDataPoint("NF");
+        assertNotNull(nearRes);
+        assertEquals(nearRes.getAtmPutIV(), 27.0, 0.01);
+
+        // Dual expiry where T1 (25 DTE) has invalid 0.0 IV -> falls back to next-term T2 (35 DTE, unvalidated call-only)
+        OptionChainResponse nextFallback = StrategyTestUtils.createMockChain("NX", 100.0);
+        StrategyTestUtils.addOptionWithIV(nextFallback, "2026-01-02", 25, 100.0, 0.0, 0.0, 0.50, true, 0.0);
+        StrategyTestUtils.addOptionWithIV(nextFallback, "2026-01-09", 35, 100.0, 0.0, 1.2, -0.50, false, 33.0);
+        when(ThinkOrSwimAPIs.getOptionChain("NX")).thenReturn(nextFallback);
+        IVDataPoint nextRes = ivDataCollector.collectIVDataPoint("NX");
+        assertNotNull(nextRes);
+        assertEquals(nextRes.getAtmPutIV(), 33.0, 0.01);
     }
 }

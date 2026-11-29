@@ -73,6 +73,12 @@ public class OptionChainResponse {
         return expectedMoveCache.computeIfAbsent(cleanKey, computer);
     }
 
+    /**
+     * Returns the underlying stock price, falling back to {@code last}, {@code mark},
+     * {@code close}, {@code bid}, or {@code ask} fields in {@code underlying} when needed.
+     *
+     * @return underlying stock price per share
+     */
     public double getUnderlyingPrice() {
         if (this.underlyingPrice > 0) {
             return this.underlyingPrice;
@@ -88,6 +94,13 @@ public class OptionChainResponse {
         return this.underlyingPrice;
     }
 
+    /**
+     * Returns the strike-to-option-list map for the specified {@link OptionType} and expiry date.
+     *
+     * @param optionType       {@code PUT} or {@code CALL}
+     * @param targetExpiryDate expiration date string ({@code YYYY-MM-DD})
+     * @return map keyed by strike price string, or an empty map if absent
+     */
     public Map<String, List<OptionChainResponse.OptionData>> getOptionDataForASpecificExpiryDate(OptionType optionType,
             String targetExpiryDate) {
         Map<ExpirationDateKey, Map<String, List<OptionData>>> expDateMap = (optionType == OptionType.PUT)
@@ -99,6 +112,12 @@ public class OptionChainResponse {
                 .findFirst().orElse(Map.of());
     }
 
+    /**
+     * Finds the expiration date in this chain whose DTE is closest to {@code targetDays}.
+     *
+     * @param targetDays desired days to expiration
+     * @return closest expiration date string ({@code YYYY-MM-DD}), or {@code null} if empty
+     */
     public String getExpiryDateBasedOnDTE(int targetDays) {
         Map<ExpirationDateKey, Map<String, List<OptionData>>> callMap = this.getCallExpDateMap();
         Map<ExpirationDateKey, Map<String, List<OptionData>>> putMap = this.getPutExpDateMap();

@@ -84,4 +84,36 @@ public class ShortPutStrategyTest {
         List<TradeSetup> trades = strategy.findTrades(chain, filter);
         assertEquals(trades.size(), 0);
     }
+
+    @Test
+    public void testFindValidTrades_AllLegacyAndTradeFilters() {
+        OptionChainResponse chain = StrategyTestUtils.createMockChain("AAPL", 150.0);
+        StrategyTestUtils.addOption(chain, "2026-01-02", 30, 145.0, 2.50, 2.60, -0.30, true);
+        chain.getPutExpDateMap().values().forEach(m -> m.values().forEach(list -> list.forEach(o -> {
+            o.setTotalVolume(100);
+            o.setOpenInterest(100);
+        })));
+
+        LegFilter leg = LegFilter.builder()
+                .minDelta(0.1).maxDelta(0.9)
+                .minPremium(0.5).maxPremium(20.0)
+                .minVolume(1).minOpenInterest(1)
+                .minVolatility(1.0).maxVolatility(200.0)
+                .build();
+
+        CreditSpreadFilter filter = new CreditSpreadFilter();
+        filter.setTargetDTE(30);
+        filter.setShortLeg(leg);
+        filter.setMaxTotalCredit(1000.0);
+        filter.setMinTotalCredit(100.0);
+        filter.setMaxLossLimit(20000.0);
+        filter.setMinReturnOnRisk(1);
+        filter.setMinReturnOnRiskCAGR(1);
+        filter.setMaxNetExtrinsicValueToPricePercentage(500.0);
+        filter.setMinNetExtrinsicValueToPricePercentage(-500.0);
+        filter.setMaxBreakEvenPercentage(50.0);
+
+        List<TradeSetup> trades = strategy.findTrades(chain, filter);
+        assertEquals(trades.size(), 1);
+    }
 }

@@ -1,157 +1,98 @@
 package com.hemasundar.utils;
 
 import com.hemasundar.config.properties.SchwabConfig;
-import com.hemasundar.pojos.RefreshToken;
-import io.restassured.RestAssured;
-import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
-import org.mockito.MockedStatic;
-import org.testng.annotations.AfterMethod;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import java.time.Instant;
 
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
-import static org.testng.Assert.*;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.assertNotNull;
 
 public class TokenProviderTest {
 
-    private MockedStatic<RestAssured> mockedRestAssured;
     private SchwabConfig mockConfig;
+    private MockRestServiceServer mockServer;
     private TokenProvider tokenProvider;
 
     @BeforeMethod
     public void setUp() {
         mockConfig = mock(SchwabConfig.class);
-        tokenProvider = new TokenProvider(mockConfig);
-        mockedRestAssured = mockStatic(RestAssured.class);
-        
         when(mockConfig.getAppKey()).thenReturn("test-app-key");
         when(mockConfig.getAppSecret()).thenReturn("test-secret");
         when(mockConfig.getRefreshToken()).thenReturn("test-refresh-token");
-    }
 
-    @AfterMethod
-    public void tearDown() {
-        mockedRestAssured.close();
+        RestClient.Builder builder = RestClient.builder();
+        mockServer = MockRestServiceServer.bindTo(builder).build();
+        tokenProvider = new TokenProvider(mockConfig, builder);
     }
 
     @Test
     public void testGetAccessToken_Refresh_Success() {
-        RequestSpecification mockRequest = mock(RequestSpecification.class);
-        Response mockResponse = mock(Response.class);
-        io.restassured.specification.AuthenticationSpecification mockAuth = mock(io.restassured.specification.AuthenticationSpecification.class);
-        io.restassured.specification.PreemptiveAuthSpec mockPreemptive = mock(io.restassured.specification.PreemptiveAuthSpec.class);
-        
-        when(RestAssured.given()).thenReturn(mockRequest);
-        when(mockRequest.auth()).thenReturn(mockAuth);
-        when(mockAuth.preemptive()).thenReturn(mockPreemptive);
-        when(mockPreemptive.basic(anyString(), anyString())).thenReturn(mockRequest);
-        
-        when(mockRequest.contentType(anyString())).thenReturn(mockRequest);
-        when(mockRequest.formParam(anyString(), (Object) any())).thenReturn(mockRequest);
-        when(mockRequest.when()).thenReturn(mockRequest);
-        when(mockRequest.post(anyString())).thenReturn(mockResponse);
-        
-        when(mockResponse.statusCode()).thenReturn(200);
-        String jsonResponse = "{\"access_token\": \"new-token\", \"expires_in\": 3600}";
-        when(mockResponse.asPrettyString()).thenReturn(jsonResponse);
+        mockServer.expect(requestTo("https://api.schwabapi.com/v1/oauth/token"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", containsString("Basic ")))
+                .andExpect(content().string(containsString("grant_type=refresh_token")))
+                .andRespond(withSuccess("{\"access_token\": \"new-token\", \"expires_in\": 3600}", MediaType.APPLICATION_JSON));
 
         String token = tokenProvider.getAccessToken();
         assertEquals(token, "new-token");
+        mockServer.verify();
     }
 
     @Test(expectedExceptions = RuntimeException.class)
     public void testGetAccessToken_Refresh_Failure() {
-        RequestSpecification mockRequest = mock(RequestSpecification.class);
-        Response mockResponse = mock(Response.class);
-        io.restassured.specification.AuthenticationSpecification mockAuth = mock(io.restassured.specification.AuthenticationSpecification.class);
-        io.restassured.specification.PreemptiveAuthSpec mockPreemptive = mock(io.restassured.specification.PreemptiveAuthSpec.class);
-        
-        when(RestAssured.given()).thenReturn(mockRequest);
-        when(mockRequest.auth()).thenReturn(mockAuth);
-        when(mockAuth.preemptive()).thenReturn(mockPreemptive);
-        when(mockPreemptive.basic(anyString(), anyString())).thenReturn(mockRequest);
-        
-        when(mockRequest.contentType(anyString())).thenReturn(mockRequest);
-        when(mockRequest.formParam(anyString(), (Object) any())).thenReturn(mockRequest);
-        when(mockRequest.when()).thenReturn(mockRequest);
-        when(mockRequest.post(anyString())).thenReturn(mockResponse);
-        
-        when(mockResponse.statusCode()).thenReturn(401);
-        when(mockResponse.statusLine()).thenReturn("Unauthorized");
-        when(mockResponse.asPrettyString()).thenReturn("Invalid credentials");
+        mockServer.expect(requestTo("https://api.schwabapi.com/v1/oauth/token"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED).body("Invalid credentials"));
 
         tokenProvider.getAccessToken();
     }
 
     @Test
     public void testGetAccessToken_CacheHit() {
-        RequestSpecification mockRequest = mock(RequestSpecification.class);
-        Response mockResponse = mock(Response.class);
-        io.restassured.specification.AuthenticationSpecification mockAuth = mock(io.restassured.specification.AuthenticationSpecification.class);
-        io.restassured.specification.PreemptiveAuthSpec mockPreemptive = mock(io.restassured.specification.PreemptiveAuthSpec.class);
-        
-        when(RestAssured.given()).thenReturn(mockRequest);
-        when(mockRequest.auth()).thenReturn(mockAuth);
-        when(mockAuth.preemptive()).thenReturn(mockPreemptive);
-        when(mockPreemptive.basic(anyString(), anyString())).thenReturn(mockRequest);
-        
-        when(mockRequest.contentType(anyString())).thenReturn(mockRequest);
-        when(mockRequest.formParam(anyString(), (Object) any())).thenReturn(mockRequest);
-        when(mockRequest.when()).thenReturn(mockRequest);
-        when(mockRequest.post(anyString())).thenReturn(mockResponse);
-        
-        when(mockResponse.statusCode()).thenReturn(200);
-        String jsonResponse = "{\"access_token\": \"new-token\", \"expires_in\": 3600}";
-        when(mockResponse.asPrettyString()).thenReturn(jsonResponse);
+        mockServer.expect(requestTo("https://api.schwabapi.com/v1/oauth/token"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"access_token\": \"new-token\", \"expires_in\": 3600}", MediaType.APPLICATION_JSON));
 
-        // Fetch once
         String token1 = tokenProvider.getAccessToken();
         assertEquals(token1, "new-token");
 
-        // Fetch twice - should hit cache
         String token2 = tokenProvider.getAccessToken();
         assertEquals(token2, "new-token");
 
-        // Verify API was called only once
-        verify(mockRequest, times(1)).post(anyString());
+        mockServer.verify();
     }
 
     @Test
     public void testClearToken() {
-        RequestSpecification mockRequest = mock(RequestSpecification.class);
-        Response mockResponse = mock(Response.class);
-        io.restassured.specification.AuthenticationSpecification mockAuth = mock(io.restassured.specification.AuthenticationSpecification.class);
-        io.restassured.specification.PreemptiveAuthSpec mockPreemptive = mock(io.restassured.specification.PreemptiveAuthSpec.class);
-        
-        when(RestAssured.given()).thenReturn(mockRequest);
-        when(mockRequest.auth()).thenReturn(mockAuth);
-        when(mockAuth.preemptive()).thenReturn(mockPreemptive);
-        when(mockPreemptive.basic(anyString(), anyString())).thenReturn(mockRequest);
-        
-        when(mockRequest.contentType(anyString())).thenReturn(mockRequest);
-        when(mockRequest.formParam(anyString(), (Object) any())).thenReturn(mockRequest);
-        when(mockRequest.when()).thenReturn(mockRequest);
-        when(mockRequest.post(anyString())).thenReturn(mockResponse);
-        
-        when(mockResponse.statusCode()).thenReturn(200);
-        String jsonResponse = "{\"access_token\": \"new-token\", \"expires_in\": 3600}";
-        when(mockResponse.asPrettyString()).thenReturn(jsonResponse);
+        mockServer.expect(requestTo("https://api.schwabapi.com/v1/oauth/token"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"access_token\": \"token-1\", \"expires_in\": 3600}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo("https://api.schwabapi.com/v1/oauth/token"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"access_token\": \"token-2\", \"expires_in\": 3600}", MediaType.APPLICATION_JSON));
 
-        // Fetch once
-        tokenProvider.getAccessToken();
-
-        // Clear token
+        assertEquals(tokenProvider.getAccessToken(), "token-1");
         tokenProvider.clearToken();
+        assertEquals(tokenProvider.getAccessToken(), "token-2");
 
-        // Fetch twice - should call API again
-        tokenProvider.getAccessToken();
-
-        // Verify API was called twice
-        verify(mockRequest, times(2)).post(anyString());
+        mockServer.verify();
     }
 
     @Test

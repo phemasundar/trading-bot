@@ -6,8 +6,6 @@
 // ── Shared State ──
 let FILTER_DESCRIPTIONS = {};
 let activeTooltip = null;
-let timerInterval = null;
-let pollInterval = null;
 
 // ── HTML Escaping ──
 
@@ -36,19 +34,21 @@ function escapeHtml(str) {
         .replace(/'/g, '&#039;');
 }
 
-const INFO_ICON_SVG = '<svg class="info-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
+const INFO_ICON_SVG = '<svg class="info-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
 
 /** Builds a filter help tooltip button with the shared info SVG icon */
 function renderFilterHelpBtn(key, label, styleAttr = '') {
     const style = styleAttr ? ` style="${styleAttr}"` : '';
-    return `<button type="button" class="info-btn"${style} onclick="showFilterHelp(event, '${key}', '${escapeAttr(label)}')">${INFO_ICON_SVG}</button>`;
+    const safeLabel = escapeAttr(label);
+    return `<button type="button" class="info-btn"${style} aria-label="Help for ${safeLabel}" onclick="showFilterHelp(event, '${key}', '${safeLabel}')">${INFO_ICON_SVG}</button>`;
 }
 
 /** Builds a markdown documentation modal button with the shared info SVG icon */
 function renderDocInfoBtn(descriptionFile, title, styleAttr = '') {
     if (!descriptionFile) return '';
     const style = styleAttr ? ` style="${styleAttr}"` : '';
-    return `<button type="button" class="info-btn"${style} onclick="showInfo(event, '${descriptionFile}', '${escapeAttr(title)}')">${INFO_ICON_SVG}</button>`;
+    const safeTitle = escapeAttr(title);
+    return `<button type="button" class="info-btn"${style} aria-label="Documentation for ${safeTitle}" onclick="showInfo(event, '${descriptionFile}', '${safeTitle}')">${INFO_ICON_SVG}</button>`;
 }
 
 function decodeAttr(str) {
@@ -297,8 +297,8 @@ function renderMarkdown(text) {
 }
 
 /**
- * Creates and mounts a modal overlay with ARIA dialog semantics, backdrop-click dismissal,
- * and Escape-key dismissal.
+ * Creates and mounts a native modal <dialog> overlay with light-dismiss fallback,
+ * backdrop click dismissal, and Escape-key dismissal.
  */
 function createModalOverlay({
     id = '',
@@ -306,20 +306,26 @@ function createModalOverlay({
     modalId = '',
     modalStyle = '',
     overlayStyle = '',
+    ariaLabel = 'Dialog',
     contentHtml = ''
 } = {}) {
-    const overlay = document.createElement('div');
+    const overlay = document.createElement('dialog');
     if (id) overlay.id = id;
     overlay.className = ['modal-overlay', overlayClass].filter(Boolean).join(' ');
+    overlay.setAttribute('closedby', 'any');
+    overlay.setAttribute('aria-label', ariaLabel);
     if (overlayStyle) overlay.style.cssText = overlayStyle;
 
     overlay.innerHTML = `
-        <div class="modal"${modalId ? ` id="${modalId}"` : ''} role="dialog" aria-modal="true"${modalStyle ? ` style="${modalStyle}"` : ''}>
+        <div class="modal"${modalId ? ` id="${modalId}"` : ''}${modalStyle ? ` style="${modalStyle}"` : ''}>
             ${contentHtml}
         </div>`;
 
     const closeOverlay = () => {
         document.removeEventListener('keydown', onKeyDown);
+        if (typeof overlay.close === 'function' && overlay.open) {
+            overlay.close();
+        }
         overlay.remove();
     };
 
@@ -329,6 +335,24 @@ function createModalOverlay({
         }
     };
 
+    overlay.addEventListener('close', () => {
+        overlay.returnValue = '';
+        document.removeEventListener('keydown', onKeyDown);
+        overlay.remove();
+    });
+
+    const supportsClosedBy = typeof HTMLDialogElement !== 'undefined' && ('closedBy' in HTMLDialogElement.prototype);
+    if (!supportsClosedBy) {
+        const outside = (e) => {
+            const rect = overlay.getBoundingClientRect ? overlay.getBoundingClientRect() : null;
+            if (!rect || (rect.width === 0 && rect.height === 0)) return e.target === overlay;
+            return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+        };
+        let pressedOutside = false;
+        overlay.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+        overlay.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) closeOverlay(); });
+    }
+
     overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
             closeOverlay();
@@ -336,8 +360,63 @@ function createModalOverlay({
     });
 
     document.addEventListener('keydown', onKeyDown);
+    overlay._cleanupModal = closeOverlay;
     document.body.appendChild(overlay);
+    if (typeof overlay.showModal === 'function') {
+        try { overlay.showModal(); } catch (e) { overlay.setAttribute('open', ''); }
+    } else {
+        overlay.setAttribute('open', '');
+    }
     return overlay;
+}
+
+/**
+ * Closes and removes an active modal overlay while cleaning up its global Escape listener.
+ */
+function closeModalOverlay(targetOrId) {
+    const overlay = typeof targetOrId === 'string'
+        ? document.getElementById(targetOrId)
+        : (targetOrId && typeof targetOrId.closest === 'function' ? targetOrId.closest('.modal-overlay') : targetOrId);
+    if (!overlay) return;
+    if (typeof overlay._cleanupModal === 'function') {
+        overlay._cleanupModal();
+    } else {
+        if (typeof overlay.close === 'function' && overlay.open) overlay.close();
+        overlay.remove();
+    }
+}
+
+/**
+ * Populates info SVG icons inside declarative [data-filter-help] / [data-tech-filter-help] buttons
+ * and wires single delegated click handling on the document.
+ */
+function hydrateFilterHelpButtons(root = document) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('[data-filter-help], [data-tech-filter-help]').forEach(btn => {
+        if (!btn.querySelector('svg')) {
+            btn.innerHTML = INFO_ICON_SVG;
+        }
+    });
+}
+
+if (typeof document !== 'undefined' && !window._filterHelpDelegated) {
+    window._filterHelpDelegated = true;
+    document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-filter-help], [data-tech-filter-help]') : null;
+        if (!btn) return;
+        const fakeEvent = {
+            currentTarget: btn,
+            target: e.target,
+            stopPropagation: () => e.stopPropagation(),
+            preventDefault: () => e.preventDefault()
+        };
+        if (btn.hasAttribute('data-tech-filter-help')) {
+            showTechFilterHelp(fakeEvent, btn.getAttribute('data-tech-filter-help'));
+        } else {
+            showFilterHelp(fakeEvent, btn.getAttribute('data-filter-help'), btn.getAttribute('data-help-label') || '');
+        }
+    });
+    document.addEventListener('DOMContentLoaded', () => hydrateFilterHelpButtons(document));
 }
 
 async function showInfo(event, filename, strategyName) {
@@ -354,7 +433,7 @@ async function showInfo(event, filename, strategyName) {
         contentHtml: `
             <div class="flex justify-between items-center" style="margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
                 <h2 style="margin:0;">${strategyName}</h2>
-                <button class="btn-icon modal-close" style="background:none; border:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;" onclick="this.closest('.modal-overlay').remove()">✕</button>
+                <button type="button" class="btn-icon modal-close" aria-label="Close modal" style="background:none; border:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;" onclick="closeModalOverlay(this)">✕</button>
             </div>
             <div class="markdown-body">
                 <div class="loading-spinner">
@@ -518,170 +597,29 @@ function autoAdjustSelectWidth(selectEl) {
 }
 
 
-// ── Timers & Polling Helpers ──
-
-function startTimer(startTimeMs) {
-    const el = document.getElementById('elapsed-text');
-    if (!el) return;
-    clearInterval(timerInterval);
-    timerInterval = setInterval(() => {
-        const elapsed = Math.floor((Date.now() - startTimeMs) / 1000);
-        const mins = Math.floor(elapsed / 60);
-        const secs = elapsed % 60;
-        const taskText = window.currentExecutionTaskName ? ` — Executing: ${window.currentExecutionTaskName}` : '';
-        el.textContent = `Elapsed: ${mins}m ${secs}s${taskText}`;
-    }, 1000);
-}
-
-function stopTimer() {
-    clearInterval(timerInterval);
-}
-
-function showErrorPanel(alerts) {
-    if (!alerts || alerts.length === 0) return;
-
-    const existingPanel = document.getElementById('error-panel');
-    if (existingPanel) existingPanel.remove();
-
-    const panel = document.createElement('div');
-    panel.id = 'error-panel';
-    panel.className = 'error-panel';
-
-    const header = document.createElement('div');
-    header.className = 'error-panel-header';
-
-    const errorCount = alerts.filter(a => a.severity === 'ERROR').length;
-    const warnCount = alerts.filter(a => a.severity === 'WARNING').length;
-    const countParts = [];
-    if (errorCount > 0) countParts.push(`${errorCount} error${errorCount > 1 ? 's' : ''}`);
-    if (warnCount > 0) countParts.push(`${warnCount} warning${warnCount > 1 ? 's' : ''}`);
-
-    header.innerHTML = `
-        <div class="error-panel-title">
-            <span class="error-panel-icon">⚠️</span>
-            <strong>Execution Alerts</strong>
-            <span class="error-panel-count">${countParts.join(', ')}</span>
-        </div>
-        <button class="error-panel-dismiss-all" onclick="dismissErrorPanel()" title="Dismiss All">Dismiss All ✕</button>
-    `;
-    panel.appendChild(header);
-
-    const list = document.createElement('div');
-    list.className = 'error-panel-list';
-
-    alerts.forEach((alert, idx) => {
-        const item = document.createElement('div');
-        item.className = `error-panel-item error-panel-item-${alert.severity.toLowerCase()}`;
-        item.dataset.index = idx;
-
-        const icon = alert.severity === 'ERROR' ? '🔴' : '🟡';
-        const timeStr = new Date(alert.timestamp).toLocaleTimeString();
-
-        item.innerHTML = `
-            <span class="error-item-icon">${icon}</span>
-            <span class="error-item-source">${escapeAttr(alert.source)}</span>
-            <span class="error-item-message">${escapeAttr(alert.message)}</span>
-            <span class="error-item-time">${timeStr}</span>
-            <button class="error-item-dismiss" onclick="dismissSingleAlert(this)" title="Dismiss">✕</button>
-        `;
-        list.appendChild(item);
-    });
-
-    panel.appendChild(list);
-    document.body.prepend(panel);
-}
-
-async function dismissErrorPanel() {
-    const panel = document.getElementById('error-panel');
-    if (panel) panel.remove();
-    try { 
-        if (typeof API !== 'undefined') {
-            await API.post('/api/clear-errors'); 
-        }
-    } catch (e) { /* ignore */ }
-}
-
-function dismissSingleAlert(btn) {
-    const item = btn.closest('.error-panel-item');
-    if (item) item.remove();
-
-    const panel = document.getElementById('error-panel');
-    if (panel) {
-        const remaining = panel.querySelectorAll('.error-panel-item');
-        if (remaining.length === 0) {
-            dismissErrorPanel();
-        } else {
-            const errors = panel.querySelectorAll('.error-panel-item-error').length;
-            const warnings = panel.querySelectorAll('.error-panel-item-warning').length;
-            const parts = [];
-            if (errors > 0) parts.push(`${errors} error${errors > 1 ? 's' : ''}`);
-            if (warnings > 0) parts.push(`${warnings} warning${warnings > 1 ? 's' : ''}`);
-            const countEl = panel.querySelector('.error-panel-count');
-            if (countEl) countEl.textContent = parts.join(', ');
-        }
-    }
-}
-
-function dismissAllAlerts() {
-    dismissErrorPanel();
-}
-
-function startPolling(onComplete) {
-    clearInterval(pollInterval);
-    pollInterval = setInterval(async () => {
-        try {
-            const status = await API.get('/api/status');
-            if (!status.running) {
-                window.currentExecutionTaskName = "";
-                clearInterval(pollInterval);
-                stopTimer();
-                if (status.alerts && status.alerts.length > 0) {
-                    showErrorPanel(status.alerts);
-                }
-                if (onComplete) onComplete();
-            } else {
-                window.currentExecutionTaskName = status.currentTask || "";
-                if (status.alerts && status.alerts.length > 0) {
-                    showErrorPanel(status.alerts);
-                }
-            }
-        } catch (e) {
-            clearInterval(pollInterval);
-        }
-    }, 3000);
-}
-
-function pollUntilComplete(delayMs = 300) {
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            startPolling((status) => {
-                resolve(status);
-            });
-        }, delayMs);
-    });
-}
-
 /**
- * Unified module export helper that registers symbols on both `window` (for browser scripts)
- * and `moduleObj.exports` (for CommonJS / Jest) from a single definition map.
+ * Unified module export helper that registers symbols on `globalThis` and `window`
+ * (supporting inline HTML event handlers and global test mocks).
  */
-function registerModuleExports(exportsObj, moduleObj) {
+function registerModuleExports(exportsObj) {
+    if (typeof globalThis !== 'undefined') {
+        Object.assign(globalThis, exportsObj);
+    }
     if (typeof window !== 'undefined') {
         Object.assign(window, exportsObj);
-    }
-    if (moduleObj && moduleObj.exports) {
-        moduleObj.exports = exportsObj;
     }
 }
 
 const UTILS_EXPORTS = {
     registerModuleExports,
     createModalOverlay,
+    closeModalOverlay,
     escapeAttr,
     escapeHtmlContent,
     escapeHtml,
     INFO_ICON_SVG,
     renderFilterHelpBtn,
+    hydrateFilterHelpButtons,
     renderDocInfoBtn,
     decodeAttr,
     showToast,
@@ -710,16 +648,50 @@ const UTILS_EXPORTS = {
     showTechFilterHelp,
     showScreenerTypeHelp,
     autoAdjustSelectWidth,
-    startTimer,
-    stopTimer,
-    showErrorPanel,
-    dismissErrorPanel,
-    dismissSingleAlert,
-    dismissAllAlerts,
-    startPolling,
-    pollUntilComplete,
     initMarkedMath,
     renderMarkdown
 };
 
-registerModuleExports(UTILS_EXPORTS, typeof module !== 'undefined' ? module : null);
+registerModuleExports(UTILS_EXPORTS);
+
+export {
+    registerModuleExports,
+    createModalOverlay,
+    closeModalOverlay,
+    escapeAttr,
+    escapeHtmlContent,
+    escapeHtml,
+    INFO_ICON_SVG,
+    renderFilterHelpBtn,
+    hydrateFilterHelpButtons,
+    renderDocInfoBtn,
+    decodeAttr,
+    showToast,
+    timeAgo,
+    formatDuration,
+    formatLargeNumber,
+    formatVolume,
+    formatMarketCap,
+    formatCompanyName,
+    formatRevenue,
+    formatHourBadge,
+    rsiValue,
+    formatLegs,
+    formatBreakeven,
+    formatExpiryDate,
+    renderGreeksPills,
+    toggleSidebar,
+    toggleCard,
+    toggleSection,
+    selectAll,
+    selectAllScreeners,
+    setDashboardBusy,
+    showInfo,
+    loadFilterDescriptions,
+    showFilterHelp,
+    showTechFilterHelp,
+    showScreenerTypeHelp,
+    autoAdjustSelectWidth,
+    initMarkedMath,
+    renderMarkdown
+};

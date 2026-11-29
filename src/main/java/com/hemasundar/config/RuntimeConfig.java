@@ -1,8 +1,8 @@
 package com.hemasundar.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.technical.ScreenerType;
+import com.hemasundar.utils.JavaUtils;
 import lombok.Data;
 import lombok.extern.log4j.Log4j2;
 
@@ -104,12 +104,11 @@ public class RuntimeConfig {
 
         try {
             String json = Files.readString(path);
-            ObjectMapper mapper = new ObjectMapper();
-            RuntimeConfig config = mapper.readValue(json, RuntimeConfig.class);
+            RuntimeConfig config = JavaUtils.convertJsonToPojo(json, RuntimeConfig.class);
             log.info("Loaded runtime config from: {} ({} strategies, {} screeners)",
                     path, config.strategies.size(), config.screeners.size());
             return config;
-        } catch (IOException e) {
+        } catch (Exception e) {
             log.error("Error loading runtime config: {}. All strategies/screeners enabled by default.", e.getMessage());
             return new RuntimeConfig();
         }

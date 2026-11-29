@@ -34,8 +34,8 @@ A Java-based options trading analysis bot that integrates with the Schwab API to
 - **Earnings Calendar**: A dedicated monthly calendar view (`/earnings-calendar.html`) sourced from the local `earnings_cache.json`. Displays a header freshness badge showing when the earnings calendar cache was last updated (`America/Chicago` CDT/CST with relative age), alongside all cached earnings events as color-coded chips (BMO = amber, AMC = purple) with hover tooltips indicating each ticker's pull date. Click any day to see a detailed table of that day's events including symbol, reporting timing, quarter, EPS and revenue estimates/actuals, and a per-symbol **Last Pulled** column (`YYYY-MM-DD` and relative age). Navigate months with Prev/Next or jump to today.
 - **Securities Analysis Screen & Indicator Tracker**: A dedicated screen (`/securities.html`) under Research that dynamically discovers all securities files (`securities/*.yaml`) and renders collapsible blocks. Expanding a block lazy-loads precalculated technical indicators stored in Supabase with zero live Schwab API overhead. Securities are displayed in modern, responsive non-tabular cards featuring dynamic indicator trackers (SMAs, EMAs, RSI, Bollinger Bands, Volume, Volatility), price action progression flows, and trading playbook callouts configured via `securities-filters.yml`.
 
-- **Robust Architecture**: Full Spring Dependency Injection (DI) system with standardized constructor-based bean management (via Lombok `@RequiredArgsConstructor`) for guaranteed initialization and enhanced testability. Strictly immutable Data Transfer Objects (DTOs) and standardized service layers ensure thread-safe concurrent execution. Extensive use of Lombok annotations (e.g. `@Data`, `@Builder`, `@ToString`) and Apache Commons utilities (e.g. `CollectionUtils`, `StringUtils`) eliminates boilerplate code and ensures resilient null/empty evaluations.
-- **High Test Coverage**: Comprehensive TestNG unit test suite integrated with `jacoco-maven-plugin` enforcing a minimum of **85.00%** instruction coverage across all core business logic, services, technical indicators, and REST APIs. Fully integrated Node.js / Jest unit test suite (`npm test`) enforcing JSDOM-based DOM rendering, authentication flows, trade tables, filter grids, and interactive dashboard state with **323 unit tests** exceeding **88.0%** line coverage across modular frontend JS components (`utils.js`, `auth-api.js`, `dashboard.js`, `screener-execute.js`, `custom-execute.js`, `config-page.js`, `logs-page.js`, `earnings-calendar.js`, `theme.js`, `app.js`).
+- **Robust Architecture**: Full Spring Dependency Injection (DI) system with standardized constructor-based bean management (via Lombok `@RequiredArgsConstructor`) for guaranteed initialization and enhanced testability. Request-to-domain translation is centralized in `ExecutionRequestMapper`, all external HTTP integrations (`SupabaseClient`, `ThinkOrSwimAPIs`, `FinnHubAPIs`, `TokenProvider`, `TelegramUtils`, `SchwabTokenGenerator`) run on Spring 6's native `RestClient` (`JdkClientHttpRequestFactory`), and live execution status and filter logs stream via Server-Sent Events (`SseEmitter` on `/api/events/stream`) with automatic polling fallback. Strictly immutable Data Transfer Objects (DTOs) and standardized service layers ensure thread-safe concurrent execution, while extensive use of Lombok (`@Data`, `@Builder`, `@ToString`) and Apache Commons utilities (`CollectionUtils`, `StringUtils`) eliminates boilerplate code.
+- **High Test Coverage**: Comprehensive TestNG unit and Spring integration test suite (`ApplicationContextSmokeTest` via `@SpringBootTest` + `MockMvc`) integrated with `jacoco-maven-plugin` enforcing a minimum of **90.00%** instruction coverage across all core business logic, services, technical indicators, and REST APIs. Frontend reliability is verified via Node.js / Jest / JSDOM unit tests (`npm test`, enforcing >= **90%** lines/statements/functions coverage) and Playwright E2E smoke tests (`npm run test:e2e`) across modular native ES Modules (`<script type="module">` in `utils.js`, `auth-api.js`, `filter-panel.js`, `trade-table.js`, `custom-cards.js`, `dashboard.js`, `condition-builder.js`, `screeners-dashboard.js`, `screener-execute.js`, `custom-execute.js`, `config-page.js`, `logs-page.js`, `earnings-calendar.js`, `securities.js`, `learning-core.js`, `learning-center.js`, `theme.js`, `app.js`).
 
 ## Prerequisites
 
@@ -1008,20 +1008,23 @@ See [`ORACLE_CLOUD_DEPLOYMENT.md`](ORACLE_CLOUD_DEPLOYMENT.md) for deployment to
 ```
 src/
 ├── main/java/com/hemasundar/
-│   ├── api/            # REST API controllers (StrategyController)
-│   ├── apis/           # External API integrations (Schwab, FinnHub)
-│   ├── config/         # Spring config (BearerTokenFilter, ServiceConfig)
+│   ├── api/            # REST API controllers, ExecutionRequestMapper & GlobalApiExceptionHandler
+│   ├── apis/           # External API integrations via Spring RestClient (Schwab, FinnHub)
+│   ├── config/         # Spring config, BearerTokenFilter, TechnicalFilterChainParser
 │   ├── dto/            # Data Transfer Objects (Trade, StrategyResult, etc.)
+│   ├── events/         # Internal Spring application events for execution & log updates
 │   ├── pojos/          # Data models
-│   │   └── technicalfilters/  # Technical indicator filters
-│   ├── services/       # Service layer (StrategyExecutionService, SupabaseService)
-│   ├── strategies/     # Trading strategy implementations
-│   └── utils/          # Utility classes (TelegramUtils, TechnicalIndicators, etc.)
+│   ├── options/        # Options strategies, filters & ExpectedMoveCalculator
+│   ├── services/       # Services (StrategyExecutionService, ExecutionEventBroadcaster, ExecutionStateTracker, Supabase)
+│   ├── technical/      # Technical indicators & screeners
+│   └── utils/          # Utilities (SecuritiesResolver, FilterParser, JavaUtils, etc.)
 ├── main/resources/
-│   └── static/         # Frontend (HTML, CSS, JS — served by Spring Boot)
+│   └── static/         # Frontend HTML, layered CSS (css/*.css), native ES Modules (js/*.js)
 └── test/
-    ├── java/           # Test classes
-    └── resources/      # Configuration files
+    ├── java/           # TestNG unit & @SpringBootTest smoke tests
+    ├── javascript/     # Jest / JSDOM unit tests
+    ├── e2e/            # Playwright E2E smoke suite (npm run test:e2e)
+    └── resources/      # Test configuration files
 ```
 
 ## Logging
@@ -1055,18 +1058,19 @@ mvn clean test
 
 ## Technology Stack & Architecture
 
-- **Core**: Java 17, Spring Boot 3.2.2
+- **Core**: Java 21, Spring Boot 3.2.2
+- **HTTP & Streaming**: Spring `RestClient` (`JdkClientHttpRequestFactory`) + Spring MVC `SseEmitter` (`/api/events/stream`)
 - **Persistence**: Supabase (PostgreSQL)
 - **Market Data**: Charles Schwab Market Data API
 - **Architecture**: Domain-Driven Design (DDD) with Constructor-based Dependency Injection
-- **Testing**: TestNG, Mockito, JaCoCo (85% Coverage Gate)
+- **Testing**: TestNG, Mockito, MockMvc, JaCoCo (90% Coverage Gate), Jest (90% Coverage Gate), Playwright
 - **Configuration**: Standardized via `AppConfig.java`
 
 ## Dependencies
 
-- **Spring Boot** 3.2.2 - Web framework (REST APIs + static file serving)
+- **Spring Boot** 3.2.2 - Web framework (REST APIs, SSE streaming, `RestClient`, static file serving)
 - **SpringDoc OpenAPI** - Swagger UI for API documentation
-- RestAssured - HTTP client (also used for Supabase REST API)
+- **RestAssured** (`test` scope) - REST controller specification testing
 - TestNG - Testing framework
 - Lombok - Boilerplate reduction
 - Jackson - JSON/YAML processing
