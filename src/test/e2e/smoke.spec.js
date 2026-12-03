@@ -305,6 +305,7 @@ test.describe('Trading Bot Smoke E2E', () => {
             body: JSON.stringify({ lastUpdated: '2026-12-01T10:00:00', events: {} })
         }));
         await page.goto('/earnings-calendar.html');
+        await expect(page.locator('#cal-month-label')).not.toBeEmpty();
         const initialTitle = await page.locator('#cal-month-label').textContent();
         await page.locator('#cal-next').click();
         await expect(page.locator('#cal-month-label')).not.toHaveText(initialTitle);
