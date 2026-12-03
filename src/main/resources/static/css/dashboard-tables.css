@@ -1,0 +1,609 @@
+/* ── Results Header & Term-Type Group Section (Dashboard) ── */
+.results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 8px;
+}
+
+.term-actions-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 12px;
+    gap: 8px;
+}
+
+.term-group {
+    margin-bottom: 20px;
+}
+
+.term-group-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0 8px 0;
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+}
+
+.term-group-header:hover .term-group-label,
+.term-group-header:hover .term-group-dte {
+    color: var(--primary);
+}
+
+.term-group-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    transition: color 0.15s;
+}
+
+.term-group-dte {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    transition: color 0.15s;
+}
+
+.term-group-count {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.term-group-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.term-group-body.hidden {
+    display: none;
+}
+
+
+/* ── Data Table / Grid ── */
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+
+.data-table th {
+    text-align: left;
+    padding: 8px 12px;
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+}
+
+.sort-header {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.2s ease;
+}
+
+.sort-header:hover {
+    color: var(--primary);
+}
+
+.sort-header.active {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.data-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    white-space: nowrap;
+}
+
+.data-table tbody tr {
+    cursor: pointer;
+    transition: background 0.1s;
+}
+
+.data-table tbody tr:hover {
+    background: var(--bg-card-hover);
+}
+
+.text-success {
+    color: var(--success);
+}
+
+.text-danger {
+    color: var(--danger);
+}
+
+.text-muted {
+    color: var(--text-muted);
+}
+
+.text-mono {
+    font-family: var(--font-mono);
+}
+
+/* ── Progress Bar ── */
+.progress-container {
+    display: none;
+    margin: 16px 0;
+}
+
+.progress-container.active {
+    display: block;
+}
+
+.progress-bar {
+    height: 4px;
+    background: var(--bg-input);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s;
+    animation: pulse 1.5s infinite;
+}
+
+.progress-text {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+}
+
+
+/* ── Config Page ── */
+.config-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+
+.config-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.config-card-header:hover {
+    background: var(--bg-card-hover);
+}
+
+.config-card-body {
+    display: none;
+    padding: 0 20px 16px;
+    border-top: 1px solid var(--border);
+}
+
+.config-card-body.open {
+    display: block;
+    padding-top: 16px;
+}
+
+.config-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.config-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.config-item-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.config-item-value {
+    font-size: 0.85rem;
+    color: var(--text-primary);
+}
+
+.pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.pill-enabled {
+    background: rgba(16, 185, 129, 0.15);
+    color: var(--success);
+}
+
+.pill-disabled {
+    background: rgba(239, 68, 68, 0.15);
+    color: var(--danger);
+}
+
+/* ── Trade Leg Chips ── */
+.leg-chip {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    margin: 1px;
+}
+
+.leg-sell {
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+}
+
+.leg-buy {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+}
+
+/* ── Trade Detail Panel (Popup) ── */
+.trade-row {
+    cursor: pointer;
+}
+
+.trade-row.selected {
+    background: var(--bg-card-hover);
+}
+
+.trade-detail-panel td {
+    padding: 0 12px 12px !important;
+    border: none !important;
+}
+
+.trade-detail {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.trade-detail-header {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--primary);
+}
+
+.trade-detail-body {
+    padding: 12px 16px;
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    margin: 0;
+    line-height: 1.7;
+}
+
+/* ── Section Headings ── */
+.section-heading {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+    margin: 24px 0 12px;
+    font-weight: 600;
+}
+
+/* ── Nested Filter Sections ── */
+.nested-section {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.nested-heading {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    font-weight: 500;
+}
+
+/* ── Loading Spinner ── */
+.loading-spinner {
+    text-align: center;
+    padding: 32px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.loading-spinner-icon {
+    font-size: 1.5rem;
+    display: inline-block;
+    animation: spin 2s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.flex {
+    display: flex;
+}
+
+.flex-wrap {
+    flex-wrap: wrap;
+}
+
+.items-center {
+    align-items: center;
+}
+
+.justify-between {
+    justify-content: space-between;
+}
+
+.gap-sm {
+    gap: 8px;
+}
+
+.gap-md {
+    gap: 16px;
+}
+
+.mt-sm {
+    margin-top: 8px;
+}
+
+.mt-md {
+    margin-top: 16px;
+}
+
+.mb-md {
+    margin-bottom: 16px;
+}
+
+
+/* ═══════════════════════════════════════════════
+   FILTER DETAILS SECTION (execute.html result cards)
+   ═══════════════════════════════════════════════ */
+
+.filter-details-section {
+    border-top: 1px solid var(--border);
+    margin-top: 0;
+    padding-top: 6px;
+}
+
+.filter-details-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.filter-details-toggle:hover {
+    color: var(--primary);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.filter-details-body {
+    display: none;
+    padding: 12px 16px 16px;
+    border-top: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.01);
+}
+
+.filter-details-body.open {
+    display: block;
+}
+
+
+/* ── Dashboard Results Filter Bar ── */
+
+.results-filter-bar {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    animation: fadeIn 0.2s ease;
+}
+
+.filter-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.filter-select {
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: border-color 0.2s;
+    min-width: 160px;
+    height: 38px;
+    box-sizing: border-box;
+}
+
+.filter-select:focus {
+    outline: none;
+    border-color: var(--border-focus);
+}
+
+.filter-select-sm {
+    min-width: 130px;
+}
+
+.filter-input {
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    font-family: var(--font-sans);
+    min-width: 180px;
+    height: 38px;
+    box-sizing: border-box;
+    transition: border-color 0.2s;
+}
+
+.filter-input:focus {
+    outline: none;
+    border-color: var(--border-focus);
+}
+
+.filter-input-date {
+    min-width: 150px;
+    color-scheme: dark;
+    height: 38px;
+    box-sizing: border-box;
+}
+
+[data-theme="light"] .filter-input-date {
+    color-scheme: light;
+}
+
+.filter-date-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.filter-search-btn {
+    white-space: nowrap;
+    height: 38px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    font-size: 0.85rem;
+}
+
+.filter-bar-row .btn-ghost {
+    height: 38px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.filter-summary-text {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+    min-height: 1.2em;
+}
+
+.filter-summary-text .filter-match-count {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.filter-summary-text .filter-no-match {
+    color: var(--warning);
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .results-filter-bar {
+        padding: 10px 12px;
+    }
+
+    .filter-bar-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .filter-select {
+        min-width: 0;
+        width: 100%;
+        flex: 1 1 100%;
+    }
+
+    .filter-input {
+        min-width: 0;
+        width: auto;
+        flex: 1 1 120px;
+    }
+
+    .filter-date-group {
+        display: flex;
+        flex-direction: row;
+        gap: 6px;
+        width: 100%;
+        flex: 1 1 100%;
+    }
+
+    .filter-date-group .filter-select {
+        width: auto;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .filter-date-group .filter-input-date {
+        width: auto;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .filter-search-btn {
+        width: auto;
+        flex: 0 0 auto;
+        justify-content: center;
+    }
+
+    .filter-bar-row .btn-ghost {
+        width: auto;
+        flex: 0 0 auto;
+        justify-content: center;
+    }
+}
+
+
+/* Filter row states */
+.trade-row.filter-hidden {
+    display: none !important;
+}
+
+.trade-row.filter-match td:first-child {
+    border-left: 2px solid var(--primary);
+}
+

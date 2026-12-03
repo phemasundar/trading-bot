@@ -81,7 +81,7 @@ public class BearerTokenFilter implements Filter {
     @PostConstruct
     public void initJwkProvider() {
         String supabaseUrl = supabaseConfig.getUrl();
-        if (supabaseUrl != null && !supabaseUrl.isBlank()) {
+        if (StringUtils.isNotBlank(supabaseUrl)) {
             try {
                 String baseUrl  = supabaseUrl.endsWith("/") ? supabaseUrl.substring(0, supabaseUrl.length() - 1) : supabaseUrl;
                 String jwksUrl  = baseUrl + "/auth/v1/.well-known/jwks.json";

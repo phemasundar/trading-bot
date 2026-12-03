@@ -8,6 +8,10 @@ import lombok.AllArgsConstructor;
 
 import java.util.List;
 
+/**
+ * Trade setup model representing a single-leg Long Call LEAP position, including
+ * margin interest cost-savings and breakeven CAGR metrics.
+ */
 @Data
 @Builder
 @NoArgsConstructor

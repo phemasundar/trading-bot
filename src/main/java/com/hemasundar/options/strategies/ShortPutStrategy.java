@@ -39,6 +39,14 @@ import java.util.function.Predicate;
 @Log4j2
 public class ShortPutStrategy extends AbstractTradingStrategy {
 
+    /**
+     * Constructs a Short Put strategy evaluator.
+     *
+     * @param strategyType    strategy type identifier
+     * @param finnHubAPIs     earnings calendar API client
+     * @param thinkOrSwimAPIs Schwab market data client
+     * @param supabaseService optional Supabase facade for IV lookups
+     */
     public ShortPutStrategy(StrategyType strategyType,
                             FinnHubAPIs finnHubAPIs,
                             ThinkOrSwimAPIs ThinkOrSwimAPIs,

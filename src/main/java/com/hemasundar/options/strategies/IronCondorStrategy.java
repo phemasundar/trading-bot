@@ -45,6 +45,16 @@ public class IronCondorStrategy extends AbstractTradingStrategy {
     private final PutCreditSpreadStrategy putStrategy;
     private final CallCreditSpreadStrategy callStrategy;
 
+    /**
+     * Constructs an Iron Condor strategy evaluator backed by component put/call credit spread strategies.
+     *
+     * @param strategyType    strategy type identifier
+     * @param finnHubAPIs     earnings calendar API client
+     * @param thinkOrSwimAPIs Schwab market data client
+     * @param supabaseService optional Supabase facade for IV lookups
+     * @param putStrategy     put credit spread evaluator for the put wing
+     * @param callStrategy    call credit spread evaluator for the call wing
+     */
     public IronCondorStrategy(StrategyType strategyType,
                              FinnHubAPIs finnHubAPIs,
                              ThinkOrSwimAPIs ThinkOrSwimAPIs,

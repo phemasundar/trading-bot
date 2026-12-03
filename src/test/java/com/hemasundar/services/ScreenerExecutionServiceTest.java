@@ -1,7 +1,19 @@
 package com.hemasundar.services;
 
+import com.hemasundar.apis.ThinkOrSwimAPIs;
+import com.hemasundar.config.StrategiesConfigLoader;
+import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.ScreenerExecutionResult;
-import com.hemasundar.technical.*;
+import com.hemasundar.technical.MathExpression;
+import com.hemasundar.technical.PriceDropScreener;
+import com.hemasundar.technical.RelationalOperator;
+import com.hemasundar.technical.ScreenerConfig;
+import com.hemasundar.technical.ScreenerType;
+import com.hemasundar.technical.TechFilterConditions;
+import com.hemasundar.technical.TechnicalFilterChain;
+import com.hemasundar.technical.TechnicalIndicators;
+import com.hemasundar.technical.TechnicalScreener;
+import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
 import org.mockito.InjectMocks;
@@ -53,9 +65,6 @@ public class ScreenerExecutionServiceTest {
     @Mock
     private com.hemasundar.utils.SchwabApiExecutor schwabApiExecutor;
 
-    @Mock
-    private com.hemasundar.utils.VolatilityCalculator volatilityCalculator;
-
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
@@ -70,7 +79,6 @@ public class ScreenerExecutionServiceTest {
                 priceDropScreener,
                 strategiesConfigLoader,
                 schwabApiExecutor,
-                volatilityCalculator,
                 technicalIndicatorPreCalculationService
         );
         
@@ -235,6 +243,89 @@ public class ScreenerExecutionServiceTest {
     public void testExecuteCustomScreeners_EmptyList() throws IOException {
         screenerExecutionService.executeCustomScreeners(Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
         verify(supabaseService, never()).updateCustomScreenerResult(anyLong(), any(), anyList(), anyMap());
+    }
+
+    @Test
+    public void testGetLatestScreenerResults_EnrichesFilterConfigAndHandlesErrors() throws IOException {
+        ScreenerExecutionResult unenriched = ScreenerExecutionResult.builder()
+                .screenerName("RSI Screener")
+                .screenerId("RSI_OVERSOLD")
+                .build();
+        ScreenerExecutionResult preEnriched = ScreenerExecutionResult.builder()
+                .screenerName("Other")
+                .filterConfig(Map.of("existing", true))
+                .build();
+
+        ScreenerConfig cfg = ScreenerConfig.builder()
+                .alias("RSI Screener")
+                .screenerType(ScreenerType.RSI_OVERSOLD)
+                .filterConfig(Map.of("rsi", "OVERSOLD"))
+                .build();
+
+        when(supabaseService.getAllLatestScreenerResults()).thenReturn(List.of(unenriched, preEnriched));
+        when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Map.of("portfolio", List.of("AAPL")));
+        when(strategiesConfigLoader.loadScreeners(anyMap())).thenReturn(List.of(cfg));
+
+        List<ScreenerExecutionResult> results = screenerExecutionService.getLatestScreenerResults();
+        assertEquals(results.size(), 2);
+        assertEquals(results.get(0).getFilterConfig(), Map.of("rsi", "OVERSOLD"));
+        assertEquals(results.get(1).getFilterConfig(), Map.of("existing", true));
+
+        when(strategiesConfigLoader.loadScreeners(anyMap())).thenThrow(new RuntimeException("load failed"));
+        List<ScreenerExecutionResult> fallback = screenerExecutionService.getLatestScreenerResults();
+        assertEquals(fallback.size(), 2);
+        assertNull(fallback.get(0).getFilterConfig());
+    }
+
+    @Test
+    public void testExecuteScreeners_TechnicalTypeAndErrorBranches() throws IOException {
+        ScreenerConfig emptySecConfig = ScreenerConfig.builder()
+                .alias("Empty Sec")
+                .screenerType(ScreenerType.RSI_OVERSOLD)
+                .securities(Collections.emptyList())
+                .build();
+
+        ScreenerConfig failingTechConfig = ScreenerConfig.builder()
+                .alias("Failing Tech")
+                .screenerType(ScreenerType.RSI_OVERSOLD)
+                .securities(List.of("AAPL"))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
+                .build();
+
+        TechFilterConditions customDropCond = TechFilterConditions.builder()
+                .lookbackDays(5)
+                .filterExpressions(List.of(MathExpression.builder()
+                        .leftVariable("DROP_PCT")
+                        .operator(RelationalOperator.GREATER_THAN_OR_EQUAL)
+                        .rightVariable("8.0")
+                        .build()))
+                .build();
+        ScreenerConfig customDropConfig = ScreenerConfig.builder()
+                .alias("Custom Drop")
+                .screenerType(ScreenerType.PRICE_DROP)
+                .securities(List.of("MSFT"))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), customDropCond))
+                .build();
+
+        when(technicalScreener.screenStocks(anyList(), any(), any(), any(), any()))
+                .thenThrow(new RuntimeException("API down"));
+        when(priceDropScreener.screenPriceDrop(anyList(), anyList(), eq(5), any(), any()))
+                .thenReturn(List.of(TechnicalScreener.ScreeningResult.builder().symbol("MSFT").build()));
+        doThrow(new RuntimeException("tg fail")).when(telegramUtils).sendTechnicalScreenerAlert(anyString(), anyList());
+        doThrow(new RuntimeException("db fail")).when(supabaseService).saveScreenerResult(any());
+
+        screenerExecutionService.executeScreeners(
+                Set.of(0, 1, 2),
+                List.of(emptySecConfig, failingTechConfig, customDropConfig));
+
+        verify(strategyExecutionService, times(3))
+                .addAlert(eq(ExecutionAlert.Severity.WARNING), anyString(), anyString());
+        verify(strategyExecutionService, times(1))
+                .addAlert(eq(ExecutionAlert.Severity.ERROR), anyString(), anyString());
+
+        when(strategyExecutionService.isCancellationRequested()).thenReturn(true);
+        screenerExecutionService.executeScreeners(Set.of(0), List.of(customDropConfig));
+        verify(priceDropScreener, times(1)).screenPriceDrop(anyList(), anyList(), eq(5), any(), any());
     }
 }
 

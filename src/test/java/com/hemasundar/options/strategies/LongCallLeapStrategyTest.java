@@ -160,4 +160,55 @@ public class LongCallLeapStrategyTest {
         assertEquals(leap.getOptionPrice(), 10.0, 0.001);
         assertEquals(leap.getOptionPricePercent(), (10.0 / 150.0) * 100.0, 0.001);
     }
+
+    @Test
+    public void testAllLegacyTradeFiltersRelaxationExpressionsAndSortBranches() {
+        OptionChainResponse empty = StrategyTestUtils.createMockChain("AAPL", 150.0);
+        assertTrue(strategy.findValidTrades(empty, "2026-06-19", new LongCallLeapFilter()).isEmpty());
+
+        mockChain.getCallExpDateMap().values().forEach(m -> m.values().forEach(list -> list.forEach(o -> {
+            o.setTotalVolume(100);
+            o.setOpenInterest(100);
+        })));
+
+        LegFilter leg = LegFilter.builder()
+                .minDelta(0.1).maxDelta(0.95)
+                .minPremium(0.5).maxPremium(50.0)
+                .minVolume(1).minOpenInterest(1)
+                .minVolatility(1.0).maxVolatility(200.0)
+                .build();
+
+        LongCallLeapFilter allFilters = LongCallLeapFilter.builder()
+                .minDTE(300)
+                .maxDTE(500)
+                .longCall(leg)
+                .marginInterestRate(5.0)
+                .savingsInterestRate(4.0)
+                .maxOptionPricePercent(50.0)
+                .maxLossLimit(5000.0)
+                .maxCAGRForBreakEven(100.0)
+                .minCostSavingsPercent(-500.0)
+                .maxTotalDebit(5000.0)
+                .maxNetExtrinsicValueToPricePercentage(500.0)
+                .minNetExtrinsicValueToPricePercentage(-500.0)
+                .maxBreakEvenPercentage(50.0)
+                .sortPriority(Arrays.asList("unknownField", "daysToExpiration", "costSavingsPercent"))
+                .build();
+
+        List<TradeSetup> strict = strategy.findTrades(mockChain, allFilters);
+        assertEquals(strict.size(), 2);
+
+        LongCallLeapFilter impossibleExprRelax = LongCallLeapFilter.builder()
+                .minDTE(300)
+                .maxDTE(500)
+                .topTradesCount(2)
+                .maxCAGRForBreakEven(0.01)
+                .maxOptionPricePercent(0.01)
+                .filterExpressions(com.hemasundar.utils.MathExpressionParser.parseRules(
+                        List.of("BREAKEVEN_CAGR <= 0.01", "OPTION_PRICE_PCT <= 0.01", "COST_SAVINGS_PCT >= 999")))
+                .relaxationPriority(Arrays.asList("BREAKEVEN_CAGR", "OPTION_PRICE_PCT", "COST_SAVINGS_PCT"))
+                .build();
+        List<TradeSetup> relaxed = strategy.findTrades(mockChain, impossibleExprRelax);
+        assertEquals(relaxed.size(), 2);
+    }
 }

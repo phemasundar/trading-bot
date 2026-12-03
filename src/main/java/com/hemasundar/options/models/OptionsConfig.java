@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -101,7 +102,7 @@ public class OptionsConfig {
      * hashes remain stable across securities list modifications.
      */
     public String getStrategyId() {
-        java.util.List<String> parts = new java.util.ArrayList<>();
+        List<String> parts = new ArrayList<>();
         parts.add(getName());
         if (StringUtils.isNotBlank(termType)) {
             parts.add(termType);

@@ -1,19 +1,23 @@
 package com.hemasundar.options.strategies;
 
+import com.hemasundar.apis.FinnHubAPIs;
+import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.options.models.BrokenWingButterflyFilter;
+import com.hemasundar.options.models.LegFilter;
 import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.TradeSetup;
+import com.hemasundar.utils.MathExpressionParser;
 import com.hemasundar.utils.StrategyTestUtils;
+import com.hemasundar.utils.VolatilityCalculator;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.testng.Assert.*;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import com.hemasundar.apis.FinnHubAPIs;
-import com.hemasundar.apis.ThinkOrSwimAPIs;
-import org.testng.annotations.BeforeMethod;
 
 public class BrokenWingButterflyStrategyTest {
     @Mock
@@ -21,14 +25,14 @@ public class BrokenWingButterflyStrategyTest {
     @Mock
     private ThinkOrSwimAPIs ThinkOrSwimAPIs;
     @Mock
-    private com.hemasundar.utils.VolatilityCalculator volatilityCalculator;
+    private VolatilityCalculator volatilityCalculator;
 
     private BrokenWingButterflyStrategy strategy;
 
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-        strategy = new BrokenWingButterflyStrategy(StrategyType.BULLISH_BROKEN_WING_BUTTERFLY, finnHubAPIs, ThinkOrSwimAPIs, java.util.Optional.empty());
+        strategy = new BrokenWingButterflyStrategy(StrategyType.BULLISH_BROKEN_WING_BUTTERFLY, finnHubAPIs, ThinkOrSwimAPIs, Optional.empty());
     }
 
     @Test
@@ -152,5 +156,63 @@ public class BrokenWingButterflyStrategyTest {
         filter.setMaxUpperBreakevenDelta(0.40); // 0.35 < 0.40 PASS
         trades = strategy.findTrades(chain, filter);
         assertFalse(trades.isEmpty());
+    }
+
+    @Test
+    public void testFindValidTrades_AllLegacyAndTradeFiltersAndEmptyChain() {
+        OptionChainResponse emptyChain = StrategyTestUtils.createMockChain("AAPL", 150.0);
+        assertTrue(strategy.findValidTrades(emptyChain, "2026-01-02", new BrokenWingButterflyFilter()).isEmpty());
+
+        OptionChainResponse chain = StrategyTestUtils.createMockChain("AAPL", 150.0);
+        StrategyTestUtils.addOption(chain, "2026-01-02", 30, 140.0, 11.90, 12.00, 0.80, false);
+        StrategyTestUtils.addOption(chain, "2026-01-02", 30, 150.0, 5.00, 5.10, 0.50, false);
+        StrategyTestUtils.addOption(chain, "2026-01-02", 30, 155.0, 2.40, 2.50, 0.20, false);
+        chain.getCallExpDateMap().values().forEach(m -> m.values().forEach(list -> list.forEach(o -> {
+            o.setTotalVolume(100);
+            o.setOpenInterest(100);
+        })));
+
+        LegFilter leg1 = LegFilter.builder().minDelta(0.1).maxDelta(0.95).minPremium(0.5).maxPremium(50.0)
+                .minVolume(1).minOpenInterest(1).minVolatility(1.0).maxVolatility(200.0).build();
+        LegFilter leg2 = LegFilter.builder().minDelta(0.1).maxDelta(0.95).minPremium(0.5).maxPremium(50.0)
+                .minVolume(1).minOpenInterest(1).minVolatility(1.0).maxVolatility(200.0).build();
+        LegFilter leg3 = LegFilter.builder().minDelta(0.05).maxDelta(0.95).minPremium(0.5).maxPremium(50.0)
+                .minVolume(1).minOpenInterest(1).minVolatility(1.0).maxVolatility(200.0).build();
+
+        BrokenWingButterflyFilter passing = new BrokenWingButterflyFilter();
+        passing.setTargetDTE(30);
+        passing.setLeg1Long(leg1);
+        passing.setLeg2Short(leg2);
+        passing.setLeg3Long(leg3);
+        passing.setMinTotalCredit(-1000.0);
+        passing.setMaxTotalCredit(1000.0);
+        passing.setMaxLossLimit(2000.0);
+        passing.setMinReturnOnRisk(1);
+        passing.setMinReturnOnRiskCAGR(1);
+        passing.setMaxNetExtrinsicValueToPricePercentage(500.0);
+        passing.setMinNetExtrinsicValueToPricePercentage(-500.0);
+        passing.setMaxBreakEvenPercentage(50.0);
+        assertEquals(strategy.findTrades(chain, passing).size(), 1);
+
+        BrokenWingButterflyFilter failingMaxLoss = new BrokenWingButterflyFilter();
+        failingMaxLoss.setTargetDTE(30);
+        failingMaxLoss.setMaxLossLimit(100.0);
+        assertTrue(strategy.findTrades(chain, failingMaxLoss).isEmpty());
+
+        BrokenWingButterflyFilter failingCredit = new BrokenWingButterflyFilter();
+        failingCredit.setTargetDTE(30);
+        failingCredit.setMinTotalCredit(100.0);
+        assertTrue(strategy.findTrades(chain, failingCredit).isEmpty());
+
+        BrokenWingButterflyFilter failingMaxCredit = new BrokenWingButterflyFilter();
+        failingMaxCredit.setTargetDTE(30);
+        failingMaxCredit.setMaxTotalCredit(-600.0);
+        assertTrue(strategy.findTrades(chain, failingMaxCredit).isEmpty());
+
+        BrokenWingButterflyFilter failingLegExpr = new BrokenWingButterflyFilter();
+        failingLegExpr.setTargetDTE(30);
+        failingLegExpr.setLeg1Long(LegFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA <= 0.10"))).build());
+        assertTrue(strategy.findTrades(chain, failingLegExpr).isEmpty());
     }
 }

@@ -4,23 +4,12 @@ import lombok.Builder;
 import lombok.Getter;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.List;
+import java.util.Map;
+
 /**
- * Configuration for a technical stock screener.
- * Encapsulates the screener type and the filter conditions to apply.
- * Screener name is derived from screenerType.toString().
- * 
- * Example usage:
- * 
- * <pre>
- * List&lt;ScreenerConfig&gt; screeners = List.of(
- *         ScreenerConfig.builder()
- *                 .screenerType(ScreenerType.RSI_BB_BULLISH_CROSSOVER)
- *                 .conditions(FilterConditions.builder()
- *                         .rsiCondition(RSICondition.BULLISH_CROSSOVER)
- *                         .bollingerCondition(BollingerCondition.LOWER_BAND)
- *                         .build())
- *                 .build());
- * </pre>
+ * Configuration for a technical stock screener encapsulating the screener type,
+ * target securities universe, indicator/condition filter chain, and UI filter metadata.
  */
 @Getter
 @Builder
@@ -44,7 +33,7 @@ public class ScreenerConfig {
     /**
      * List of stock tickers to run the screener against.
      */
-    private final java.util.List<String> securities;
+    private final List<String> securities;
 
     /**
      * Filter chain containing indicators and conditions defining what to screen for.
@@ -61,7 +50,7 @@ public class ScreenerConfig {
      * Raw filter configuration map (including technicalFilters, securitiesFile, etc.)
      * used to populate filter details in screener results.
      */
-    private final java.util.Map<String, Object> filterConfig;
+    private final Map<String, Object> filterConfig;
 
     /**
      * Helper to get conditions from the filter chain.

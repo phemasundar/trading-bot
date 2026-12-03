@@ -2,6 +2,7 @@ package com.hemasundar.utils;
 
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.Validate;
+import org.jsoup.Connection;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -10,8 +11,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -100,7 +103,7 @@ public class WikipediaSecuritiesFetcher {
         if (cached != null && !isExpired(cached)) {
             log.debug("Cache hit for '{}': {} tickers (age: {}h)", keyword,
                     cached.tickers().size(),
-                    java.time.Duration.between(cached.fetchedAt(), Instant.now()).toHours());
+                    Duration.between(cached.fetchedAt(), Instant.now()).toHours());
             return cached.tickers();
         }
 
@@ -320,7 +323,7 @@ public class WikipediaSecuritiesFetcher {
     private int resolveSectionNumber(String page, String... anchors) {
         String tocUrl = WIKI_API_URL + "?action=parse&page=" + page + "&prop=tocdata&format=json";
         try {
-            org.jsoup.Connection.Response response = Jsoup.connect(tocUrl)
+            Connection.Response response = Jsoup.connect(tocUrl)
                     .userAgent("Mozilla/5.0 (compatible; TradingBot/1.0)")
                     .timeout(CONNECT_TIMEOUT_MS)
                     .ignoreContentType(true)
@@ -346,7 +349,7 @@ public class WikipediaSecuritiesFetcher {
 
             if (anchorPos < 0) {
                 throw new IllegalStateException(
-                        "Section anchor(s) " + java.util.Arrays.toString(anchors) + " not found in Wikipedia TOC for page '" + page + "'.");
+                        "Section anchor(s) " + Arrays.toString(anchors) + " not found in Wikipedia TOC for page '" + page + "'.");
             }
 
             // Scan backwards from the anchor position to find the "index":"N" for this section entry
@@ -395,7 +398,7 @@ public class WikipediaSecuritiesFetcher {
         }
 
         try {
-            org.jsoup.Connection.Response response = Jsoup.connect(apiUrl)
+            Connection.Response response = Jsoup.connect(apiUrl)
                     .userAgent("Mozilla/5.0 (compatible; TradingBot/1.0)")
                     .timeout(CONNECT_TIMEOUT_MS)
                     .ignoreContentType(true)

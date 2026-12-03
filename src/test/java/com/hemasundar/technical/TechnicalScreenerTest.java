@@ -1,19 +1,24 @@
 package com.hemasundar.technical;
 
 import com.hemasundar.apis.ThinkOrSwimAPIs;
-import com.hemasundar.pojos.PriceHistoryResponse;
-import com.hemasundar.technical.*;
-import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.cache.PriceHistoryCache;
-import org.mockito.MockedStatic;
+import com.hemasundar.cache.QuotesCache;
+import com.hemasundar.cache.TechnicalIndicatorCache;
+import com.hemasundar.dto.ExecutionLogEntry;
+import com.hemasundar.pojos.PriceHistoryResponse;
+import com.hemasundar.pojos.QuotesResponse;
+import com.hemasundar.services.FilterLogStore;
+import com.hemasundar.utils.MathExpressionParser;
+import com.hemasundar.utils.SchwabApiExecutor;
+import com.hemasundar.utils.VolatilityCalculator;
 import org.mockito.Mockito;
-import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -38,9 +43,10 @@ public class TechnicalScreenerTest {
             }
             return res;
         });
-        technicalScreener = new TechnicalScreener(ThinkOrSwimAPIs, schwabApiExecutor, new com.hemasundar.utils.VolatilityCalculator());
+        technicalScreener = new TechnicalScreener(ThinkOrSwimAPIs, schwabApiExecutor, new VolatilityCalculator());
         PriceHistoryCache.getInstance().clear();
-        com.hemasundar.cache.TechnicalIndicatorCache.getInstance().clear();
+        QuotesCache.getInstance().clear();
+        TechnicalIndicatorCache.getInstance().clear();
     }
 
     @Test
@@ -401,8 +407,184 @@ public class TechnicalScreenerTest {
         assertTrue(expr2.evaluate(result::getIndicatorValue));
 
         // Test failing expression: HV_RANK > IV_PERCENTILE
-        MathExpression expr3 = com.hemasundar.utils.MathExpressionParser.parseExpression("HV_RANK > IV_PERCENTILE");
+        MathExpression expr3 = MathExpressionParser.parseExpression("HV_RANK > IV_PERCENTILE");
         assertFalse(expr3.evaluate(result::getIndicatorValue));
+    }
+
+    @Test
+    public void testAnalyzeStock_TechnicalIndicatorCacheHitBranches() {
+        TechnicalScreener.ScreeningResult cached = TechnicalScreener.ScreeningResult.builder()
+                .symbol("AAPL")
+                .currentPrice(150.0)
+                .rsi(28.0)
+                .previousRsi(32.0)
+                .rsiOversold(true)
+                .bollingerLower(140.0)
+                .bollingerMiddle(148.0)
+                .bollingerUpper(156.0)
+                .priceTouchingLowerBand(true)
+                .maValues(Map.of(20, 145.0, 50, 140.0))
+                .emaValues(Map.of(9, 148.0, 21, 146.0))
+                .build();
+        TechnicalIndicatorCache.getInstance().put("AAPL", cached);
+
+        TechnicalScreener.ScreeningResult stripped = technicalScreener.analyzeStock(
+                "AAPL", TechnicalIndicators.builder().build(), null);
+        assertEquals(stripped.getRsi(), 0.0);
+        assertFalse(stripped.isRsiOversold());
+        assertEquals(stripped.getBollingerLower(), 0.0);
+        assertFalse(stripped.isPriceTouchingLowerBand());
+        assertNull(stripped.getMaValues());
+        assertNull(stripped.getEmaValues());
+
+        TechnicalIndicators selective = TechnicalIndicators.builder()
+                .rsiFilter(RSIFilter.builder().build())
+                .bollingerFilter(BollingerBandsFilter.builder().build())
+                .maFilters(Map.of(20, MovingAverageFilter.builder().period(20).build()))
+                .emaFilters(Map.of(9, ExponentialMovingAverageFilter.builder().period(9).build()))
+                .build();
+        TechnicalScreener.ScreeningResult retained = technicalScreener.analyzeStock("AAPL", selective, null);
+        assertEquals(retained.getRsi(), 28.0);
+        assertEquals(retained.getBollingerLower(), 140.0);
+        assertEquals(retained.getMaValues(), Map.of(20, 145.0));
+        assertEquals(retained.getEmaValues(), Map.of(9, 148.0));
+    }
+
+    @Test
+    public void testAnalyzeStock_AtrEmaVolumeSmaHighsAndOnDemandQuote() {
+        PriceHistoryResponse response = createMockResponse(120.0, 60);
+        Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory(anyString(), anyInt()))
+                .thenReturn(response);
+
+        QuotesResponse.Quote quote = new QuotesResponse.Quote();
+        quote.setLastPrice(180.0);
+        QuotesResponse.Fundamental fundamental = new QuotesResponse.Fundamental();
+        fundamental.setSharesOutstanding(2_500_000_000L);
+        QuotesResponse.Reference reference = new QuotesResponse.Reference();
+        reference.setDescription("NVIDIA Corp");
+        QuotesResponse.QuoteData quoteData = new QuotesResponse.QuoteData();
+        quoteData.setQuote(quote);
+        quoteData.setFundamental(fundamental);
+        quoteData.setReference(reference);
+        Mockito.when(ThinkOrSwimAPIs.getQuote("NVDA", null)).thenReturn(quoteData);
+
+        TechnicalIndicators indicators = TechnicalIndicators.builder()
+                .atrFilter(AverageTrueRangeFilter.builder().period(14).build())
+                .emaFilters(Map.of(9, ExponentialMovingAverageFilter.builder().period(9).build()))
+                .build();
+        TechFilterConditions conditions = TechFilterConditions.builder()
+                .hvPeriod(20)
+                .filterExpressions(List.of(
+                        MathExpressionParser.parseExpression("VOLUME_SMA20 >= VOLUME_SMA50"),
+                        MathExpressionParser.parseExpression("HIGH_20D >= ATR_DROP_FROM_HIGH_20D"),
+                        MathExpressionParser.parseExpression("PRICE >= PRICE_DROP_FROM_HIGH_20D")))
+                .build();
+
+        TechnicalScreener.ScreeningResult result = technicalScreener.analyzeStock("NVDA", indicators, conditions);
+        assertNotNull(result);
+        assertEquals(result.getCompanyName(), "NVIDIA Corp");
+        assertNotNull(result.getAtr());
+        assertTrue(result.getEmaValues().containsKey(9));
+        assertTrue(result.getVolumeMaValues().containsKey(20));
+        assertTrue(result.getVolumeMaValues().containsKey(50));
+        assertTrue(result.getHighValues().containsKey(20));
+
+        assertNotNull(result.getIndicatorValue("NATR"));
+        assertNotNull(result.getIndicatorValue("EMA9"));
+        assertNotNull(result.getIndicatorValue("VOLUME_SMA20"));
+        assertNotNull(result.getIndicatorValue("HIGH_20D"));
+        assertNotNull(result.getIndicatorValue("ATR_DROP_FROM_HIGH_20D"));
+        assertNotNull(result.getIndicatorValue("PRICE_DROP_FROM_HIGH_20D"));
+        assertEquals(result.getIndicatorValue("MARKET_CAP_B"), 450.0);
+        assertEquals(result.getIndicatorValue("DROP_PCT"), 0.0);
+        assertEquals(result.getIndicatorValue("BB_LOWER"), 0.0);
+        assertEquals(result.getIndicatorValue("BB_MIDDLE"), 0.0);
+        assertEquals(result.getIndicatorValue("BB_UPPER"), 0.0);
+        assertEquals(result.getIndicatorValue("PREVIOUS_RSI"), 0.0);
+        assertNull(result.getIndicatorValue("SMA_INVALID"));
+        assertNull(result.getIndicatorValue(null));
+    }
+
+    @Test
+    public void testScreenStocks_FundamentalConditionsNullResultAndExpressionFormatting() {
+        FilterLogStore.getInstance().clear();
+        PriceHistoryResponse response = createMockResponse(100.0, 40);
+        Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory("GOOD", 1)).thenReturn(response);
+        Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory("BAD", 1)).thenReturn(null);
+
+        QuotesResponse.Quote quote = new QuotesResponse.Quote();
+        quote.setLastPrice(140.0);
+        QuotesResponse.Fundamental fundamental = new QuotesResponse.Fundamental();
+        fundamental.setSharesOutstanding(1_000_000_000L);
+        QuotesResponse.QuoteData quoteData = new QuotesResponse.QuoteData();
+        quoteData.setQuote(quote);
+        quoteData.setFundamental(fundamental);
+        QuotesCache.getInstance().put("GOOD", quoteData);
+
+        TechnicalIndicators indicators = TechnicalIndicators.builder()
+                .maFilters(Map.of(20, MovingAverageFilter.builder().period(20).build()))
+                .build();
+        TechFilterConditions scaledCond = TechFilterConditions.builder()
+                .filterExpressions(List.of(
+                        MathExpressionParser.parseExpression("PRICE >= SMA20 * 0.95"),
+                        MathExpressionParser.parseExpression("PRICE >= SMA20"),
+                        MathExpressionParser.parseExpression("PRICE >= SMA999")))
+                .build();
+        FundamentalFilterConditions fundFail = FundamentalFilterConditions.builder()
+                .filterExpressions(List.of(MathExpressionParser.parseExpression("MARKET_CAP_B >= 500")))
+                .build();
+
+        List<TechnicalScreener.ScreeningResult> res = technicalScreener.screenStocks(
+                List.of("BAD", "GOOD"),
+                TechnicalFilterChain.of(indicators, scaledCond),
+                fundFail,
+                null,
+                "TestStrat");
+        assertTrue(res.isEmpty());
+
+        List<ExecutionLogEntry> entries = FilterLogStore.getInstance().getEntries();
+        assertTrue(entries.stream().anyMatch(e -> "BAD".equals(e.getSymbol())
+                && "Technical Data Error".equals(e.getFilterStage())));
+
+        List<TechnicalScreener.ScreeningResult> passEmpty = technicalScreener.screenStocks(
+                List.of("GOOD"),
+                TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()),
+                null,
+                null,
+                "TestStratEmpty");
+        assertEquals(passEmpty.size(), 1);
+    }
+
+    @Test
+    public void testFormattedSummaryAndToStringExtraBranches() {
+        TechnicalScreener.ScreeningResult res = TechnicalScreener.ScreeningResult.builder()
+                .symbol("NVDA")
+                .currentPrice(130.0)
+                .emaValues(Map.of(9, 128.0))
+                .maValues(null)
+                .historicalVolatilityRank(42.5)
+                .ivPercentile(60.0)
+                .ivRank(50.0)
+                .currentIV(25.0)
+                .marketCapB(2500.0)
+                .atr(3.45)
+                .build();
+
+        String s1 = res.getFormattedSummary();
+        assertTrue(s1.contains("EMAs"));
+        assertTrue(s1.contains("HV Rank: 42.5"));
+        assertTrue(s1.contains("$2.50T"));
+        assertTrue(s1.contains("ATR: 3.45"));
+
+        res.setMarketCapB(50.0);
+        assertTrue(res.getFormattedSummary().contains("$50.00B"));
+
+        res.setMarketCapB(0.5);
+        assertTrue(res.getFormattedSummary().contains("$500M"));
+
+        String str = res.toString();
+        assertTrue(str.contains("None configured"));
+        assertTrue(str.contains("42.5"));
     }
 
     private PriceHistoryResponse createMockResponse(double price, int candleCount) {

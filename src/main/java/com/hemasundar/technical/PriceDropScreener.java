@@ -2,8 +2,11 @@ package com.hemasundar.technical;
 
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.cache.PriceHistoryCache;
+import com.hemasundar.cache.QuotesCache;
+import com.hemasundar.cache.TechnicalIndicatorCache;
 import com.hemasundar.pojos.PriceHistoryResponse;
 import com.hemasundar.pojos.QuotesResponse;
+import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.utils.SchwabApiExecutor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -15,14 +18,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
-import com.hemasundar.services.FilterLogStore;
-
+/**
+ * Technical screener detecting intraday, multi-day, and 52-week high price drops
+ * matching configured mathematical percentage thresholds.
+ */
 @Log4j2
 @Component
-@lombok.RequiredArgsConstructor
+@RequiredArgsConstructor
 public class PriceDropScreener {
 
-    private final ThinkOrSwimAPIs ThinkOrSwimAPIs;
+    private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final SchwabApiExecutor schwabApiExecutor;
 
     /**
@@ -38,7 +43,7 @@ public class PriceDropScreener {
      * @return List of ScreeningResult for stocks matching the criteria
      */
     public List<TechnicalScreener.ScreeningResult> screenPriceDrop(
-            List<String> symbols, List<com.hemasundar.technical.MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback, String screenerName) {
+            List<String> symbols, List<MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback, String screenerName) {
 
         if (lookbackDays == 0) {
             return screenIntradayDrop(symbols, dropRules, alertCallback, screenerName);
@@ -48,7 +53,7 @@ public class PriceDropScreener {
     }
 
     public List<TechnicalScreener.ScreeningResult> screenPriceDrop(
-            List<String> symbols, List<com.hemasundar.technical.MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback) {
+            List<String> symbols, List<MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback) {
         return screenPriceDrop(symbols, dropRules, lookbackDays, alertCallback, null);
     }
 
@@ -62,7 +67,7 @@ public class PriceDropScreener {
      * @return List of ScreeningResult for stocks matching the criteria
      */
     public List<TechnicalScreener.ScreeningResult> screen52WeekHighDrop(
-            List<String> symbols, List<com.hemasundar.technical.MathExpression> dropRules, BiConsumer<String, String> alertCallback, String screenerName) {
+            List<String> symbols, List<MathExpression> dropRules, BiConsumer<String, String> alertCallback, String screenerName) {
 
         List<TechnicalScreener.ScreeningResult> results = new ArrayList<>();
 
@@ -72,7 +77,7 @@ public class PriceDropScreener {
         for (int i = 0; i < symbols.size(); i += 50) {
             List<String> batch = symbols.subList(i, Math.min(i + 50, symbols.size()));
             try {
-                Map<String, QuotesResponse.QuoteData> quotes = ThinkOrSwimAPIs.getQuotes(batch);
+                Map<String, QuotesResponse.QuoteData> quotes = thinkOrSwimAPIs.getQuotes(batch);
 
                 for (Map.Entry<String, QuotesResponse.QuoteData> entry : quotes.entrySet()) {
                     String symbol = entry.getKey();
@@ -122,7 +127,7 @@ public class PriceDropScreener {
     }
 
     public List<TechnicalScreener.ScreeningResult> screen52WeekHighDrop(
-            List<String> symbols, List<com.hemasundar.technical.MathExpression> dropRules, BiConsumer<String, String> alertCallback) {
+            List<String> symbols, List<MathExpression> dropRules, BiConsumer<String, String> alertCallback) {
         return screen52WeekHighDrop(symbols, dropRules, alertCallback, null);
     }
 
@@ -130,7 +135,7 @@ public class PriceDropScreener {
      * Screens for intraday price drops using Quotes API netPercentChange.
      */
     private List<TechnicalScreener.ScreeningResult> screenIntradayDrop(
-            List<String> symbols, List<com.hemasundar.technical.MathExpression> dropRules, BiConsumer<String, String> alertCallback, String screenerName) {
+            List<String> symbols, List<MathExpression> dropRules, BiConsumer<String, String> alertCallback, String screenerName) {
 
         List<TechnicalScreener.ScreeningResult> results = new ArrayList<>();
 
@@ -139,7 +144,7 @@ public class PriceDropScreener {
         for (int i = 0; i < symbols.size(); i += 50) {
             List<String> batch = symbols.subList(i, Math.min(i + 50, symbols.size()));
             try {
-                Map<String, QuotesResponse.QuoteData> quotes = ThinkOrSwimAPIs.getQuotes(batch);
+                Map<String, QuotesResponse.QuoteData> quotes = thinkOrSwimAPIs.getQuotes(batch);
 
                 for (Map.Entry<String, QuotesResponse.QuoteData> entry : quotes.entrySet()) {
                     String symbol = entry.getKey();
@@ -186,7 +191,7 @@ public class PriceDropScreener {
      * Screens for multi-day price drops using Price History API.
      */
     private List<TechnicalScreener.ScreeningResult> screenMultiDayDrop(
-            List<String> symbols, List<com.hemasundar.technical.MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback, String screenerName) {
+            List<String> symbols, List<MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback, String screenerName) {
 
         log.debug("Screening {} symbols for drop rules over {} days (parallel)",
                 symbols.size(), lookbackDays);
@@ -196,7 +201,7 @@ public class PriceDropScreener {
         // ── Parallel execution (Track B) ──
         List<TechnicalScreener.ScreeningResult> parallelResults = schwabApiExecutor.executeParallel(
                 symbols, symbol -> {
-                    PriceHistoryCache.HistoricalData cachedData = PriceHistoryCache.getInstance().getHistoricalData(symbol, ThinkOrSwimAPIs);
+                    PriceHistoryCache.HistoricalData cachedData = PriceHistoryCache.getInstance().getHistoricalData(symbol, thinkOrSwimAPIs);
                     PriceHistoryResponse history = cachedData != null ? cachedData.getPriceHistory() : null;
 
                     if (history == null || history.getCandles() == null
@@ -273,13 +278,13 @@ public class PriceDropScreener {
      * Evaluates drop rules against a built ScreeningResult using the centralized
      * math expression evaluator.
      */
-    private boolean evaluateDropRules(List<com.hemasundar.technical.MathExpression> dropRules,
+    private boolean evaluateDropRules(List<MathExpression> dropRules,
             TechnicalScreener.ScreeningResult result, String screenerName) {
         if (CollectionUtils.isEmpty(dropRules)) {
             return false;
         }
         boolean passesAll = true;
-        for (com.hemasundar.technical.MathExpression expr : dropRules) {
+        for (MathExpression expr : dropRules) {
             boolean passes = expr.evaluate(result::getIndicatorValue);
             if (screenerName != null) {
                 FilterLogStore.getInstance().logFilter(screenerName, result.getSymbol(), "Technical: " + expr, 1, passes ? 1 : 0);
@@ -292,7 +297,7 @@ public class PriceDropScreener {
         return passesAll;
     }
 
-    private boolean evaluateDropRules(List<com.hemasundar.technical.MathExpression> dropRules,
+    private boolean evaluateDropRules(List<MathExpression> dropRules,
             TechnicalScreener.ScreeningResult result) {
         return evaluateDropRules(dropRules, result, null);
     }
@@ -304,7 +309,7 @@ public class PriceDropScreener {
             String symbol, double currentPrice, long volume,
             double dropPercent, double referencePrice, String dropType) {
 
-        TechnicalScreener.ScreeningResult cachedResult = com.hemasundar.cache.TechnicalIndicatorCache.getInstance().get(symbol);
+        TechnicalScreener.ScreeningResult cachedResult = TechnicalIndicatorCache.getInstance().get(symbol);
         TechnicalScreener.ScreeningResult.ScreeningResultBuilder builder;
         
         if (cachedResult != null) {
@@ -321,7 +326,7 @@ public class PriceDropScreener {
                 .dropType(dropType);
 
         // Fetch Market Cap and Company Name from QuotesCache (populated during prewarm)
-        QuotesResponse.QuoteData quoteData = com.hemasundar.cache.QuotesCache.getInstance().get(symbol);
+        QuotesResponse.QuoteData quoteData = QuotesCache.getInstance().get(symbol);
         if (quoteData != null) {
             builder.marketCapB(quoteData.getMarketCapB());
             if (quoteData.getReference() != null) {

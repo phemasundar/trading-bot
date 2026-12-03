@@ -3,9 +3,8 @@ package com.hemasundar.services.supabase;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.hemasundar.dto.ScreenerExecutionResult;
+import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.technical.TechnicalScreener;
-import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.Assert;
@@ -13,25 +12,21 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class CustomScreenerRepositoryTest {
 
     @Mock
     private SupabaseClient client;
-
-    @Mock
-    private RequestSpecification requestSpec;
-
-    @Mock
-    private Response response;
 
     private CustomScreenerRepository repository;
     private ObjectMapper mapper;
@@ -43,9 +38,6 @@ public class CustomScreenerRepositoryTest {
         mapper.registerModule(new JavaTimeModule());
 
         when(client.getObjectMapper()).thenReturn(mapper);
-        when(client.request()).thenReturn(requestSpec);
-        when(client.getUrl(anyString())).thenAnswer(invocation -> "https://test.supabase.co" + invocation.getArgument(0));
-
         repository = new CustomScreenerRepository(client);
     }
 
@@ -61,22 +53,19 @@ public class CustomScreenerRepositoryTest {
                                 .symbol("AAPL")
                                 .currentPrice(150.0)
                                 .rsi(25.0)
-                                .build()
-                ))
+                                .build()))
                 .build();
 
         Map<String, Object> requestParams = new HashMap<>();
         requestParams.put("screenerType", "RSI_OVERSOLD");
         requestParams.put("minVolume", 500000L);
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(201);
+        when(client.post(anyString(), eq("return=minimal"), anyString()))
+                .thenReturn(new SupabaseResponse(201, ""));
 
         repository.saveCustomScreenerResult(result, List.of("AAPL"), requestParams);
 
-        verify(requestSpec).post(contains("custom_screener_results"));
+        verify(client).post(contains("custom_screener_results"), eq("return=minimal"), anyString());
     }
 
     @Test
@@ -91,23 +80,18 @@ public class CustomScreenerRepositoryTest {
                                 .symbol("AAPL")
                                 .currentPrice(150.0)
                                 .rsi(25.0)
-                                .build()
-                ))
+                                .build()))
                 .build();
 
         Map<String, Object> requestParams = new HashMap<>();
         requestParams.put("screenerType", "RSI_OVERSOLD");
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.patch(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("[{\"id\":101}]");
+        when(client.patch(anyString(), eq("return=representation"), anyString()))
+                .thenReturn(new SupabaseResponse(200, "[{\"id\":101}]"));
 
         repository.updateCustomScreenerResult(101L, result, List.of("AAPL"), requestParams);
 
-        verify(requestSpec).patch(contains("custom_screener_results?id=eq.101"));
+        verify(client).patch(contains("custom_screener_results?id=eq.101"), eq("return=representation"), anyString());
     }
 
     @Test
@@ -120,14 +104,12 @@ public class CustomScreenerRepositoryTest {
                 .results(Collections.emptyList())
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
+        when(client.post(anyString(), eq("return=minimal"), anyString()))
+                .thenReturn(new SupabaseResponse(200, ""));
 
         repository.saveCustomScreenerResult(result, null, null);
 
-        verify(requestSpec).post(contains("custom_screener_results"));
+        verify(client).post(contains("custom_screener_results"), eq("return=minimal"), anyString());
     }
 
     @Test(expectedExceptions = IOException.class)
@@ -137,13 +119,8 @@ public class CustomScreenerRepositoryTest {
                 .results(Collections.emptyList())
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(500);
-        when(response.getStatusLine()).thenReturn("Internal Server Error");
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("error details");
+        when(client.post(anyString(), eq("return=minimal"), anyString()))
+                .thenReturn(new SupabaseResponse(500, "error details"));
 
         repository.saveCustomScreenerResult(result, Collections.emptyList(), null);
     }
@@ -160,10 +137,7 @@ public class CustomScreenerRepositoryTest {
                 "\"request_params\":{\"screenerType\":\"RSI_OVERSOLD\"}" +
                 "}]";
 
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn(jsonResponse);
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, jsonResponse));
 
         List<ScreenerExecutionResult> results = repository.getRecentCustomScreenerExecutions(5);
 
@@ -177,29 +151,23 @@ public class CustomScreenerRepositoryTest {
 
     @Test(expectedExceptions = IOException.class)
     public void testGetRecentCustomScreenerExecutions_Failure() throws IOException {
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(400);
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(400, ""));
 
         repository.getRecentCustomScreenerExecutions(5);
     }
 
     @Test
     public void testDeleteCustomScreenerExecution_Success() throws IOException {
-        when(requestSpec.delete(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(204);
+        when(client.delete(anyString())).thenReturn(new SupabaseResponse(204, ""));
 
         repository.deleteCustomScreenerExecution("101");
 
-        verify(requestSpec).delete(contains("custom_screener_results?id=eq.101"));
+        verify(client).delete(contains("custom_screener_results?id=eq.101"));
     }
 
     @Test(expectedExceptions = IOException.class)
     public void testDeleteCustomScreenerExecution_Failure() throws IOException {
-        when(requestSpec.delete(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(404);
-        when(response.getStatusLine()).thenReturn("Not Found");
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("does not exist");
+        when(client.delete(anyString())).thenReturn(new SupabaseResponse(404, "does not exist"));
 
         repository.deleteCustomScreenerExecution("101");
     }

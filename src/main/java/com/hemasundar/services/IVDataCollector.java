@@ -12,7 +12,9 @@ import lombok.extern.log4j.Log4j2;
 import org.apache.commons.collections4.MapUtils;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -494,8 +496,8 @@ public class IVDataCollector {
             return LocalDate.now();
         }
 
-        return java.time.Instant.ofEpochMilli(timestampMillis)
-                .atZone(java.time.ZoneId.systemDefault())
+        return Instant.ofEpochMilli(timestampMillis)
+                .atZone(ZoneId.systemDefault())
                 .toLocalDate();
     }
 }

@@ -27,3 +27,7 @@ application-secret.properties
 .env.*
 src/main/resources/application.properties
 application.properties
+
+# Playwright
+test-results/
+playwright-report/

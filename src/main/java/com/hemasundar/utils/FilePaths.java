@@ -9,6 +9,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+/**
+ * Centralized classpath resource names, filesystem paths, and resource-reading helpers.
+ */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class FilePaths {
 

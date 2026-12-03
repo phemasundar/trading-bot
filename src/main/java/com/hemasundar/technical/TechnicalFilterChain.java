@@ -5,6 +5,7 @@ import lombok.extern.log4j.Log4j2;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Combines technical indicators with filter conditions for strategy evaluation.
@@ -77,33 +78,38 @@ public class TechnicalFilterChain {
         return list;
     }
 
-    // Convenience getters for individual filters
+    /** Returns the configured RSI indicator settings, or {@code null} if absent. */
     public RSIFilter getRsiFilter() {
         return indicators != null ? indicators.getRsiFilter() : null;
     }
 
+    /** Returns the configured Bollinger Bands indicator settings, or {@code null} if absent. */
     public BollingerBandsFilter getBollingerFilter() {
         return indicators != null ? indicators.getBollingerFilter() : null;
     }
 
+    /** Returns the configured Dollar Volume settings, or {@code null} if absent. */
     public DollarVolumeFilter getDollarVolumeFilter() {
         return indicators != null ? indicators.getDollarVolumeFilter() : null;
     }
 
-    // Convenience getters for conditions
+    /** Returns the configured RSI condition enum, or {@code null} if absent. */
     public RSICondition getRsiCondition() {
         return conditions != null ? conditions.getRsiCondition() : null;
     }
 
+    /** Returns the configured Bollinger Band condition enum, or {@code null} if absent. */
     public BollingerCondition getBollingerCondition() {
         return conditions != null ? conditions.getBollingerCondition() : null;
     }
 
-    public java.util.Map<Integer, MovingAverageFilter> getMaFilters() {
+    /** Returns the map of configured SMA filters keyed by lookback period. */
+    public Map<Integer, MovingAverageFilter> getMaFilters() {
         return indicators != null ? indicators.getMaFilters() : null;
     }
 
-    public java.util.Map<Integer, ExponentialMovingAverageFilter> getEmaFilters() {
+    /** Returns the map of configured EMA filters keyed by lookback period. */
+    public Map<Integer, ExponentialMovingAverageFilter> getEmaFilters() {
         return indicators != null ? indicators.getEmaFilters() : null;
     }
 

@@ -40,6 +40,14 @@ import java.util.function.Predicate;
 @Log4j2
 public class ShortStrangleStrategy extends AbstractTradingStrategy {
 
+    /**
+     * Constructs a Short Strangle strategy evaluator.
+     *
+     * @param strategyType    strategy type identifier
+     * @param finnHubAPIs     earnings calendar API client
+     * @param thinkOrSwimAPIs Schwab market data client
+     * @param supabaseService optional Supabase facade for IV lookups
+     */
     public ShortStrangleStrategy(StrategyType strategyType,
                                  FinnHubAPIs finnHubAPIs,
                                  ThinkOrSwimAPIs ThinkOrSwimAPIs,

@@ -18,8 +18,15 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
+/**
+ * Batch job service collecting 30-day constant-maturity implied volatility across all
+ * tracked and index securities and persisting daily records to Supabase.
+ */
 @Service
 @Log4j2
 @RequiredArgsConstructor
@@ -48,6 +55,10 @@ public class IVDataJobService {
     private List<String> failedSymbols = new ArrayList<>();
     private List<String> skippedSymbols = new ArrayList<>();
 
+    /**
+     * Executes end-to-end IV collection with one retry pass for transient failures,
+     * updates cached security indicators, and dispatches a Telegram summary report.
+     */
     public void runIVDataCollection() {
         log.info("=".repeat(80));
         log.info("IV DATA COLLECTION - SETUP");
@@ -75,15 +86,16 @@ public class IVDataJobService {
         }
 
         if (failCount > 0 && successRate < 90.0) {
-            log.error("IV Data Collection finished with unacceptably low success rate {:.1f}% ({} failed): {}",
-                    successRate, failCount, failedSymbols);
-            throw new IllegalStateException(String.format("IV Data Collection failed with success rate %.1f%% (%d failed symbols: %s)",
-                    successRate, failCount, failedSymbols));
+            String formattedRate = String.format("%.1f", successRate);
+            log.error("IV Data Collection finished with unacceptably low success rate {}% ({} failed): {}",
+                    formattedRate, failCount, failedSymbols);
+            throw new IllegalStateException(String.format("IV Data Collection failed with success rate %s%% (%d failed symbols: %s)",
+                    formattedRate, failCount, failedSymbols));
         }
 
         if (failCount > 0) {
-            log.warn("IV Data Collection completed with high success rate {:.1f}%, but {} symbol(s) failed: {}",
-                    successRate, failCount, failedSymbols);
+            log.warn("IV Data Collection completed with high success rate {}%, but {} symbol(s) failed: {}",
+                    String.format("%.1f", successRate), failCount, failedSymbols);
         }
     }
 
@@ -206,9 +218,9 @@ public class IVDataJobService {
             message.append("<code>").append(String.join(", ", skippedSymbols)).append("</code>\n");
         }
 
-        message.append("\n📅 Date: <code>").append(java.time.LocalDate.now()).append("</code>");
+        message.append("\n📅 Date: <code>").append(LocalDate.now()).append("</code>");
         message.append("\n🕐 Time: <code>")
-                .append(java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")))
+                .append(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")))
                 .append("</code>");
 
         telegramUtils.sendMessage(message.toString());

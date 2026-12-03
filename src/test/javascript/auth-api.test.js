@@ -266,4 +266,191 @@ describe('Auth & REST API Client Tests', () => {
         expect(badge).not.toBeNull();
         expect(badge.textContent).toBe('Read Only');
     });
+
+    describe('Login Page Flow', () => {
+        beforeEach(() => {
+            document.body.innerHTML = `
+                <div id="login-error" style="display:none"></div>
+                <div id="login-loading" style="display:flex"><span id="login-loading-text"></span></div>
+                <div id="login-buttons" style="display:none"></div>
+            `;
+            localStorage.clear();
+            sessionStorage.clear();
+        });
+
+        test('initLoginPage initializes client, handles authError banner, and triggers OAuth callback', async () => {
+            localStorage.setItem('authError', 'Expired session');
+            let authCallback = null;
+            const mockSignOut = jest.fn().mockResolvedValue({});
+            const mockSignInWithOAuth = jest.fn().mockResolvedValue({ error: null });
+            global.supabase = {
+                createClient: jest.fn(() => ({
+                    auth: {
+                        getSession: jest.fn().mockResolvedValue({ data: { session: null } }),
+                        onAuthStateChange: jest.fn((cb) => { authCallback = cb; }),
+                        signOut: mockSignOut,
+                        signInWithOAuth: mockSignInWithOAuth
+                    }
+                }))
+            };
+            global.fetch = jest.fn()
+                .mockResolvedValueOnce({ ok: true, json: async () => ({ supabaseUrl: 'https://sb.test', supabaseAnonKey: 'anon' }) })
+                .mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ error: 'Forbidden user' }) });
+
+            await initLoginPage();
+
+            expect(document.getElementById('login-error').textContent).toBe('Expired session');
+            expect(document.getElementById('login-buttons').style.display).toBe('flex');
+
+            await signInWithGoogle();
+            expect(mockSignInWithOAuth).toHaveBeenCalledWith(expect.objectContaining({ provider: 'google' }));
+
+            await signInWithApple();
+            expect(mockSignInWithOAuth).toHaveBeenCalledWith(expect.objectContaining({ provider: 'apple' }));
+
+            authCallback('SIGNED_IN', { access_token: 'tok-123' });
+            await new Promise(r => setTimeout(r, 0));
+            expect(mockSignOut).toHaveBeenCalled();
+            expect(document.getElementById('login-error').textContent).toBe('Forbidden user');
+        });
+
+        test('API error paths (401/403 redirect, 403 readonly, 503), market status colors, cancelExecution, and login errors', async () => {
+            // 403 Read-only preserves message without redirect
+            API._accessToken = 'tok';
+            global.fetch = jest.fn().mockResolvedValueOnce({
+                status: 403,
+                ok: false,
+                json: async () => ({ error: 'Read-only user cannot execute' })
+            });
+            await expect(API.post('/api/execute', {})).rejects.toThrow('Read-only user cannot execute');
+
+            // 503 throws Service unavailable
+            global.fetch = jest.fn().mockResolvedValueOnce({ status: 503, ok: false });
+            await expect(API.get('/api/status')).rejects.toThrow('Service unavailable');
+
+            // Non-ok generic error throws server error message
+            global.fetch = jest.fn().mockResolvedValueOnce({
+                status: 500,
+                ok: false,
+                json: async () => ({ message: 'Boom' })
+            });
+            await expect(API.delete('/api/results/1')).rejects.toThrow('Boom');
+
+            // fetchAndRenderMarketStatus PRE_MARKET / POST_MARKET / error paths
+            document.body.innerHTML = `<div class="main-content"><p class="page-subtitle">Sub</p></div>`;
+            API.get = jest.fn()
+                .mockResolvedValueOnce({ equityStatus: 'PRE_MARKET', optionsStatus: 'POST_MARKET' })
+                .mockRejectedValueOnce(new Error('offline'));
+            const { fetchAndRenderMarketStatus, cancelExecution, startTimer, stopTimer } = require('../../main/resources/static/app');
+            await fetchAndRenderMarketStatus();
+            expect(document.querySelector('.market-status-container').textContent).toContain('PRE MARKET');
+            await fetchAndRenderMarketStatus();
+            expect(document.querySelector('.market-status-container').textContent).toContain('Market Status Offline');
+
+            // cancelExecution success + error
+            API.post = jest.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('cancel fail'));
+            await cancelExecution();
+            expect(window.cancellationRequested).toBe(true);
+            await cancelExecution();
+
+            // timer updates DOM text
+            jest.useFakeTimers();
+            document.body.innerHTML = `<div id="elapsed-text"></div>`;
+            window.currentExecutionTaskName = 'Scan';
+            startTimer(Date.now() - 5000);
+            jest.advanceTimersByTime(1100);
+            expect(document.getElementById('elapsed-text').textContent).toContain('Scanning'.slice(0, 4));
+            stopTimer();
+            jest.useRealTimers();
+        });
+
+        test('alert dismissal, openEventStream error handling, and polling fallback cover remaining auth-api branches', async () => {
+            const {
+                showErrorPanel,
+                dismissSingleAlert,
+                dismissAllAlerts,
+                openEventStream,
+                startPolling,
+                stopPolling,
+                pollUntilComplete
+            } = require('../../main/resources/static/app');
+
+            document.body.innerHTML = `<div class="main-content"></div>`;
+            showErrorPanel([
+                { severity: 'ERROR', source: 'S1', message: 'E1' },
+                { severity: 'WARNING', source: 'S2', message: 'W1' }
+            ]);
+            const btns = document.querySelectorAll('.error-item-dismiss');
+            dismissSingleAlert(btns[0]);
+            expect(document.querySelector('.error-panel-count').textContent).toContain('1 warning');
+            dismissAllAlerts();
+            expect(document.getElementById('error-panel')).toBeNull();
+
+            // openEventStream unsupported environment invokes fallback
+            const savedFetch = global.fetch;
+            global.fetch = undefined;
+            let unsupportedFallback = false;
+            expect(openEventStream({ onFallback: () => { unsupportedFallback = true; } })).toBeNull();
+            expect(unsupportedFallback).toBe(true);
+
+            // openEventStream reader throwing invokes onFallback cleanly
+            const savedTD = global.TextDecoder;
+            global.TextDecoder = require('util').TextDecoder;
+            global.fetch = jest.fn().mockRejectedValueOnce(new Error('stream aborted'));
+            let errFallback = false;
+            const s = openEventStream({ onFallback: () => { errFallback = true; } });
+            await new Promise(r => setTimeout(r, 15));
+            expect(errFallback).toBe(true);
+            s?.close();
+
+            // startPolling falls back cleanly when ReadableStream is unavailable and handles running -> stopped -> error
+            jest.useFakeTimers();
+            const savedApiGet = API.get;
+            const savedRS = global.ReadableStream;
+            global.ReadableStream = undefined;
+            API.get = jest.fn()
+                .mockResolvedValueOnce({ running: true, currentTask: 'Task 1', alerts: [{ severity: 'WARN', source: 'B', message: 'M' }] })
+                .mockResolvedValueOnce({ running: false, alerts: [{ severity: 'ERROR', source: 'C', message: 'Done err' }] });
+            let completed = null;
+            startPolling(st => { completed = st; });
+            await jest.advanceTimersByTimeAsync(3100);
+            await jest.advanceTimersByTimeAsync(3100);
+            expect(completed).toEqual(expect.objectContaining({ running: false }));
+
+            // startPolling fallback clears interval on API error
+            API.get = jest.fn().mockRejectedValueOnce(new Error('net err'));
+            startPolling(() => {});
+            await jest.advanceTimersByTimeAsync(3100);
+            stopPolling();
+
+            // startPolling with ReadableStream executes openEventStream callback path
+            global.ReadableStream = savedRS || function () {};
+            global.fetch = jest.fn().mockResolvedValueOnce({
+                ok: true,
+                body: {
+                    getReader: () => {
+                        let step = 0;
+                        const enc = new (require('util').TextEncoder)();
+                        return {
+                            read: async () => step++ === 0
+                                ? { value: enc.encode('event: status\ndata: {"running":false,"alerts":[{"severity":"WARN","source":"X","message":"Y"}]}\n\n'), done: false }
+                                : { value: undefined, done: true }
+                        };
+                    }
+                }
+            });
+            let sseDone = false;
+            startPolling(() => { sseDone = true; });
+            await jest.advanceTimersByTimeAsync(20);
+            await Promise.resolve();
+            expect(sseDone).toBe(true);
+            stopPolling();
+
+            global.ReadableStream = savedRS;
+            global.TextDecoder = savedTD;
+            global.fetch = savedFetch;
+            API.get = savedApiGet;
+            jest.useRealTimers();
+        });
+    });
 });

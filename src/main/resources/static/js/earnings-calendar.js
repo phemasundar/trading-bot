@@ -3,6 +3,9 @@
  * Monthly calendar view and event details (earnings-calendar.html).
  */
 
+import { registerModuleExports } from './utils.js';
+import './auth-api.js';
+
 let _calEvents = {};
 let _calLastUpdated = null;
 let _calCurrentDate = new Date();
@@ -283,7 +286,7 @@ function onDayClick(dateStr, date) {
     if (events.length === 0) {
         body.innerHTML = '<div class="cal-empty-msg">No events on this day</div>';
     } else {
-        const sorted = [...events].sort((a, b) => (a.symbol || '').localeCompare(b.symbol || ''));
+        const sorted = events.toSorted((a, b) => (a.symbol || '').localeCompare(b.symbol || ''));
         let html = `<table class="cal-detail-table">
             <thead>
                 <tr>
@@ -333,24 +336,32 @@ function closeDetailPanel() {
     document.querySelectorAll('.cal-day.cal-selected').forEach(el => el.classList.remove('cal-selected'));
 }
 
-// CommonJS Exports
-if (typeof module !== 'undefined' && module.exports) {
-    const utils = require('./utils');
-    const authApi = require('./auth-api');
-    Object.assign(global, utils, authApi);
+registerModuleExports({
+    initEarningsCalendar,
+    refreshAllEarnings,
+    stopEarningsRefreshPolling,
+    renderLastPulled,
+    calNavigate,
+    calGoToday,
+    renderCalendar,
+    createDayCell,
+    formatDateKey,
+    onDayClick,
+    closeDetailPanel,
+    deduplicateCalendarEvents
+});
 
-    module.exports = {
-        initEarningsCalendar,
-        refreshAllEarnings,
-        stopEarningsRefreshPolling,
-        renderLastPulled,
-        calNavigate,
-        calGoToday,
-        renderCalendar,
-        createDayCell,
-        formatDateKey,
-        onDayClick,
-        closeDetailPanel,
-        deduplicateCalendarEvents
-    };
-}
+export {
+    initEarningsCalendar,
+    refreshAllEarnings,
+    stopEarningsRefreshPolling,
+    renderLastPulled,
+    calNavigate,
+    calGoToday,
+    renderCalendar,
+    createDayCell,
+    formatDateKey,
+    onDayClick,
+    closeDetailPanel,
+    deduplicateCalendarEvents
+};

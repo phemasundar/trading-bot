@@ -38,6 +38,11 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+/**
+ * Base template implementation for all {@link TradingStrategy} evaluators, handling
+ * upfront earnings fetches, parallel IV Rank/Percentile fail-open checks, DTE/expiration
+ * filtering, Expected Move waterfall memoization, and unified math-expression evaluation.
+ */
 @Log4j2
 @RequiredArgsConstructor
 public abstract class AbstractTradingStrategy implements TradingStrategy {
@@ -122,8 +127,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
             if (ivPercentile != null) ivVars.put("IV_PERCENTILE", ivPercentile);
 
             // Inject HV_RANK and CURRENT_IV from cached tech indicators for cross-volatility expressions
-            com.hemasundar.technical.TechnicalScreener.ScreeningResult cached =
-                    com.hemasundar.cache.TechnicalIndicatorCache.getInstance().get(symbol);
+            ScreeningResult cached = TechnicalIndicatorCache.getInstance().get(symbol);
             if (cached != null) {
                 if (cached.getHistoricalVolatilityRank() != null) ivVars.put("HV_RANK", cached.getHistoricalVolatilityRank());
                 if (cached.getCurrentIV() != null) ivVars.put("CURRENT_IV", cached.getCurrentIV());
@@ -162,7 +166,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         else if (chain.getPutExpDateMap() != null) totalExpiries = chain.getPutExpDateMap().size();
 
         if (CollectionUtils.isNotEmpty(dteExpressions)) {
-            List<ExpirationDateKey> currentKeys = java.util.stream.Stream.of(chain.getPutExpDateMap(), chain.getCallExpDateMap())
+            List<ExpirationDateKey> currentKeys = Stream.of(chain.getPutExpDateMap(), chain.getCallExpDateMap())
                     .filter(m -> m != null && !m.isEmpty())
                     .flatMap(m -> m.keySet().stream())
                     .distinct()
@@ -183,7 +187,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
                 FilterLogStore.getInstance().logFilter(strategyName, symbol, "targetDTE = " + targetDTE, currentKeys.size(), expiryDates.size());
             } else {
                 expiryDates = currentKeys.stream()
-                        .sorted(java.util.Comparator.comparingInt(ExpirationDateKey::getDaysToExpiry))
+                        .sorted(Comparator.comparingInt(ExpirationDateKey::getDaysToExpiry))
                         .map(ExpirationDateKey::getDate)
                         .toList();
             }
@@ -210,7 +214,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         for (String expiryDate : expiryDates) {
             // Apply new Earnings Filters
             if (CollectionUtils.isNotEmpty(filter.getEarningsFilterExpressions())) {
-                java.util.Map<String, Double> earningsVariables = EarningsDataResolver.resolve(symbol, expiryDate, finnHubAPIs);
+                Map<String, Double> earningsVariables = EarningsDataResolver.resolve(symbol, expiryDate, finnHubAPIs);
                 boolean passesEarnings = true;
                 for (MathExpression expr : filter.getEarningsFilterExpressions()) {
                     boolean passesThis = expr.evaluate(earningsVariables::get);
@@ -277,9 +281,9 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
      * @param maxLossExtractor Function to extract maxLoss from candidate
      * @return Predicate that validates maxLoss against configured limit
      */
-    protected <T> java.util.function.Predicate<T> commonMaxLossFilter(
+    protected <T> Predicate<T> commonMaxLossFilter(
             OptionsStrategyFilter filter,
-            java.util.function.Function<T, Double> maxLossExtractor) {
+            Function<T, Double> maxLossExtractor) {
         return candidate -> {
             double maxLoss = maxLossExtractor.apply(candidate);
             return filter.passesMaxLoss(maxLoss);
@@ -296,10 +300,10 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
      * @param maxLossExtractor Function to extract maxLoss from candidate
      * @return Predicate that validates return on risk against configured minimum
      */
-    protected <T> java.util.function.Predicate<T> commonMinReturnOnRiskFilter(
+    protected <T> Predicate<T> commonMinReturnOnRiskFilter(
             OptionsStrategyFilter filter,
-            java.util.function.Function<T, Double> profitExtractor,
-            java.util.function.Function<T, Double> maxLossExtractor) {
+            Function<T, Double> profitExtractor,
+            Function<T, Double> maxLossExtractor) {
         return candidate -> {
             double profit = profitExtractor.apply(candidate);
             double maxLoss = maxLossExtractor.apply(candidate);
@@ -320,11 +324,11 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
      * @param dteExtractor     Function to extract days-to-expiration from candidate
      * @return Predicate that validates annualized RoR against configured minimum
      */
-    protected <T> java.util.function.Predicate<T> commonMinReturnOnRiskCAGRFilter(
+    protected <T> Predicate<T> commonMinReturnOnRiskCAGRFilter(
             OptionsStrategyFilter filter,
-            java.util.function.Function<T, Double> profitExtractor,
-            java.util.function.Function<T, Double> maxLossExtractor,
-            java.util.function.Function<T, Integer> dteExtractor) {
+            Function<T, Double> profitExtractor,
+            Function<T, Double> maxLossExtractor,
+            Function<T, Integer> dteExtractor) {
         return candidate -> {
             double profit = profitExtractor.apply(candidate);
             double maxLoss = maxLossExtractor.apply(candidate);
@@ -338,7 +342,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
      * Returns a predicate that checks if the net extrinsic value relative to the
      * stock price is within the max limit.
      */
-    protected java.util.function.Predicate<TradeSetup> commonMaxNetExtrinsicValueToPricePercentageFilter(
+    protected Predicate<TradeSetup> commonMaxNetExtrinsicValueToPricePercentageFilter(
             OptionsStrategyFilter filter) {
         return tradeSetup -> filter.passesMaxNetExtrinsicValueToPricePercentage(
                 tradeSetup.getAnnualizedNetExtrinsicValueToCapitalPercentage());
@@ -349,7 +353,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
      * Returns a predicate that checks if the net extrinsic value relative to the
      * stock price is at least the min limit.
      */
-    protected java.util.function.Predicate<TradeSetup> commonMinNetExtrinsicValueToPricePercentageFilter(
+    protected Predicate<TradeSetup> commonMinNetExtrinsicValueToPricePercentageFilter(
             OptionsStrategyFilter filter) {
         return tradeSetup -> filter.passesMinNetExtrinsicValueToPricePercentage(
                 tradeSetup.getAnnualizedNetExtrinsicValueToCapitalPercentage());
@@ -358,27 +362,27 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     /**
      * Common filter for maxTotalDebit.
      */
-    protected <T> java.util.function.Predicate<T> commonMaxTotalDebitFilter(
+    protected <T> Predicate<T> commonMaxTotalDebitFilter(
             OptionsStrategyFilter filter,
-            java.util.function.Function<T, Double> debitExtractor) {
+            Function<T, Double> debitExtractor) {
         return candidate -> filter.passesDebitLimit(debitExtractor.apply(candidate));
     }
 
     /**
      * Common filter for maxTotalCredit.
      */
-    protected <T> java.util.function.Predicate<T> commonMaxTotalCreditFilter(
+    protected <T> Predicate<T> commonMaxTotalCreditFilter(
             OptionsStrategyFilter filter,
-            java.util.function.Function<T, Double> creditExtractor) {
+            Function<T, Double> creditExtractor) {
         return candidate -> filter.passesCreditLimit(creditExtractor.apply(candidate));
     }
 
     /**
      * Common filter for minTotalCredit.
      */
-    protected <T> java.util.function.Predicate<T> commonMinTotalCreditFilter(
+    protected <T> Predicate<T> commonMinTotalCreditFilter(
             OptionsStrategyFilter filter,
-            java.util.function.Function<T, Double> creditExtractor) {
+            Function<T, Double> creditExtractor) {
         return candidate -> filter.passesMinCredit(creditExtractor.apply(candidate));
     }
 
@@ -501,9 +505,9 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
      */
     protected <C> FilterPipeline<C> applyLegFilterExpressions(
             FilterPipeline<C> pipeline,
-            com.hemasundar.options.models.LegFilter legFilter,
+            LegFilter legFilter,
             String defaultLegName,
-            java.util.function.Function<C, OptionChainResponse.OptionData> legExtractor) {
+            Function<C, OptionChainResponse.OptionData> legExtractor) {
         if (legFilter == null || CollectionUtils.isEmpty(legFilter.getFilterExpressions())) {
             return pipeline;
         }
@@ -528,41 +532,41 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         return pipeline;
     }
 
-    protected boolean hasLegacyDelta(com.hemasundar.options.models.LegFilter... filters) {
+    protected boolean hasLegacyDelta(LegFilter... filters) {
         if (filters == null) return false;
-        for (com.hemasundar.options.models.LegFilter f : filters) {
+        for (LegFilter f : filters) {
             if (f != null && (f.getMinDelta() != null || f.getMaxDelta() != null)) return true;
         }
         return false;
     }
 
-    protected boolean hasLegacyPremium(com.hemasundar.options.models.LegFilter... filters) {
+    protected boolean hasLegacyPremium(LegFilter... filters) {
         if (filters == null) return false;
-        for (com.hemasundar.options.models.LegFilter f : filters) {
+        for (LegFilter f : filters) {
             if (f != null && (f.getMinPremium() != null || f.getMaxPremium() != null)) return true;
         }
         return false;
     }
 
-    protected boolean hasLegacyVolume(com.hemasundar.options.models.LegFilter... filters) {
+    protected boolean hasLegacyVolume(LegFilter... filters) {
         if (filters == null) return false;
-        for (com.hemasundar.options.models.LegFilter f : filters) {
+        for (LegFilter f : filters) {
             if (f != null && f.getMinVolume() != null) return true;
         }
         return false;
     }
 
-    protected boolean hasLegacyOpenInterest(com.hemasundar.options.models.LegFilter... filters) {
+    protected boolean hasLegacyOpenInterest(LegFilter... filters) {
         if (filters == null) return false;
-        for (com.hemasundar.options.models.LegFilter f : filters) {
+        for (LegFilter f : filters) {
             if (f != null && f.getMinOpenInterest() != null) return true;
         }
         return false;
     }
 
-    protected boolean hasLegacyVolatility(com.hemasundar.options.models.LegFilter... filters) {
+    protected boolean hasLegacyVolatility(LegFilter... filters) {
         if (filters == null) return false;
-        for (com.hemasundar.options.models.LegFilter f : filters) {
+        for (LegFilter f : filters) {
             if (f != null && (f.getMinVolatility() != null || f.getMaxVolatility() != null)) return true;
         }
         return false;

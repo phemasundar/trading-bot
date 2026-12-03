@@ -78,6 +78,7 @@ public class StrategyExecutionControllerTest {
     private SecuritiesController securitiesController;
     private ConfigController configController;
     private LogController logController;
+    private ExecutionRequestMapper executionRequestMapper;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private ConfigValidationInterceptor interceptor;
@@ -90,14 +91,16 @@ public class StrategyExecutionControllerTest {
         when(configValidator.validateEarningsCache()).thenReturn(java.util.Optional.empty());
         when(configValidator.validateIVData()).thenReturn(java.util.Optional.empty());
         com.hemasundar.utils.EarningsCacheManager.setCacheValidityDays(5);
-        strategyController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, strategiesConfigLoader, authErrorUtils, java.util.Optional.empty(), wikipediaFetcher);
+        executionRequestMapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher);
+        strategyController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.empty());
         authConfigController = new AuthConfigController(supabaseConfig, rolesConfigLoader);
-        screenerController = new ScreenerController(screenerExecutionService, executionService, supabaseService, securitiesResolver, strategiesConfigLoader, wikipediaFetcher);
+        screenerController = new ScreenerController(screenerExecutionService, executionService, supabaseService, executionRequestMapper);
         securitiesController = new SecuritiesController(securitiesResolver);
         configController = new ConfigController();
         logController = new LogController(executionService);
 
         mockMvc = MockMvcBuilders.standaloneSetup(strategyController, authConfigController, screenerController, securitiesController, configController, logController)
+                .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)
                 .build();
     }
@@ -722,8 +725,11 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVStats("AAPL")).thenReturn(Map.of("minIV", 18.4, "maxIV", 45.6, "currentIV", 34.1));
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, strategiesConfigLoader, authErrorUtils, java.util.Optional.of(mockRepo), wikipediaFetcher);
-        MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController).addInterceptors(interceptor).build();
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
+                .setControllerAdvice(new GlobalApiExceptionHandler())
+                .addInterceptors(interceptor)
+                .build();
 
         customMockMvc.perform(get("/api/iv-rank?symbol=AAPL"))
                 .andExpect(status().isOk())
@@ -740,8 +746,11 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVRank("AAPL")).thenReturn(null);
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, strategiesConfigLoader, authErrorUtils, java.util.Optional.of(mockRepo), wikipediaFetcher);
-        MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController).addInterceptors(interceptor).build();
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
+                .setControllerAdvice(new GlobalApiExceptionHandler())
+                .addInterceptors(interceptor)
+                .build();
 
         customMockMvc.perform(get("/api/iv-rank?symbol=AAPL"))
                 .andExpect(status().isNoContent());
@@ -753,8 +762,11 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVRank("AAPL")).thenThrow(new IOException("Connection reset"));
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, strategiesConfigLoader, authErrorUtils, java.util.Optional.of(mockRepo), wikipediaFetcher);
-        MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController).addInterceptors(interceptor).build();
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
+                .setControllerAdvice(new GlobalApiExceptionHandler())
+                .addInterceptors(interceptor)
+                .build();
 
         customMockMvc.perform(get("/api/iv-rank?symbol=AAPL"))
                 .andExpect(status().isInternalServerError())

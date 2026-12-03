@@ -8,6 +8,10 @@ import lombok.AllArgsConstructor;
 
 import java.util.List;
 
+/**
+ * Trade setup model representing a two-leg Bull Put Credit Spread
+ * (short higher-strike put paired with a long lower-strike protective put).
+ */
 @Data
 @Builder
 @NoArgsConstructor

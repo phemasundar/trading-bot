@@ -4,41 +4,54 @@ import com.hemasundar.options.expectedmove.ExpectedMoveResult;
 
 import java.util.List;
 
+/**
+ * Common contract implemented by all strategy trade setup models, exposing uniform
+ * risk/return metrics, leg breakdowns, breakeven levels, and Expected Move data.
+ */
 public interface TradeSetup {
+    /** Returns net option credit in dollars (negative for net debit strategies). */
     double getNetCredit();
 
+    /** Returns maximum possible loss in dollars per contract. */
     double getMaxLoss();
 
+    /** Returns raw Return on Risk percentage. */
     double getReturnOnRisk();
 
+    /** Returns primary breakeven price in dollars. */
     double getBreakEvenPrice();
 
+    /** Returns percentage distance from current price to primary breakeven. */
     double getBreakEvenPercentage();
 
-    // New methods for OO-based Telegram formatting
+    /** Returns the primary option expiration date string ({@code YYYY-MM-DD}). */
     String getExpiryDate();
 
+    /** Returns current underlying stock price. */
     double getCurrentPrice();
 
+    /** Returns calendar days until primary option expiration. */
     int getDaysToExpiration();
 
+    /** Returns ordered list of option legs comprising this trade. */
     List<TradeLeg> getLegs();
 
-    // Abstract method to be implemented by Trade Models (BWBTrade, ZebraTrade,
-    // etc.)
+    /** Returns net extrinsic value in dollars (long legs minus short legs). */
     double getNetExtrinsicValue();
 
-    // Default calculation for the annualized net extrinsic percentage
+    /** Returns annualized net extrinsic value as a percentage of max loss capital. */
     default double getAnnualizedNetExtrinsicValueToCapitalPercentage() {
         if (getMaxLoss() <= 0 || getDaysToExpiration() <= 0)
             return 0;
         return (getNetExtrinsicValue() / getMaxLoss()) * (365.0 / getDaysToExpiration()) * 100;
     }
 
+    /** Returns secondary/upper breakeven price in dollars, or {@code 0} if single-sided. */
     default double getUpperBreakEvenPrice() {
         return 0;
     }
 
+    /** Returns percentage move to upper breakeven, or {@code 0} if single-sided. */
     default double getUpperBreakEvenPercentage() {
         return 0;
     }

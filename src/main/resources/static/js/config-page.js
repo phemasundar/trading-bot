@@ -3,6 +3,10 @@
  * Logic for rendering strategy-config.json and securities file lists on config.html.
  */
 
+import { registerModuleExports } from './utils.js';
+import './auth-api.js';
+import './filter-panel.js';
+
 async function initConfigPage() {
     const authed = await initAuth();
     if (!authed) return;
@@ -14,7 +18,7 @@ async function initConfigPage() {
             API.get('/api/config'),
             API.get('/api/securities').catch(() => ({}))
         ]);
-        container.innerHTML = '';
+        container.replaceChildren();
         renderConfig(config, container, securitiesMaps);
         fetchAndRenderMarketStatus();
     } catch (e) {
@@ -167,16 +171,14 @@ function renderInternalFilterGrid(filter) {
     return html;
 }
 
-// CommonJS Exports
-if (typeof module !== 'undefined' && module.exports) {
-    const utils = require('./utils');
-    const authApi = require('./auth-api');
-    const dashboard = require('./dashboard');
-    Object.assign(global, utils, authApi, dashboard);
+registerModuleExports({
+    initConfigPage,
+    renderConfig,
+    renderInternalFilterGrid
+});
 
-    module.exports = {
-        initConfigPage,
-        renderConfig,
-        renderInternalFilterGrid
-    };
-}
+export {
+    initConfigPage,
+    renderConfig,
+    renderInternalFilterGrid
+};

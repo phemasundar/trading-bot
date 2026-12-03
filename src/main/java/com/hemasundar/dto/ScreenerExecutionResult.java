@@ -6,7 +6,7 @@ import lombok.Builder;
 import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -22,7 +22,7 @@ public class ScreenerExecutionResult {
     private long executionTimeMs;
     private int resultsFound;
     private List<TechnicalScreener.ScreeningResult> results;
-    private java.time.Instant updatedAt;
+    private Instant updatedAt;
 
     /**
      * The original request parameters that produced this result.

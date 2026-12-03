@@ -6,49 +6,74 @@ import com.hemasundar.utils.ApiErrorHandler;
 import com.hemasundar.utils.BaseURLs;
 import com.hemasundar.utils.EarningsCacheManager;
 import com.hemasundar.utils.JavaUtils;
-import io.restassured.RestAssured;
-import io.restassured.response.Response;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Spring-managed client for FinnHub API.
+ * Spring-managed client for the FinnHub Earnings Calendar API backed by Spring {@link RestClient}.
  */
 @Log4j2
 @Component
-@RequiredArgsConstructor
 public class FinnHubAPIs {
 
     private final FinnHubConfig finnhubConfig;
     private final ApiErrorHandler apiErrorHandler;
+    private final RestClient restClient;
+
+    /**
+     * Initializes the FinnHub API client with default {@link JdkClientHttpRequestFactory} transport.
+     *
+     * @param finnhubConfig   FinnHub API configuration
+     * @param apiErrorHandler shared client 4xx/error logger
+     */
+    @Autowired
+    public FinnHubAPIs(FinnHubConfig finnhubConfig, ApiErrorHandler apiErrorHandler) {
+        this(finnhubConfig, apiErrorHandler, RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
+    }
+
+    FinnHubAPIs(
+            FinnHubConfig finnhubConfig,
+            ApiErrorHandler apiErrorHandler,
+            RestClient.Builder restClientBuilder) {
+        this.finnhubConfig = finnhubConfig;
+        this.apiErrorHandler = apiErrorHandler;
+        this.restClient = restClientBuilder
+                .defaultStatusHandler(HttpStatusCode::isError, (req, res) -> {})
+                .build();
+    }
 
     /**
      * Fetches the Earnings Calendar for a specific ticker, using cached data if fresh.
      *
      * @param ticker the stock ticker symbol
      * @param toDate the upper bound date for returned earnings events
-     * @return EarningsCalendarResponse filtered up to {@code toDate}
+     * @return {@link EarningsCalendarResponse} filtered up to {@code toDate}
      */
     public EarningsCalendarResponse getEarningsByTicker(String ticker, LocalDate toDate) {
         return getEarningsByTicker(ticker, toDate, false);
     }
 
     /**
-     * Fetches the Earnings Calendar for a specific ticker.
-     * When {@code forceRefresh} is true, bypasses the local cache age check and pulls fresh data from FinnHub.
+     * Fetches the Earnings Calendar for a specific ticker, optionally bypassing the local cache.
      *
      * @param ticker       the stock ticker symbol
      * @param toDate       the upper bound date for returned earnings events
      * @param forceRefresh true to force an API call regardless of cache age
-     * @return EarningsCalendarResponse filtered up to {@code toDate}
+     * @return {@link EarningsCalendarResponse} filtered up to {@code toDate}
      */
     public EarningsCalendarResponse getEarningsByTicker(String ticker, LocalDate toDate, boolean forceRefresh) {
         if (!forceRefresh) {
-            // 1. Try Cache First
             List<EarningsCalendarResponse.EarningCalendar> cachedEarnings = EarningsCacheManager
                     .getEarningsFromCache(ticker, toDate);
 
@@ -62,25 +87,27 @@ public class FinnHubAPIs {
 
         log.debug("Fetching fresh earnings for: {} (forceRefresh={})", ticker, forceRefresh);
 
-        // 2. Fetch Fresh Data (Always fetch 1 year ahead for better caching)
         LocalDate oneYearFromNow = LocalDate.now().plusYears(1);
-
-        // Use the further date between requested toDate and oneYearFromNow to ensure we
-        // satisfy current request
         LocalDate fetchUntilDate = toDate.isAfter(oneYearFromNow) ? toDate : oneYearFromNow;
 
-        Response response = null;
+        URI uri = UriComponentsBuilder.fromHttpUrl(BaseURLs.FINNHUB_BASE_URL + "/calendar/earnings")
+                .queryParam("symbol", ticker)
+                .queryParam("from", LocalDate.now().toString())
+                .queryParam("to", fetchUntilDate.toString())
+                .queryParam("token", finnhubConfig.getApiKey())
+                .build()
+                .encode()
+                .toUri();
+
+        ResponseEntity<String> response = null;
         int maxAttempts = 3;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            response = RestAssured.given()
-                    .baseUri(BaseURLs.FINNHUB_BASE_URL)
-                    .queryParam("symbol", ticker)
-                    .queryParam("from", LocalDate.now().toString())
-                    .queryParam("to", fetchUntilDate.toString())
-                    .queryParam("token", finnhubConfig.getApiKey())
-                    .get("/calendar/earnings");
+            response = restClient.get()
+                    .uri(uri)
+                    .retrieve()
+                    .toEntity(String.class);
 
-            if (response.statusCode() == 429 && attempt < maxAttempts) {
+            if (response.getStatusCode().value() == 429 && attempt < maxAttempts) {
                 log.warn("FinnHub rate limit (429) hit for {} (attempt {}/{}), waiting before retry...",
                         ticker, attempt, maxAttempts);
                 try {
@@ -94,19 +121,18 @@ public class FinnHubAPIs {
             break;
         }
 
-        if (response.statusCode() != 200) {
-            if (response.statusCode() == 400) {
-                apiErrorHandler.handle400Error("FinnHub Earnings API", ticker, response.asString());
+        int statusCode = response.getStatusCode().value();
+        String body = StringUtils.defaultString(response.getBody());
+        if (statusCode != 200) {
+            if (statusCode == 400) {
+                apiErrorHandler.handle400Error("FinnHub Earnings API", ticker, body);
                 return new EarningsCalendarResponse(List.of());
             }
-            throw new RuntimeException("Error fetching earnings: " + response.statusLine());
+            throw new RuntimeException("Error fetching earnings: " + response.getStatusCode() + " - " + body);
         }
-        log.debug("Earnings response for {}: {}", ticker, response.asPrettyString());
+        log.debug("Earnings response for {}: {}", ticker, body);
 
-        EarningsCalendarResponse result = JavaUtils.convertJsonToPojo(response.asPrettyString(),
-                EarningsCalendarResponse.class);
-
-        // 3. Update Cache
+        EarningsCalendarResponse result = JavaUtils.convertJsonToPojo(body, EarningsCalendarResponse.class);
         if (result != null && result.getEarningsCalendar() != null) {
             for (var earning : result.getEarningsCalendar()) {
                 if (earning != null) {
@@ -115,7 +141,6 @@ public class FinnHubAPIs {
             }
             EarningsCacheManager.updateCache(ticker, result.getEarningsCalendar());
 
-            // Filter fresh result for return
             List<EarningsCalendarResponse.EarningCalendar> filteredFresh = result.getEarningsCalendar().stream()
                     .filter(e -> e.getDate() != null && !e.getDate().isAfter(toDate))
                     .toList();

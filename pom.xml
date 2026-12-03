@@ -67,6 +67,9 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <version>3.2.2</version>
+        <configuration>
+          <jvmArguments>-Duser.timezone=America/Chicago</jvmArguments>
+        </configuration>
         <executions>
           <execution>
             <goals>
@@ -124,7 +127,7 @@
                     <limit>
                       <counter>INSTRUCTION</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.65</minimum>
+                      <minimum>0.90</minimum>
                     </limit>
                   </limits>
                 </rule>
@@ -165,6 +168,7 @@
       <groupId>io.rest-assured</groupId>
       <artifactId>rest-assured</artifactId>
       <version>6.0.0</version>
+      <scope>test</scope>
     </dependency>
     <!-- Thymeleaf for frontend layout templates -->
     <dependency>

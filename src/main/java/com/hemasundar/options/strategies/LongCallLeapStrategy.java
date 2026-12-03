@@ -1,18 +1,20 @@
 package com.hemasundar.options.strategies;
 
 import com.hemasundar.options.models.*;
+import com.hemasundar.technical.MathExpression;
 import lombok.extern.log4j.Log4j2;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
-import org.springframework.stereotype.Component;
 
 import com.hemasundar.apis.FinnHubAPIs;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
@@ -27,11 +29,19 @@ import com.hemasundar.services.SupabaseService;
 @Log4j2
 public class LongCallLeapStrategy extends AbstractTradingStrategy {
 
+    /**
+     * Constructs a Long Call LEAP strategy evaluator supporting strict filtering and top-N progressive relaxation.
+     *
+     * @param strategyType    strategy type identifier
+     * @param finnHubAPIs     earnings calendar API client
+     * @param thinkOrSwimAPIs Schwab market data client
+     * @param supabaseService optional Supabase facade for IV lookups
+     */
     public LongCallLeapStrategy(StrategyType strategyType,
                                FinnHubAPIs finnHubAPIs,
-                               ThinkOrSwimAPIs ThinkOrSwimAPIs,
-                               java.util.Optional<SupabaseService> supabaseService) {
-        super(strategyType, finnHubAPIs, ThinkOrSwimAPIs, supabaseService);
+                               ThinkOrSwimAPIs thinkOrSwimAPIs,
+                               Optional<SupabaseService> supabaseService) {
+        super(strategyType, finnHubAPIs, thinkOrSwimAPIs, supabaseService);
     }
 
     @Override
@@ -63,7 +73,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         }
 
         // Step 3: Progressive relaxation
-        java.util.List<String> relaxationOrder = getRelaxationPriority(filter);
+        List<String> relaxationOrder = getRelaxationPriority(filter);
 
         if (CollectionUtils.isEmpty(relaxationOrder)) {
             // No relaxation configured - return whatever strict results we found
@@ -259,7 +269,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
     /**
      * Gets the relaxation priority from filter configuration.
      */
-    private java.util.List<String> getRelaxationPriority(OptionsStrategyFilter filter) {
+    private List<String> getRelaxationPriority(OptionsStrategyFilter filter) {
         if (filter instanceof LongCallLeapFilter leapFilter) {
             return leapFilter.getRelaxationPriority();
         }
@@ -271,7 +281,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
      */
     private List<TradeSetup> findTradesWithRelaxation(OptionChainResponse chain,
             OptionsStrategyFilter filter,
-            java.util.List<String> filtersToRelax) {
+            List<String> filtersToRelax) {
         if (!(filter instanceof LongCallLeapFilter originalFilter)) {
             return new ArrayList<>();
         }
@@ -280,7 +290,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         boolean relaxOptionPrice = filtersToRelax.contains("maxOptionPricePercent") || filtersToRelax.contains("OPTION_PRICE_PCT");
         boolean relaxCostSavings = filtersToRelax.contains("minCostSavingsPercent") || filtersToRelax.contains("COST_SAVINGS_PCT");
 
-        java.util.List<com.hemasundar.technical.MathExpression> relaxedExprs = originalFilter.getFilterExpressions() == null ? null :
+        List<MathExpression> relaxedExprs = originalFilter.getFilterExpressions() == null ? null :
                 originalFilter.getFilterExpressions().stream()
                         .filter(expr -> {
                             String var = expr.getLeftVariable() != null ? expr.getLeftVariable().toUpperCase() : "";
@@ -302,7 +312,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
                 .maxOptionPricePercent(relaxOptionPrice ? null : originalFilter.getMaxOptionPricePercent())
                 .longCall(originalFilter.getLongCall())
                 .minCostSavingsPercent(relaxCostSavings ? null : originalFilter.getMinCostSavingsPercent())
-                .filterExpressions(relaxedExprs != null ? new java.util.ArrayList<>(relaxedExprs) : new java.util.ArrayList<>())
+                .filterExpressions(relaxedExprs != null ? new ArrayList<>(relaxedExprs) : new ArrayList<>())
                 .build();
 
         return super.findTrades(chain, relaxedFilter);
@@ -337,7 +347,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
      */
     private List<TradeSetup> getTopNTrades(List<TradeSetup> trades, int topN, OptionsStrategyFilter filter) {
         // Get sort priority from filter or use default
-        java.util.List<String> sortOrder = null;
+        List<String> sortOrder = null;
         if (filter instanceof LongCallLeapFilter leapFilter) {
             sortOrder = leapFilter.getSortPriority();
         }
@@ -357,15 +367,15 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
                 .collect(Collectors.toList());
     }
 
-    private java.util.List<String> getDefaultSortPriority() {
-        return java.util.Arrays.asList(
+    private List<String> getDefaultSortPriority() {
+        return Arrays.asList(
                 "daysToExpiration",
                 "costSavingsPercent",
                 "optionPricePercent",
                 "breakevenCAGR");
     }
 
-    private Comparator<LongCallLeap> buildSortComparator(java.util.List<String> sortOrder) {
+    private Comparator<LongCallLeap> buildSortComparator(List<String> sortOrder) {
         Comparator<LongCallLeap> comparator = null;
 
         for (String field : sortOrder) {
@@ -391,27 +401,27 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
 
     // ========== FILTER PREDICATES ==========
 
-    private java.util.function.Predicate<LeapCandidate> deltaFilter(LegFilter filter) {
+    private Predicate<LeapCandidate> deltaFilter(LegFilter filter) {
         return c -> LegFilter.passesDelta(filter, c.call());
     }
 
-    private java.util.function.Predicate<LeapCandidate> legPremiumFilter(LegFilter filter) {
+    private Predicate<LeapCandidate> legPremiumFilter(LegFilter filter) {
         return c -> LegFilter.passesPremium(filter, c.call());
     }
 
-    private java.util.function.Predicate<LeapCandidate> volumeFilter(LegFilter filter) {
+    private Predicate<LeapCandidate> volumeFilter(LegFilter filter) {
         return c -> LegFilter.passesVolume(filter, c.call());
     }
 
-    private java.util.function.Predicate<LeapCandidate> openInterestFilter(LegFilter filter) {
+    private Predicate<LeapCandidate> openInterestFilter(LegFilter filter) {
         return c -> LegFilter.passesOpenInterest(filter, c.call());
     }
 
-    private java.util.function.Predicate<LeapCandidate> volatilityFilter(LegFilter filter) {
+    private Predicate<LeapCandidate> volatilityFilter(LegFilter filter) {
         return c -> LegFilter.passesVolatility(filter, c.call());
     }
 
-    private java.util.function.Predicate<LeapCandidate> premiumLimitFilter(OptionsStrategyFilter filter) {
+    private Predicate<LeapCandidate> premiumLimitFilter(OptionsStrategyFilter filter) {
         return c -> {
             if (filter.getMaxOptionPricePercent() == null) {
                 return true; // No limit
@@ -421,14 +431,14 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         };
     }
 
-    private java.util.function.Predicate<LeapCandidate> maxLossFilter(OptionsStrategyFilter filter) {
+    private Predicate<LeapCandidate> maxLossFilter(OptionsStrategyFilter filter) {
         return c -> {
             double maxLoss = c.callPremium() * 100; // Max loss for Long Call LEAP
             return filter.passesMaxLoss(maxLoss);
         };
     }
 
-    private java.util.function.Predicate<LeapCandidate> cagrFilter(OptionsStrategyFilter filter) {
+    private Predicate<LeapCandidate> cagrFilter(OptionsStrategyFilter filter) {
         return c -> {
             if (filter.getMaxCAGRForBreakEven() == null) {
                 return true;
@@ -437,7 +447,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         };
     }
 
-    private java.util.function.Predicate<LeapCandidate> costSavingsFilter(OptionsStrategyFilter filter) {
+    private Predicate<LeapCandidate> costSavingsFilter(OptionsStrategyFilter filter) {
         return c -> {
             // Only apply if filter is LongCallLeapFilter and minCostSavingsPercent is explicitly set
             if (filter instanceof LongCallLeapFilter leapFilter) {

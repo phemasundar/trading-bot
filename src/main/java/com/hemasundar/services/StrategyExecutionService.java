@@ -12,15 +12,17 @@ import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.options.strategies.AbstractTradingStrategy;
 import com.hemasundar.technical.TechnicalScreener;
+import com.hemasundar.utils.AuthErrorUtils;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.OptionChainCache;
 import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
 import com.hemasundar.utils.VolatilityCalculator;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -28,8 +30,6 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
@@ -48,7 +48,6 @@ import java.util.stream.Collectors;
  */
 @Service
 @Log4j2
-@RequiredArgsConstructor
 public class StrategyExecutionService {
 
     /**
@@ -59,7 +58,7 @@ public class StrategyExecutionService {
 
     private final SupabaseService supabaseService;
     private final SecuritiesResolver securitiesResolver;
-    private final ThinkOrSwimAPIs ThinkOrSwimAPIs;
+    private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final FinnHubAPIs finnHubAPIs;
     private final TelegramUtils telegramUtils;
     private final TechnicalScreener technicalScreener;
@@ -68,56 +67,95 @@ public class StrategyExecutionService {
     private final SchwabApiExecutor schwabApiExecutor;
     private final TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService;
     private final ApplicationEventPublisher eventPublisher;
-
-    // Execution state tracking (visible across page refreshes)
-    private final AtomicBoolean executionRunning = new AtomicBoolean(false);
-    private final AtomicBoolean cancellationRequested = new AtomicBoolean(false);
-    private final AtomicReference<String> currentExecutionTask = new AtomicReference<>("");
+    private final ExecutionStateTracker executionStateTracker;
+    private final AuthErrorUtils authErrorUtils;
 
     /**
      * Ordered alert groups keyed by (severity:message) — deduplicates same-message
      * alerts across symbols.
      */
     private final Map<String, AlertGroup> alertGroups = new LinkedHashMap<>();
-    private volatile long executionStartTimeMs;
+
     /**
-     * Set to true on the first auth failure; stops processing further
-     * symbols/strategies.
+     * Full Spring-injected constructor.
      */
-    private final AtomicBoolean authFailed = new AtomicBoolean(false);
+    @Autowired
+    public StrategyExecutionService(
+            SupabaseService supabaseService,
+            SecuritiesResolver securitiesResolver,
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            FinnHubAPIs finnHubAPIs,
+            TelegramUtils telegramUtils,
+            TechnicalScreener technicalScreener,
+            VolatilityCalculator volatilityCalculator,
+            StrategiesConfigLoader strategiesConfigLoader,
+            SchwabApiExecutor schwabApiExecutor,
+            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
+            ApplicationEventPublisher eventPublisher,
+            ExecutionStateTracker executionStateTracker,
+            AuthErrorUtils authErrorUtils) {
+        this.supabaseService = supabaseService;
+        this.securitiesResolver = securitiesResolver;
+        this.thinkOrSwimAPIs = thinkOrSwimAPIs;
+        this.finnHubAPIs = finnHubAPIs;
+        this.telegramUtils = telegramUtils;
+        this.technicalScreener = technicalScreener;
+        this.volatilityCalculator = volatilityCalculator;
+        this.strategiesConfigLoader = strategiesConfigLoader;
+        this.schwabApiExecutor = schwabApiExecutor;
+        this.technicalIndicatorPreCalculationService = technicalIndicatorPreCalculationService;
+        this.eventPublisher = eventPublisher;
+        this.executionStateTracker = executionStateTracker != null ? executionStateTracker : new ExecutionStateTracker();
+        this.authErrorUtils = authErrorUtils != null ? authErrorUtils : new AuthErrorUtils();
+    }
+
+    /**
+     * Convenience constructor defaulting {@link ExecutionStateTracker} and {@link AuthErrorUtils}.
+     */
+    public StrategyExecutionService(
+            SupabaseService supabaseService,
+            SecuritiesResolver securitiesResolver,
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            FinnHubAPIs finnHubAPIs,
+            TelegramUtils telegramUtils,
+            TechnicalScreener technicalScreener,
+            VolatilityCalculator volatilityCalculator,
+            StrategiesConfigLoader strategiesConfigLoader,
+            SchwabApiExecutor schwabApiExecutor,
+            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
+            ApplicationEventPublisher eventPublisher) {
+        this(supabaseService, securitiesResolver, thinkOrSwimAPIs, finnHubAPIs, telegramUtils,
+                technicalScreener, volatilityCalculator, strategiesConfigLoader, schwabApiExecutor,
+                technicalIndicatorPreCalculationService, eventPublisher,
+                new ExecutionStateTracker(), new AuthErrorUtils());
+    }
 
     public boolean isExecutionRunning() {
-        return executionRunning.get();
+        return executionStateTracker.isExecutionRunning();
     }
 
     public long getExecutionStartTimeMs() {
-        return executionStartTimeMs;
+        return executionStateTracker.getExecutionStartTimeMs();
     }
 
     public String getCurrentExecutionTask() {
-        return currentExecutionTask.get();
+        return executionStateTracker.getCurrentExecutionTask();
     }
 
     public void setCurrentExecutionTask(String task) {
-        currentExecutionTask.set(task);
+        executionStateTracker.setCurrentExecutionTask(task);
     }
 
     public void startGlobalExecution(String initialTask) {
-        executionRunning.set(true);
-        cancellationRequested.set(false);
         synchronized (alertGroups) {
             alertGroups.clear();
-        } // Clear prior alerts on new execution
-        authFailed.set(false);
-        FilterLogStore.getInstance().clear(); // Reset filter logs for fresh execution
-        executionStartTimeMs = System.currentTimeMillis();
-        currentExecutionTask.set(initialTask);
+        }
+        FilterLogStore.getInstance().clear();
+        executionStateTracker.startGlobalExecution(initialTask);
     }
 
     public void finishGlobalExecution() {
-        executionRunning.set(false);
-        cancellationRequested.set(false);
-        currentExecutionTask.set("");
+        executionStateTracker.finishGlobalExecution();
     }
 
     // ── Alert Management ──
@@ -142,6 +180,7 @@ public class StrategyExecutionService {
         } else {
             log.warn("[ALERT][WARN] {}: {}", source, message);
         }
+        executionStateTracker.notifyStateChanged();
     }
 
     /** Returns an unmodifiable snapshot of deduplicated alerts. */
@@ -158,18 +197,40 @@ public class StrategyExecutionService {
         synchronized (alertGroups) {
             alertGroups.clear();
         }
-        authFailed.set(false);
+        executionStateTracker.setAuthFailed(false);
+    }
+
+    /**
+     * Builds a point-in-time status payload matching {@code GET /api/status}.
+     *
+     * @return status map containing running state, timing metrics, active task, and alerts
+     */
+    public Map<String, Object> buildStatusSnapshot() {
+        boolean running = isExecutionRunning();
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("running", running);
+        if (running) {
+            long startTimeMs = getExecutionStartTimeMs();
+            response.put("startTimeMs", startTimeMs);
+            response.put("elapsedMs", System.currentTimeMillis() - startTimeMs);
+            response.put("currentTask", getCurrentExecutionTask());
+        }
+        List<ExecutionAlert> alerts = getAlerts();
+        if (CollectionUtils.isNotEmpty(alerts)) {
+            response.put("alerts", alerts);
+        }
+        return response;
     }
 
     public void cancelExecution() {
-        if (executionRunning.get()) {
-            cancellationRequested.set(true);
+        if (executionStateTracker.isExecutionRunning()) {
+            executionStateTracker.requestCancellation();
             log.info("Cancellation requested for ongoing execution");
         }
     }
 
     public boolean isCancellationRequested() {
-        return cancellationRequested.get();
+        return executionStateTracker.isCancellationRequested();
     }
 
     /**
@@ -189,7 +250,9 @@ public class StrategyExecutionService {
      * @return ExecutionResult containing results from all executed strategies
      */
     public ExecutionResult executeStrategies(Set<Integer> strategyIndices) throws IOException {
-        long startTime = executionStartTimeMs > 0 ? executionStartTimeMs : System.currentTimeMillis();
+        long startTime = executionStateTracker.getExecutionStartTimeMs() > 0
+                ? executionStateTracker.getExecutionStartTimeMs()
+                : System.currentTimeMillis();
         String executionId = "exec_" + startTime;
 
         log.info("Starting execution: {}", executionId);
@@ -216,7 +279,7 @@ public class StrategyExecutionService {
                     .build();
         }
 
-        OptionChainCache cache = new OptionChainCache(ThinkOrSwimAPIs);
+        OptionChainCache cache = new OptionChainCache(thinkOrSwimAPIs);
         List<StrategyResult> results = executeStrategyBatch(selectedStrategies, null, cache, false);
         int totalTrades = results.stream().mapToInt(StrategyResult::getTradesFound).sum();
 
@@ -284,7 +347,7 @@ public class StrategyExecutionService {
                 ? String.format("Custom Strategy: %s (1 of %d)", configs.get(0).getName(), configs.size())
                 : configs.get(0).getName();
         startGlobalExecution(initialTask);
-        long startTime = executionStartTimeMs;
+        long startTime = executionStateTracker.getExecutionStartTimeMs();
         String executionId = "exec_custom_" + startTime;
 
         try {
@@ -293,7 +356,7 @@ public class StrategyExecutionService {
                 supabaseService.clearIVStatsCache();
             }
 
-            OptionChainCache cache = new OptionChainCache(ThinkOrSwimAPIs);
+            OptionChainCache cache = new OptionChainCache(thinkOrSwimAPIs);
             List<StrategyResult> results = executeStrategyBatch(configs, customResultIds, cache, true);
             int totalTrades = results.stream().mapToInt(StrategyResult::getTradesFound).sum();
 
@@ -350,7 +413,7 @@ public class StrategyExecutionService {
         if (!allSymbols.isEmpty()) {
             log.debug("Pre-warming quotes cache for {} unique symbols", allSymbols.size());
             QuotesCache.getInstance().prewarm(allSymbols, schwabApiExecutor,
-                    symbol -> ThinkOrSwimAPIs.getQuote(symbol, null),
+                    symbol -> thinkOrSwimAPIs.getQuote(symbol, null),
                     (sourceContext, errorMsg) -> log.warn("Quotes prewarm error: {}", errorMsg));
 
             technicalIndicatorPreCalculationService.preCalculateAll(allSymbols,
@@ -417,7 +480,7 @@ public class StrategyExecutionService {
         // Phase 2: Micro-batched option chain streaming across unique surviving symbols
         List<String> orderedSymbols = new ArrayList<>(symbolToContexts.keySet());
         for (int batchStart = 0; batchStart < orderedSymbols.size(); batchStart += OPTION_CHAIN_BATCH_SIZE) {
-            if (cancellationRequested.get() || authFailed.get()) {
+            if (isStopping()) {
                 break;
             }
 
@@ -437,7 +500,7 @@ public class StrategyExecutionService {
                 }
 
                 for (String symbol : microBatch) {
-                    if (cancellationRequested.get() || authFailed.get()) {
+                    if (isStopping()) {
                         break;
                     }
 
@@ -446,7 +509,7 @@ public class StrategyExecutionService {
                         if (ctx.finalized || ctx.failedDuringPrep) {
                             continue;
                         }
-                        if (cancellationRequested.get() || authFailed.get()) {
+                        if (isStopping()) {
                             break;
                         }
 
@@ -494,7 +557,7 @@ public class StrategyExecutionService {
      */
     private void finalizeReadyZeroSymbolStrategies(List<StrategyExecutionContext> contexts, int totalStrategies) {
         for (int i = 0; i < contexts.size(); i++) {
-            if (cancellationRequested.get() || authFailed.get()) {
+            if (isStopping()) {
                 break;
             }
             StrategyExecutionContext ctx = contexts.get(i);
@@ -560,8 +623,8 @@ public class StrategyExecutionService {
         } catch (Exception e) {
             log.error("Error processing {}: {}", symbol, e.getMessage());
             String source = String.format(AlertMessages.SRC_STRATEGY_SYMBOL_FMT, strategy.getStrategyName(), symbol);
-            if (isAuthError(e)) {
-                authFailed.set(true);
+            if (authErrorUtils.isAuthError(e)) {
+                executionStateTracker.setAuthFailed(true);
                 addAlert(ExecutionAlert.Severity.ERROR, source, AlertMessages.AUTH_FAILED);
             } else {
                 addAlert(ExecutionAlert.Severity.ERROR, source,
@@ -711,7 +774,7 @@ public class StrategyExecutionService {
         }
         LocalDate oneYearAhead = LocalDate.now().plusYears(1);
         for (int i = 0; i < symbols.size(); i++) {
-            if (cancellationRequested.get() || authFailed.get()) {
+            if (isStopping()) {
                 break;
             }
             String symbol = symbols.get(i);
@@ -745,19 +808,8 @@ public class StrategyExecutionService {
         }
     }
 
-    /**
-     * Returns true if the exception indicates a Schwab API authentication failure
-     * (expired token).
-     */
-    private boolean isAuthError(Exception e) {
-        String msg = e.getMessage();
-        if (msg == null)
-            return false;
-        String lower = msg.toLowerCase();
-        return lower.contains("401") ||
-                lower.contains("access token") ||
-                lower.contains("error fetching access token") ||
-                lower.contains("unauthorized");
+    private boolean isStopping() {
+        return executionStateTracker.isCancellationRequested() || executionStateTracker.isAuthFailed();
     }
 
     // ── Private: Alert Grouping ───────────────────────────────────────────────

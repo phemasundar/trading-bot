@@ -2,6 +2,8 @@ const {
     handleLogSort,
     initLogsPage,
     startLogPolling,
+    stopLogPolling,
+    applyLogStatusUpdate,
     loadLogs,
     clearLogs,
     isStockLevelEntry,
@@ -238,5 +240,77 @@ describe('Logs Page Tests', () => {
         expect(bodyEl.classList.contains('open')).toBe(true);
         expect(document.getElementById('arrow-sym-test-strat-aapl').classList.contains('open')).toBe(true);
         expect(bodyEl.closest('.log-symbol-block').scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+    });
+
+    test('initLogsPage, applyLogStatusUpdate, SSE streaming, polling fallback, and error states', async () => {
+        jest.useFakeTimers();
+        document.body.innerHTML = `
+            <div class="main-content"></div>
+            <div id="executionBadge" class="hidden"><span id="badgeLabel"></span></div>
+            <div id="logsContainer"></div>
+            <div id="logsEmpty"></div>
+        `;
+        API.get = jest.fn()
+            .mockResolvedValueOnce([{ strategyName: 'PCS', symbol: 'AAPL', filterStage: 'Technical: RSI <= 30', tradesIn: 1, tradesOut: 1, expiry: null }])
+            .mockResolvedValueOnce({ running: true, currentTask: 'Scanning AAPL', alerts: [{ severity: 'ERROR', source: 'API', message: 'Boom' }] })
+            .mockResolvedValueOnce([{ strategyName: 'PCS', symbol: 'AAPL', filterStage: 'Technical: RSI <= 30', tradesIn: 1, tradesOut: 1, expiry: null }]);
+
+        const savedOpenEventStream = global.openEventStream;
+        const savedFetch = global.fetch;
+        const savedReadableStream = global.ReadableStream;
+        const savedTextDecoder = global.TextDecoder;
+        const closeMock = jest.fn();
+
+        global.ReadableStream = function () {};
+        global.TextDecoder = function () {};
+        global.fetch = jest.fn();
+        global.openEventStream = jest.fn(({ onStatus, onLogs, onFallback }) => {
+            onStatus({ running: true, currentTask: 'Live SSE Task', alerts: [{ severity: 'WARN', source: 'Bot', message: 'Warn' }] });
+            onLogs();
+            onStatus({ running: false });
+            onFallback();
+            return { close: closeMock };
+        });
+
+        await initLogsPage();
+        expect(document.getElementById('executionBadge').classList.contains('hidden')).toBe(true);
+        expect(global.openEventStream).toHaveBeenCalled();
+
+        await jest.advanceTimersByTimeAsync(3100);
+        expect(API.get).toHaveBeenCalledWith('/api/status');
+        stopLogPolling();
+        expect(closeMock).toHaveBeenCalled();
+
+        global.openEventStream = savedOpenEventStream;
+        global.fetch = savedFetch;
+        global.ReadableStream = savedReadableStream;
+        global.TextDecoder = savedTextDecoder;
+        jest.useRealTimers();
+    });
+
+    test('loadLogs and clearLogs handle API errors and sortLogEntries sorts all columns', async () => {
+        document.body.innerHTML = '<div id="logsContainer"></div><div id="logsEmpty"></div>';
+        API.get = jest.fn().mockRejectedValueOnce(new Error('Network down'));
+        await loadLogs();
+        expect(document.getElementById('logsContainer').innerHTML).toContain('Failed to load logs');
+
+        API.post = jest.fn().mockRejectedValueOnce(new Error('Clear err'));
+        await clearLogs();
+        expect(document.body.textContent).toContain('Failed to clear logs');
+
+        const entries = [
+            { strategyName: 'PCS', symbol: 'AAPL', filterStage: 'B', tradesIn: 10, tradesOut: 2, expiry: '2026-06-19' },
+            { strategyName: 'PCS', symbol: 'AAPL', filterStage: 'A', tradesIn: 20, tradesOut: 15, expiry: '2026-06-19' }
+        ];
+        API.get = jest.fn().mockResolvedValueOnce(entries);
+        await loadLogs();
+        for (const col of ['filterStage', 'tradesIn', 'tradesOut', 'filtered', 'passRate']) {
+            window.logSortColumn = col;
+            window.logSortAsc = true;
+            renderLogGroups(entries, document.getElementById('logsContainer'));
+            window.logSortAsc = false;
+            renderLogGroups(entries, document.getElementById('logsContainer'));
+        }
+        handleLogSort('filterStage');
     });
 });

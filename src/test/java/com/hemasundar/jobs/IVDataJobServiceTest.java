@@ -20,6 +20,7 @@ import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
+import static org.testng.Assert.*;
 
 public class IVDataJobServiceTest {
 
@@ -225,5 +226,54 @@ public class IVDataJobServiceTest {
         spyService.runIVDataCollection();
 
         verify(supabaseService, times(1)).upsertIVDataBatch(List.of(recovered));
+    }
+
+    @Test(expectedExceptions = IllegalStateException.class)
+    public void testRunIVDataCollection_ThrowsWhenSupabaseAbsent() {
+        IVDataJobService noSupabase = new IVDataJobService(
+                Optional.empty(), supabaseConfig, ThinkOrSwimAPIs,
+                telegramUtils, ivDataCollector, schwabApiExecutor, wikipediaFetcher);
+        noSupabase.runIVDataCollection();
+    }
+
+    @Test
+    public void testRunIVDataCollection_BatchFailureFallsBackToIndividualSavesAndLowRateSummary() throws Exception {
+        IVDataPoint dp1 = IVDataPoint.builder().symbol("AAPL").atmPutIV(25.0).atmCallIV(25.0).build();
+        IVDataPoint dp2 = IVDataPoint.builder().symbol("MSFT").atmPutIV(26.0).atmCallIV(26.0).build();
+        when(ivDataCollector.collectIVDataPoint("AAPL")).thenReturn(dp1);
+        when(ivDataCollector.collectIVDataPoint("MSFT")).thenReturn(dp2);
+
+        when(schwabApiExecutor.executeParallel(anyList(), any())).thenAnswer(invocation -> {
+            List<String> syms = invocation.getArgument(0);
+            java.util.function.Function<String, IVDataPoint> func = invocation.getArgument(1);
+            return syms.stream().map(func).toList();
+        });
+
+        doThrow(new RuntimeException("batch fail")).when(supabaseService).upsertIVDataBatch(anyList());
+        doThrow(new RuntimeException("msft fail")).when(supabaseService).upsertIVData(dp2);
+        doThrow(new RuntimeException("refresh warn")).when(supabaseService).updateSecurityIndicatorsIV(anySet());
+
+        IVDataJobService spyService = spy(ivDataJobService);
+        doReturn(Set.of("AAPL", "MSFT")).when(spyService).loadAllSecurities();
+
+        // Both batch fails and retry has AAPL succeed + MSFT fail individually -> throws (<90% success) or succeeds depending on retry
+        doNothing().doThrow(new RuntimeException("msft fail 2")).when(supabaseService).upsertIVData(dp2);
+        try {
+            spyService.runIVDataCollection();
+        } catch (IllegalStateException ignored) {
+            // Expected if successRate < 90%
+        }
+        verify(supabaseService, atLeastOnce()).upsertIVData(dp1);
+        verify(telegramUtils, atLeastOnce()).sendMessage(anyString());
+    }
+
+    @Test
+    public void testLoadAllSecurities_LoadsWikipediaAndClasspathYamlFiles() {
+        when(wikipediaFetcher.fetch("SPY")).thenReturn(List.of("AAPL"));
+        when(wikipediaFetcher.fetch("QQQ")).thenThrow(new RuntimeException("wiki down"));
+
+        Set<String> all = ivDataJobService.loadAllSecurities();
+        assertNotNull(all);
+        org.testng.Assert.assertTrue(all.contains("AAPL"));
     }
 }

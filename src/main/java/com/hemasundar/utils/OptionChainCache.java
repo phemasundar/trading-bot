@@ -24,10 +24,21 @@ public class OptionChainCache extends AbstractApiCache<OptionChainResponse> {
 
     private final ThinkOrSwimAPIs schwabApi;
 
+    /**
+     * Creates an option chain cache using {@link #DEFAULT_MAX_SIZE} as the eviction capacity.
+     *
+     * @param schwabApi Schwab market data client
+     */
     public OptionChainCache(ThinkOrSwimAPIs schwabApi) {
         this(schwabApi, DEFAULT_MAX_SIZE);
     }
 
+    /**
+     * Creates an option chain cache with an explicit maximum symbol capacity.
+     *
+     * @param schwabApi Schwab market data client
+     * @param maxSize   maximum number of cached symbols before FIFO eviction
+     */
     public OptionChainCache(ThinkOrSwimAPIs schwabApi, int maxSize) {
         super(maxSize);
         this.schwabApi = schwabApi;

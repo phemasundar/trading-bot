@@ -8,6 +8,10 @@ import lombok.AllArgsConstructor;
 
 import java.util.List;
 
+/**
+ * Trade setup model representing a three-leg Call Broken Wing Butterfly position
+ * with asymmetric wings and computed upside/downside risk metrics.
+ */
 @Data
 @Builder
 @NoArgsConstructor

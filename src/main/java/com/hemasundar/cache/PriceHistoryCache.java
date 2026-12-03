@@ -18,6 +18,11 @@ public class PriceHistoryCache extends AbstractApiCache<PriceHistoryCache.Histor
         super(DEFAULT_MAX_SIZE);
     }
 
+    /**
+     * Returns the singleton {@link PriceHistoryCache} instance.
+     *
+     * @return global price history cache singleton
+     */
     public static PriceHistoryCache getInstance() {
         return INSTANCE;
     }

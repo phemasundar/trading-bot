@@ -1,14 +1,18 @@
 /**
  * Trading Bot — Execution Filter Logs
- * Filter count logs page rendering, grouping, sorting, and polling logic (logs.html).
+ * Filter count logs page rendering, grouping, sorting, and SSE/polling logic (logs.html).
  */
 
+import { registerModuleExports } from './utils.js';
+import './auth-api.js';
+
 let _logsPollInterval = null;
+let _logsEventStream = null;
 let currentLogsData = [];
 window.logSortColumn = null;
 window.logSortAsc = true;
 
-window.handleLogSort = function(column, event) {
+function handleLogSort(column, event) {
     if (event) event.stopPropagation();
     if (window.logSortColumn === column) {
         if (window.logSortAsc) {
@@ -32,23 +36,66 @@ async function initLogsPage() {
     startLogPolling();
 }
 
-function startLogPolling() {
+function applyLogStatusUpdate(status) {
+    const badge = document.getElementById('executionBadge');
+    const label = document.getElementById('badgeLabel');
+    if (status && status.running) {
+        if (badge) badge.classList.remove('hidden');
+        if (label) label.textContent = status.currentTask || 'Running...';
+    } else if (badge) {
+        badge.classList.add('hidden');
+    }
+    if (status && status.alerts && status.alerts.length > 0) {
+        showErrorPanel(status.alerts);
+    }
+}
+
+function stopLogPolling() {
+    clearInterval(_logsPollInterval);
+    _logsPollInterval = null;
+    if (_logsEventStream) {
+        _logsEventStream.close();
+        _logsEventStream = null;
+    }
+}
+
+function startLogPollingFallback() {
     clearInterval(_logsPollInterval);
     _logsPollInterval = setInterval(async () => {
         try {
             const status = await API.get('/api/status');
-            const badge = document.getElementById('executionBadge');
-            const label = document.getElementById('badgeLabel');
+            applyLogStatusUpdate(status);
             if (status.running) {
-                if (badge) badge.classList.remove('hidden');
-                if (label) label.textContent = status.currentTask || 'Running...';
                 await loadLogs();
-            } else {
-                if (badge) badge.classList.add('hidden');
             }
-            if (status.alerts && status.alerts.length > 0) showErrorPanel(status.alerts);
         } catch (e) { /* ignore */ }
     }, 3000);
+}
+
+function startLogPolling() {
+    stopLogPolling();
+    const canStream = typeof openEventStream === 'function'
+        && typeof fetch === 'function'
+        && typeof ReadableStream !== 'undefined'
+        && typeof TextDecoder !== 'undefined';
+
+    if (canStream) {
+        _logsEventStream = openEventStream({
+            onStatus: (status) => {
+                applyLogStatusUpdate(status);
+            },
+            onLogs: () => {
+                loadLogs();
+            },
+            onFallback: () => {
+                if (!_logsPollInterval) {
+                    startLogPollingFallback();
+                }
+            }
+        });
+        if (_logsEventStream) return;
+    }
+    startLogPollingFallback();
 }
 
 async function loadLogs() {
@@ -59,7 +106,7 @@ async function loadLogs() {
         const logs = await API.get('/api/filter-logs');
         currentLogsData = logs || [];
         if (currentLogsData.length === 0) {
-            container.innerHTML = '';
+            container.replaceChildren();
             if (empty) empty.style.display = 'flex';
             return;
         }
@@ -138,14 +185,14 @@ function aggregateStockScreening(stockEntries) {
     }
 
     const stages = Array.from(stageMap.values());
-    const qualifiedSymbols = Array.from(allSymbols).filter(sym => !failedMap.has(sym)).sort();
+    const qualifiedSymbols = Array.from(allSymbols).filter(sym => !failedMap.has(sym)).toSorted();
     const eliminatedList = Array.from(failedMap.entries())
         .map(([symbol, failInfo]) => ({
             symbol,
             stage: failInfo.stage,
             details: failInfo.details
         }))
-        .sort((a, b) => a.symbol.localeCompare(b.symbol));
+        .toSorted((a, b) => a.symbol.localeCompare(b.symbol));
 
     return {
         allSymbols,
@@ -285,7 +332,7 @@ function renderLogGroups(entries, container) {
     const openScreening = new Set();
     container.querySelectorAll('.log-eliminated-body.open').forEach(function(el) { openScreening.add(el.id); });
 
-    container.innerHTML = '';
+    container.replaceChildren();
     for (const [strategyName, stratEntries] of Object.entries(groups)) {
         const groupId = 'log-group-' + strategyName.replace(/\W+/g, '-');
         const isOpen = openGroups.has(groupId);
@@ -323,12 +370,13 @@ function renderLogGroups(entries, container) {
 }
 
 function renderLogSymbolGroups(entries, strategyName, openSymbols, openExpiries) {
-    const bySymbol = {};
-    for (const e of entries) {
-        const sym = e.symbol || '(global)';
-        if (!bySymbol[sym]) bySymbol[sym] = [];
-        bySymbol[sym].push(e);
-    }
+    const bySymbol = typeof Object.groupBy === 'function'
+        ? Object.groupBy(entries, e => e.symbol || '(global)')
+        : entries.reduce((acc, item) => {
+            const key = item.symbol || '(global)';
+            (acc[key] ??= []).push(item);
+            return acc;
+        }, Object.create(null));
     let html = '<div class="log-symbol-list">';
     for (const [symbol, symEntries] of Object.entries(bySymbol)) {
         const stratSlug = (strategyName || 'unknown').replace(/\W+/g, '-');
@@ -387,7 +435,7 @@ function renderLogSymbolGroups(entries, strategyName, openSymbols, openExpiries)
 
 function sortLogEntries(arr) {
     if (!window.logSortColumn) return arr;
-    return [...arr].sort((a, b) => {
+    return arr.toSorted((a, b) => {
         let valA, valB;
         if (window.logSortColumn === 'filterStage') { valA = a.filterStage || ''; valB = b.filterStage || ''; }
         else if (window.logSortColumn === 'tradesIn') { valA = a.tradesIn || 0; valB = b.tradesIn || 0; }
@@ -422,7 +470,7 @@ function buildLogFilterTable(rowsArr) {
 function renderLogSymbolContent(otherEntries, byExpiry, stratSlug, symSlug, openExpiries) {
     let html = '<div class="log-symbol-content">';
 
-    const expiryDates = Object.keys(byExpiry).sort();
+    const expiryDates = Object.keys(byExpiry).toSorted();
     if (expiryDates.length > 0) {
         html += '<div class="log-expiry-list">';
         for (const expDate of expiryDates) {
@@ -501,7 +549,7 @@ function toggleLogGroup(id) {
     if (arrow) arrow.classList.toggle('open');
 }
 
-window.focusSymbol = function(stratSlug, symSlug) {
+function focusSymbol(stratSlug, symSlug) {
     const symId = 'sym-' + stratSlug + '-' + symSlug;
     const body = document.getElementById(symId);
     const arrow = document.getElementById('arrow-' + symId);
@@ -513,29 +561,42 @@ window.focusSymbol = function(stratSlug, symSlug) {
     if (block) {
         block.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-};
-
-// CommonJS Exports
-if (typeof module !== 'undefined' && module.exports) {
-    const utils = require('./utils');
-    const authApi = require('./auth-api');
-    Object.assign(global, utils, authApi);
-
-    module.exports = {
-        handleLogSort,
-        initLogsPage,
-        startLogPolling,
-        loadLogs,
-        clearLogs,
-        isStockLevelEntry,
-        aggregateStockScreening,
-        renderStockScreeningSection,
-        renderStrategyGroupContent,
-        renderLogGroups,
-        renderLogSymbolGroups,
-        renderLogSymbolContent,
-        renderLogFilterRow,
-        toggleLogGroup,
-        focusSymbol: window.focusSymbol
-    };
 }
+
+registerModuleExports({
+    handleLogSort,
+    initLogsPage,
+    startLogPolling,
+    stopLogPolling,
+    loadLogs,
+    clearLogs,
+    isStockLevelEntry,
+    aggregateStockScreening,
+    renderStockScreeningSection,
+    renderStrategyGroupContent,
+    renderLogGroups,
+    renderLogSymbolGroups,
+    renderLogSymbolContent,
+    renderLogFilterRow,
+    toggleLogGroup,
+    focusSymbol
+});
+
+export {
+    handleLogSort,
+    initLogsPage,
+    startLogPolling,
+    stopLogPolling,
+    loadLogs,
+    clearLogs,
+    isStockLevelEntry,
+    aggregateStockScreening,
+    renderStockScreeningSection,
+    renderStrategyGroupContent,
+    renderLogGroups,
+    renderLogSymbolGroups,
+    renderLogSymbolContent,
+    renderLogFilterRow,
+    toggleLogGroup,
+    focusSymbol
+};

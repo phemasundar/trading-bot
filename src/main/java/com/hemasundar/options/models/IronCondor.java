@@ -9,6 +9,10 @@ import lombok.AllArgsConstructor;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Trade setup model representing a four-leg Iron Condor position composed of
+ * a {@link PutCreditSpread} and a {@link CallCreditSpread}.
+ */
 @Data
 @Builder
 @NoArgsConstructor

@@ -8,6 +8,10 @@ import lombok.AllArgsConstructor;
 
 import java.util.List;
 
+/**
+ * Trade setup model representing a bullish ZEBRA (Zero Extrinsic Back Ratio) spread
+ * pairing one short call with two lower-strike long calls.
+ */
 @Data
 @Builder
 @NoArgsConstructor

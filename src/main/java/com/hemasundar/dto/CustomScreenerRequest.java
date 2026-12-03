@@ -4,7 +4,6 @@ import lombok.Data;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -36,7 +35,7 @@ public class CustomScreenerRequest {
      * Flexible map of technical filters matching the UI payload structure.
      * e.g., { "RSI": { "condition": { "type": "OVERSOLD" } }, "VOLUME": { "conditions": [ ">= 1000000" ] } }
      */
-    java.util.Map<String, Object> technicalFilters;
+    Map<String, Object> technicalFilters;
 
     /**
      * Optional database ID of existing custom screener result to re-execute in place.

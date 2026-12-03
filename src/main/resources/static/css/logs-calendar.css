@@ -1,0 +1,753 @@
+/* ═══════════════════════════════════════════════
+   EXECUTION LOGS PAGE (logs.html)
+   ═══════════════════════════════════════════════ */
+
+/* Page header row */
+.page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.page-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Execution running badge */
+.execution-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: rgba(99, 102, 241, 0.12);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    border-radius: 20px;
+    font-size: 0.78rem;
+    color: var(--primary);
+    font-weight: 500;
+}
+
+.execution-badge.hidden {
+    display: none;
+}
+
+.pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary);
+    animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.4; transform: scale(0.7); }
+}
+
+/* Empty state */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 48px 24px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.empty-state-icon {
+    font-size: 2.5rem;
+    margin-bottom: 4px;
+}
+
+/* ── Log Group (Strategy level) ── */
+
+.log-group {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+
+.log-group-header {
+    padding: 14px 16px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.log-group-header:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.log-group-name {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text-primary);
+}
+
+.log-group-body {
+    display: none;
+    border-top: 1px solid var(--border);
+    padding: 0;
+}
+
+.log-group-body.open {
+    display: block;
+}
+
+/* ── Log Symbol List ── */
+
+.log-symbol-list {
+    padding: 8px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.log-symbol-block {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    overflow: hidden;
+}
+
+.log-symbol-header {
+    padding: 10px 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.log-symbol-header:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.log-symbol-name {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+}
+
+.log-final-count {
+    font-size: 0.78rem;
+    color: var(--success);
+    font-weight: 500;
+}
+
+.log-reduction {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: rgba(239, 68, 68, 0.1);
+    border-radius: 12px;
+    padding: 1px 7px;
+}
+
+.log-symbol-body {
+    display: none;
+    border-top: 1px solid var(--border);
+}
+
+.log-symbol-body.open {
+    display: block;
+}
+
+/* ── Filter Table inside symbol block ── */
+
+.log-filter-table {
+    width: 100%;
+    margin: 0;
+    font-size: 0.82rem;
+    border-radius: 0;
+}
+
+.log-filter-table thead th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.log-filter-table tbody td {
+    padding: 7px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    vertical-align: middle;
+}
+
+.log-filter-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* ── Pass Rate Progress Bar ── */
+
+.log-flow-bar {
+    display: inline-block;
+    width: 60px;
+    height: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 3px;
+    overflow: hidden;
+    vertical-align: middle;
+    margin-right: 4px;
+}
+
+.log-flow-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s ease;
+}
+
+.log-flow-pct {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    vertical-align: middle;
+}
+
+/* ── Log Symbol Content wrapper ── */
+.log-symbol-content {
+    display: flex;
+    flex-direction: column;
+}
+
+/* ── Log Expiry Sub-blocks (third level) ── */
+.log-expiry-list {
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.log-expiry-block {
+    background: rgba(255, 255, 255, 0.015);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: calc(var(--radius) - 4px);
+    overflow: hidden;
+}
+
+.log-expiry-header {
+    padding: 8px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.log-expiry-header:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.log-expiry-date {
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    letter-spacing: 0.02em;
+}
+
+.log-expiry-body {
+    display: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.log-expiry-body.open {
+    display: block;
+}
+
+/* "Other (symbol-level)" block — visually de-emphasised */
+.log-expiry-other {
+    background: rgba(255, 255, 255, 0.008);
+    border-color: rgba(255, 255, 255, 0.04);
+    opacity: 0.85;
+}
+
+.log-expiry-other .log-expiry-date {
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+/* ── Strategy Stock Screening Funnel ── */
+.log-screening-wrapper {
+    padding: 10px 12px 6px;
+}
+
+.log-screening-card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    overflow: hidden;
+}
+
+.log-screening-header {
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.015);
+    border-bottom: 1px solid var(--border);
+}
+
+.log-screening-icon {
+    font-size: 1rem;
+}
+
+.log-screening-title {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+}
+
+.log-screening-table-container {
+    overflow-x: auto;
+}
+
+.log-screening-footer {
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.01);
+}
+
+.log-qualified-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.log-footer-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.log-badges-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.log-stock-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.log-stock-badge.passed {
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--success);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.log-stock-badge.passed:hover {
+    background: rgba(16, 185, 129, 0.22);
+    transform: translateY(-1px);
+}
+
+.log-eliminated-block {
+    margin-top: 4px;
+    border: 1px solid rgba(239, 68, 68, 0.15);
+    border-radius: calc(var(--radius) - 4px);
+    overflow: hidden;
+    background: rgba(239, 68, 68, 0.02);
+}
+
+.log-eliminated-header {
+    padding: 8px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.log-eliminated-header:hover {
+    background: rgba(239, 68, 68, 0.06);
+}
+
+.log-eliminated-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.log-eliminated-body {
+    display: none;
+    border-top: 1px solid rgba(239, 68, 68, 0.15);
+}
+
+.log-eliminated-body.open {
+    display: block;
+}
+
+.log-eliminated-table tbody td {
+    padding: 6px 12px;
+}
+
+.log-section-divider {
+    padding: 10px 14px 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.log-section-divider-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.log-empty-qual-msg {
+    padding: 16px 20px;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-style: italic;
+}
+
+
+/* ── Earnings Calendar ── */
+
+.cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.cal-today-btn {
+    margin-left: 12px;
+}
+
+.cal-month-label {
+    font-size: 1.2rem;
+    font-weight: 700;
+    min-width: 200px;
+    text-align: center;
+    color: var(--text-primary);
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+.cal-header-cell {
+    background: var(--bg-sidebar);
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.cal-day {
+    background: var(--bg-card);
+    min-height: 100px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+}
+
+.cal-day:hover {
+    background: var(--bg-card-hover);
+}
+
+.cal-day.cal-other-month {
+    opacity: 0.35;
+}
+
+.cal-day.cal-today {
+    background: var(--primary-dim);
+    box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.cal-day.cal-today:hover {
+    background: rgba(19, 73, 236, 0.22);
+}
+
+.cal-day.cal-selected {
+    background: var(--bg-card-hover);
+    box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.cal-day-number {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
+.cal-day.cal-today .cal-day-number {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.cal-day-events {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+    flex: 1;
+}
+
+.cal-event-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--primary-dim);
+    color: var(--primary);
+    border: 1px solid rgba(19, 73, 236, 0.2);
+    transition: all 0.12s;
+}
+
+.cal-event-chip:hover {
+    background: rgba(19, 73, 236, 0.25);
+}
+
+.cal-event-chip.cal-event-bmo {
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--warning);
+    border-color: rgba(245, 158, 11, 0.25);
+}
+
+.cal-event-chip.cal-event-amc {
+    background: rgba(139, 92, 246, 0.12);
+    color: #a78bfa;
+    border-color: rgba(139, 92, 246, 0.25);
+}
+
+.cal-event-more {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 1px 4px;
+    cursor: pointer;
+}
+
+.cal-event-more:hover {
+    color: var(--primary);
+}
+
+/* Calendar Detail Panel */
+.cal-detail-panel {
+    animation: fadeIn 0.2s ease;
+}
+
+.cal-detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.cal-detail-header h3 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+#cal-detail-body {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.cal-detail-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.cal-detail-table th {
+    text-align: left;
+    padding: 8px 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-sidebar);
+}
+
+.cal-detail-table td {
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border);
+}
+
+.cal-detail-table tr:last-child td {
+    border-bottom: none;
+}
+
+.cal-detail-table tr:hover td {
+    background: var(--bg-card-hover);
+}
+
+.cal-detail-table .cal-symbol {
+    font-weight: 700;
+    color: var(--primary);
+    font-family: var(--font-mono);
+}
+
+.cal-hour-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.cal-hour-badge.bmo {
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--warning);
+}
+
+.cal-hour-badge.amc {
+    background: rgba(139, 92, 246, 0.12);
+    color: #a78bfa;
+}
+
+.cal-hour-badge.unknown {
+    background: rgba(148, 163, 184, 0.1);
+    color: var(--text-muted);
+}
+
+.cal-sync-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.cal-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--primary);
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.45);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.cal-refresh-btn:hover:not(:disabled) {
+    background: rgba(59, 130, 246, 0.16);
+    border-color: var(--primary);
+    box-shadow: 0 0 14px rgba(59, 130, 246, 0.2);
+}
+
+.cal-refresh-btn:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.cal-refresh-btn:disabled,
+.cal-refresh-btn.syncing {
+    opacity: 0.85;
+    cursor: wait;
+}
+
+.cal-refresh-icon {
+    display: inline-block;
+    font-size: 0.85rem;
+    line-height: 1;
+}
+
+.cal-refresh-btn.syncing .cal-refresh-icon {
+    animation: spin 1s linear infinite;
+}
+
+.cal-pulled-date {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.cal-pulled-age {
+    color: var(--text-muted);
+    font-size: 0.7rem;
+}
+
+.cal-empty-msg {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    padding: 40px 0;
+}
+
+/* Calendar responsive */
+@media (max-width: 768px) {
+    .cal-day {
+        min-height: 60px;
+        padding: 4px;
+    }
+    .cal-day-number {
+        font-size: 0.7rem;
+    }
+    .cal-event-chip {
+        font-size: 0.55rem;
+        padding: 1px 3px;
+    }
+    .cal-month-label {
+        font-size: 1rem;
+        min-width: 160px;
+    }
+    .cal-header-cell {
+        font-size: 0.6rem;
+        padding: 6px 2px;
+    }
+}
+

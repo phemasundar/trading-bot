@@ -11,7 +11,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Shared thread pool for parallel Schwab API calls.
@@ -74,7 +76,7 @@ public class SchwabApiExecutor {
      * @param <T>     return type of the API call
      * @return list of results in the same order as {@code symbols}; may contain nulls
      */
-    public <T> List<T> executeParallel(List<String> symbols, Function<String, T> apiCall, java.util.function.BiConsumer<String, String> alertCallback) {
+    public <T> List<T> executeParallel(List<String> symbols, Function<String, T> apiCall, BiConsumer<String, String> alertCallback) {
         List<CompletableFuture<T>> futures = new ArrayList<>(symbols.size());
 
         for (String symbol : symbols) {
@@ -104,7 +106,7 @@ public class SchwabApiExecutor {
     /**
      * Executes an API action with one automatic 429 retry after pausing.
      */
-    public <T> T executeWithRetry(String identifier, java.util.function.Supplier<T> apiCall) {
+    public <T> T executeWithRetry(String identifier, Supplier<T> apiCall) {
         try {
             return apiCall.get();
         } catch (Exception e) {

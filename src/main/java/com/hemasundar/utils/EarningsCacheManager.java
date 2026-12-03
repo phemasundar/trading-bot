@@ -1,7 +1,5 @@
 package com.hemasundar.utils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.hemasundar.pojos.EarningsCache;
 import com.hemasundar.pojos.EarningsCalendarResponse;
 import lombok.Getter;
@@ -35,7 +33,6 @@ public class EarningsCacheManager {
     @Setter
     private static int cacheValidityDays;
     private static final Path CACHE_FILE_PATH = resolveCacheFilePath();
-    private static final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
     @Getter
     private static EarningsCache earningsCache;
 
@@ -137,7 +134,7 @@ public class EarningsCacheManager {
     private static void loadCache() {
         if (Files.exists(CACHE_FILE_PATH)) {
             try (InputStream is = Files.newInputStream(CACHE_FILE_PATH)) {
-                earningsCache = objectMapper.readValue(is, EarningsCache.class);
+                earningsCache = JavaUtils.readJsonStream(is, EarningsCache.class);
                 if (earningsCache != null) {
                     if (StringUtils.isBlank(earningsCache.getLastUpdated())) {
                         earningsCache.setLastUpdated(Files.getLastModifiedTime(CACHE_FILE_PATH)
@@ -168,7 +165,7 @@ public class EarningsCacheManager {
         // Fallback: seed from classpath if present
         try (InputStream is = EarningsCacheManager.class.getClassLoader().getResourceAsStream("earnings_cache.json")) {
             if (is != null) {
-                earningsCache = objectMapper.readValue(is, EarningsCache.class);
+                earningsCache = JavaUtils.readJsonStream(is, EarningsCache.class);
                 log.debug("Seeded initial earnings cache from classpath");
                 return;
             }
@@ -184,7 +181,7 @@ public class EarningsCacheManager {
             if (CACHE_FILE_PATH.getParent() != null && !Files.exists(CACHE_FILE_PATH.getParent())) {
                 Files.createDirectories(CACHE_FILE_PATH.getParent());
             }
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(CACHE_FILE_PATH.toFile(), earningsCache);
+            JavaUtils.writePrettyJsonFile(CACHE_FILE_PATH.toFile(), earningsCache);
         } catch (Exception e) {
             log.error("Failed to save earnings cache to {}: {}", CACHE_FILE_PATH, e.getMessage());
         }

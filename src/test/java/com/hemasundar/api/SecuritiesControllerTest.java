@@ -38,7 +38,9 @@ public class SecuritiesControllerTest {
     public void setup() {
         MockitoAnnotations.openMocks(this);
         SecuritiesController controller = new SecuritiesController(securitiesResolver, supabaseService);
-        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new GlobalApiExceptionHandler())
+                .build();
     }
 
     @Test

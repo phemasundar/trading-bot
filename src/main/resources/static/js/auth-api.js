@@ -1,7 +1,9 @@
 /**
  * Trading Bot — Authentication & API Client
- * Supabase auth initialization and REST API client helper.
+ * Supabase auth initialization, REST API client helper, timers, error panel, and SSE streaming.
  */
+
+import { registerModuleExports } from './utils.js';
 
 let _supabaseClient = null;
 
@@ -260,6 +262,459 @@ const API = {
     delete(path) { return this.request('DELETE', path); }
 };
 
+/**
+ * Fetches live equity & options market session hours and renders header status badges.
+ */
+async function fetchAndRenderMarketStatus() {
+    const mainContent = document.querySelector('.main-content');
+    if (!mainContent) return;
+
+    let statusContainer = document.querySelector('.market-status-container');
+    if (!statusContainer) {
+        statusContainer = document.createElement('div');
+        statusContainer.className = 'market-status-container flex gap-sm';
+        const subtitle = mainContent.querySelector('.page-subtitle');
+        if (subtitle && subtitle.nextSibling) {
+            mainContent.insertBefore(statusContainer, subtitle.nextSibling);
+        } else if (subtitle) {
+            mainContent.appendChild(statusContainer);
+        } else {
+            mainContent.insertBefore(statusContainer, mainContent.firstChild);
+        }
+    }
+
+    function statusColor(s) {
+        if (s === 'OPEN') return 'var(--success)';
+        if (s === 'PRE_MARKET' || s === 'POST_MARKET') return '#f5a623';
+        return 'var(--text-muted)';
+    }
+
+    function statusLabel(s) {
+        if (s === 'PRE_MARKET') return 'PRE MARKET';
+        if (s === 'POST_MARKET') return 'POST MARKET';
+        return s;
+    }
+
+    try {
+        const data = await API.get('/api/market-status');
+        const eq = data.equityStatus || 'CLOSED';
+        const opt = data.optionsStatus || 'CLOSED';
+        const equityColor = statusColor(eq);
+        const optionsColor = statusColor(opt);
+
+        statusContainer.innerHTML = `
+            <span class="status-badge" style="border: 1px solid var(--border); color: ${equityColor}">
+                <span class="status-dot" style="background:${equityColor};"></span>
+                Equity: ${statusLabel(eq)}
+            </span>
+            <span class="status-badge" style="border: 1px solid var(--border); color: ${optionsColor}">
+                <span class="status-dot" style="background:${optionsColor};"></span>
+                Options: ${statusLabel(opt)}
+            </span>
+        `;
+    } catch (e) {
+        statusContainer.innerHTML = `<span class="status-badge" style="color: var(--text-muted); border: 1px solid var(--border)">Market Status Offline</span>`;
+        console.error('Could not fetch market status', e);
+        if (typeof checkExecutionStatus === 'function') {
+            checkExecutionStatus();
+        }
+    }
+}
+
+/**
+ * Requests server-side cancellation for the currently running execution job.
+ */
+async function cancelExecution() {
+    try {
+        window.cancellationRequested = true;
+        await API.post('/api/cancel');
+        showToast('Cancellation requested');
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+let _loginClient = null;
+
+function showLoginError(msg) {
+    const el = document.getElementById('login-error');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = 'block';
+}
+
+function showLoginLoading(show, text = 'Signing in...') {
+    const loadingEl = document.getElementById('login-loading');
+    const buttonsEl = document.getElementById('login-buttons');
+    if (loadingEl) loadingEl.style.display = show ? 'flex' : 'none';
+    if (buttonsEl) buttonsEl.style.display = show ? 'none' : 'flex';
+    if (show) {
+        const textEl = document.getElementById('login-loading-text');
+        if (textEl) textEl.textContent = text;
+    }
+}
+
+async function verifyLoginAccess(token) {
+    showLoginLoading(true);
+    try {
+        const res = await fetch('/api/status', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+            window.location.href = '/';
+            return;
+        }
+        const data = res.status === 403 ? await res.json().catch(() => ({})) : null;
+        try { if (_loginClient) await _loginClient.auth.signOut(); } catch (e) {}
+        localStorage.clear();
+        sessionStorage.clear();
+        showLoginError(res.status === 403
+            ? (data && data.error) || 'You are not authorized to access this application.'
+            : 'Authentication failed. The token is invalid or expired.');
+        showLoginLoading(false);
+    } catch (e) {
+        showLoginError('Network error. Could not verify authentication.');
+        try { if (_loginClient) await _loginClient.auth.signOut(); } catch (err) {}
+        localStorage.clear();
+        sessionStorage.clear();
+        showLoginLoading(false);
+    }
+}
+
+async function signInWithOAuthProvider(provider) {
+    if (!_loginClient) return showLoginError('Auth not initialized. Please refresh.');
+    showLoginLoading(true);
+    const { error } = await _loginClient.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: window.location.origin + '/login.html' }
+    });
+    if (error) {
+        showLoginError(error.message);
+        showLoginLoading(false);
+    }
+}
+
+function signInWithGoogle() { return signInWithOAuthProvider('google'); }
+function signInWithApple() { return signInWithOAuthProvider('apple'); }
+
+/**
+ * Initializes the login page Supabase client, checks existing sessions, and hooks OAuth callbacks.
+ */
+async function initLoginPage() {
+    const authError = localStorage.getItem('authError');
+    if (authError) {
+        showLoginError(authError);
+        localStorage.removeItem('authError');
+    }
+    try {
+        const res = await fetch('/api/auth/config');
+        if (!res.ok) throw new Error('Failed to fetch auth config');
+        const config = await res.json();
+        _loginClient = supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+
+        const { data: { session } } = await _loginClient.auth.getSession();
+        if (session) {
+            window.location.href = '/';
+            return;
+        }
+        _loginClient.auth.onAuthStateChange((event, newSession) => {
+            if (event === 'SIGNED_IN' && newSession) {
+                verifyLoginAccess(newSession.access_token);
+            }
+        });
+        showLoginLoading(false);
+    } catch (e) {
+        showLoginError('Failed to initialize authentication. Try refreshing.');
+        console.error('Auth init failed:', e);
+        showLoginLoading(false);
+    }
+}
+
+// ── Timers, Error Panel & SSE / Polling Helpers ──
+let timerInterval = null;
+let pollInterval = null;
+let activeEventStream = null;
+
+function startTimer(startTimeMs) {
+    const el = document.getElementById('elapsed-text');
+    if (!el) return;
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startTimeMs) / 1000);
+        const mins = Math.floor(elapsed / 60);
+        const secs = elapsed % 60;
+        const taskText = window.currentExecutionTaskName ? ` — Executing: ${window.currentExecutionTaskName}` : '';
+        el.textContent = `Elapsed: ${mins}m ${secs}s${taskText}`;
+    }, 1000);
+}
+
+function stopTimer() {
+    clearInterval(timerInterval);
+}
+
+function showErrorPanel(alerts) {
+    if (!alerts || alerts.length === 0) return;
+
+    const existingPanel = document.getElementById('error-panel');
+    if (existingPanel) existingPanel.remove();
+
+    const panel = document.createElement('div');
+    panel.id = 'error-panel';
+    panel.className = 'error-panel';
+
+    const header = document.createElement('div');
+    header.className = 'error-panel-header';
+
+    const errorCount = alerts.filter(a => a.severity === 'ERROR').length;
+    const warnCount = alerts.filter(a => a.severity === 'WARNING').length;
+    const countParts = [];
+    if (errorCount > 0) countParts.push(`${errorCount} error${errorCount > 1 ? 's' : ''}`);
+    if (warnCount > 0) countParts.push(`${warnCount} warning${warnCount > 1 ? 's' : ''}`);
+
+    header.innerHTML = `
+        <div class="error-panel-title">
+            <span class="error-panel-icon">⚠️</span>
+            <strong>Execution Alerts</strong>
+            <span class="error-panel-count">${countParts.join(', ')}</span>
+        </div>
+        <button class="error-panel-dismiss-all" onclick="dismissErrorPanel()" title="Dismiss All">Dismiss All ✕</button>
+    `;
+    panel.appendChild(header);
+
+    const list = document.createElement('div');
+    list.className = 'error-panel-list';
+
+    alerts.forEach((alert, idx) => {
+        const item = document.createElement('div');
+        item.className = `error-panel-item error-panel-item-${alert.severity.toLowerCase()}`;
+        item.dataset.index = idx;
+
+        const icon = alert.severity === 'ERROR' ? '🔴' : '🟡';
+        const timeStr = new Date(alert.timestamp).toLocaleTimeString();
+
+        item.innerHTML = `
+            <span class="error-item-icon">${icon}</span>
+            <span class="error-item-source">${escapeAttr(alert.source)}</span>
+            <span class="error-item-message">${escapeAttr(alert.message)}</span>
+            <span class="error-item-time">${timeStr}</span>
+            <button class="error-item-dismiss" onclick="dismissSingleAlert(this)" title="Dismiss">✕</button>
+        `;
+        list.appendChild(item);
+    });
+
+    panel.appendChild(list);
+    document.body.prepend(panel);
+}
+
+async function dismissErrorPanel() {
+    const panel = document.getElementById('error-panel');
+    if (panel) panel.remove();
+    try {
+        await API.post('/api/clear-errors');
+    } catch (e) { /* ignore */ }
+}
+
+function dismissSingleAlert(btn) {
+    const item = btn.closest('.error-panel-item');
+    if (item) item.remove();
+
+    const panel = document.getElementById('error-panel');
+    if (panel) {
+        const remaining = panel.querySelectorAll('.error-panel-item');
+        if (remaining.length === 0) {
+            dismissErrorPanel();
+        } else {
+            const errors = panel.querySelectorAll('.error-panel-item-error').length;
+            const warnings = panel.querySelectorAll('.error-panel-item-warning').length;
+            const parts = [];
+            if (errors > 0) parts.push(`${errors} error${errors > 1 ? 's' : ''}`);
+            if (warnings > 0) parts.push(`${warnings} warning${warnings > 1 ? 's' : ''}`);
+            const countEl = panel.querySelector('.error-panel-count');
+            if (countEl) countEl.textContent = parts.join(', ');
+        }
+    }
+}
+
+function dismissAllAlerts() {
+    dismissErrorPanel();
+}
+
+/**
+ * Parses buffered SSE text frames and dispatches complete events.
+ * Returns any incomplete trailing frame remainder for subsequent stream reads.
+ */
+function parseSseFrames(buffer, onEvent) {
+    const normalized = buffer.replace(/\r\n/g, '\n');
+    const frames = normalized.split('\n\n');
+    const remainder = frames.pop();
+
+    for (const frame of frames) {
+        if (!frame.trim()) continue;
+        let eventName = 'message';
+        const dataLines = [];
+        for (const line of frame.split('\n')) {
+            if (line.startsWith(':')) continue;
+            if (line.startsWith('event:')) {
+                eventName = line.slice(6).trim();
+            } else if (line.startsWith('data:')) {
+                dataLines.push(line.slice(5).trimStart());
+            }
+        }
+        if (dataLines.length === 0) continue;
+        const rawData = dataLines.join('\n');
+        let parsed = rawData;
+        try {
+            parsed = JSON.parse(rawData);
+        } catch (e) {
+            // Keep raw text if frame payload is not JSON
+        }
+        if (onEvent) onEvent(eventName, parsed);
+    }
+    return remainder;
+}
+
+/**
+ * Opens an authenticated Server-Sent Events stream against `/api/events/stream`.
+ * Reuses a single streaming `TextDecoder` with `{ stream: true }` + final flush so
+ * split multi-byte UTF-8 sequences reassemble cleanly. Calls `onFallback` when streaming
+ * is unsupported or the connection closes unexpectedly.
+ */
+function openEventStream({ onStatus, onLogs, onFallback } = {}) {
+    if (typeof fetch !== 'function' || typeof TextDecoder === 'undefined' || typeof AbortController === 'undefined') {
+        if (onFallback) onFallback();
+        return null;
+    }
+
+    const controller = new AbortController();
+    let closed = false;
+    const close = () => {
+        if (closed) return;
+        closed = true;
+        controller.abort();
+    };
+
+    const headers = { 'Accept': 'text/event-stream' };
+    const apiClient = (typeof window !== 'undefined' && window.API) ? window.API : API;
+    if (apiClient && apiClient._accessToken) {
+        headers['Authorization'] = `Bearer ${apiClient._accessToken}`;
+    }
+
+    (async () => {
+        try {
+            const response = await fetch('/api/events/stream', {
+                method: 'GET',
+                headers,
+                signal: controller.signal
+            });
+            if (!response || !response.ok || !response.body || typeof response.body.getReader !== 'function') {
+                if (!closed && onFallback) onFallback();
+                return;
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (!closed) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                buffer = parseSseFrames(buffer, (eventName, data) => {
+                    if (eventName === 'status' && onStatus) onStatus(data);
+                    else if (eventName === 'logs' && onLogs) onLogs(data);
+                });
+            }
+            buffer += decoder.decode();
+            parseSseFrames(buffer + '\n\n', (eventName, data) => {
+                if (eventName === 'status' && onStatus) onStatus(data);
+                else if (eventName === 'logs' && onLogs) onLogs(data);
+            });
+            if (!closed && onFallback) onFallback();
+        } catch (err) {
+            if (!closed && onFallback) onFallback();
+        }
+    })();
+
+    return { close };
+}
+
+function handleExecutionStatusUpdate(status, onComplete) {
+    if (!status) return;
+    const apiClient = (typeof window !== 'undefined' && window.API) ? window.API : API;
+    if (!status.running) {
+        window.currentExecutionTaskName = "";
+        stopPolling();
+        stopTimer();
+        if (status.alerts && status.alerts.length > 0) {
+            showErrorPanel(status.alerts);
+        }
+        if (onComplete) onComplete(status);
+    } else {
+        window.currentExecutionTaskName = status.currentTask || "";
+        if (status.alerts && status.alerts.length > 0) {
+            showErrorPanel(status.alerts);
+        }
+    }
+    return apiClient;
+}
+
+function startPollingFallback(onComplete) {
+    clearInterval(pollInterval);
+    const apiClient = (typeof window !== 'undefined' && window.API) ? window.API : API;
+    pollInterval = setInterval(async () => {
+        try {
+            const status = await apiClient.get('/api/status');
+            handleExecutionStatusUpdate(status, onComplete);
+        } catch (e) {
+            clearInterval(pollInterval);
+        }
+    }, 3000);
+}
+
+function stopPolling() {
+    clearInterval(pollInterval);
+    pollInterval = null;
+    if (activeEventStream) {
+        activeEventStream.close();
+        activeEventStream = null;
+    }
+}
+
+function startPolling(onComplete) {
+    stopPolling();
+    const canStream = typeof fetch === 'function'
+        && typeof ReadableStream !== 'undefined'
+        && typeof TextDecoder !== 'undefined';
+
+    if (canStream) {
+        let settled = false;
+        activeEventStream = openEventStream({
+            onStatus: (status) => {
+                if (status && !status.running) settled = true;
+                handleExecutionStatusUpdate(status, onComplete);
+            },
+            onFallback: () => {
+                if (!settled && !pollInterval) {
+                    startPollingFallback(onComplete);
+                }
+            }
+        });
+        if (activeEventStream) return;
+    }
+
+    startPollingFallback(onComplete);
+}
+
+function pollUntilComplete(delayMs = 300) {
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            startPolling((status) => {
+                resolve(status);
+            });
+        }, delayMs);
+    });
+}
+
 const AUTH_API_EXPORTS = {
     initAuth,
     injectUserInfo,
@@ -268,13 +723,56 @@ const AUTH_API_EXPORTS = {
     logout,
     normalizePath,
     isPathAllowed,
-    API
+    fetchAndRenderMarketStatus,
+    cancelExecution,
+    initLoginPage,
+    verifyLoginAccess,
+    signInWithGoogle,
+    signInWithApple,
+    showLoginError,
+    showLoginLoading,
+    API,
+    startTimer,
+    stopTimer,
+    showErrorPanel,
+    dismissErrorPanel,
+    dismissSingleAlert,
+    dismissAllAlerts,
+    parseSseFrames,
+    openEventStream,
+    stopPolling,
+    startPolling,
+    pollUntilComplete
 };
 
-if (typeof window !== 'undefined') {
-    Object.assign(window, AUTH_API_EXPORTS);
-}
-if (typeof module !== 'undefined' && module.exports) {
-    global.API = API;
-    module.exports = AUTH_API_EXPORTS;
-}
+registerModuleExports(AUTH_API_EXPORTS);
+
+export {
+    initAuth,
+    injectUserInfo,
+    applyReadOnlyRestrictions,
+    isReadOnly,
+    logout,
+    normalizePath,
+    isPathAllowed,
+    fetchAndRenderMarketStatus,
+    cancelExecution,
+    initLoginPage,
+    verifyLoginAccess,
+    signInWithGoogle,
+    signInWithApple,
+    showLoginError,
+    showLoginLoading,
+    API,
+    startTimer,
+    stopTimer,
+    showErrorPanel,
+    dismissErrorPanel,
+    dismissSingleAlert,
+    dismissAllAlerts,
+    parseSseFrames,
+    openEventStream,
+    stopPolling,
+    startPolling,
+    pollUntilComplete
+};

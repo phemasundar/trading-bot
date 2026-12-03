@@ -75,6 +75,10 @@ describe('Custom Options Execute Tests', () => {
         await initExecutePage();
         const select = document.getElementById('strategy-type');
         expect(select.options.length).toBeGreaterThan(0);
+
+        select.value = 'PUT_CREDIT_SPREAD';
+        select.dispatchEvent(new Event('change'));
+        window.dispatchEvent(new Event('resize'));
     });
 
     test('initExecutePage preselects strategy if query parameter is present in URL', async () => {
@@ -1068,6 +1072,57 @@ describe('Custom Options Execute Tests', () => {
             'LOWER_BREAKEVEN_PRICE <= LOWER_EXPECTED_MOVE_PRICE',
             'UPPER_BREAKEVEN_PRICE >= UPPER_EXPECTED_MOVE_PRICE'
         ]);
+    });
+
+    test('executeCustom and checkCustomExecutionStatus cover validation, batch mode, alerts, and error handling', async () => {
+        document.body.innerHTML = `
+            <select id="strategy-type"><option value="">Select</option><option value="PUT_CREDIT_SPREAD">PCS</option></select>
+            <input id="securities-file-input" value="">
+            <input id="securities-input" value="">
+            <input id="alias-input" value="My PCS">
+            <div id="custom-progress" class="progress-container"></div>
+            <button id="execute-all-custom-btn">▶ Execute All</button>
+            <div id="custom-results">
+                <div class="card"><button onclick="reexecuteCustomStrategy(this, '1')">▶ Execute</button></div>
+            </div>
+            <div id="elapsed-text"></div>
+        `;
+
+        expect(await executeCustom()).toBe(false);
+
+        document.getElementById('strategy-type').value = 'PUT_CREDIT_SPREAD';
+        expect(await executeCustom()).toBe(false);
+
+        document.getElementById('securities-input').value = 'AAPL';
+        API.post = jest.fn().mockResolvedValueOnce({ message: 'Started' });
+        window.pollUntilComplete = jest.fn().mockResolvedValueOnce({ running: false });
+        expect(await executeCustom(null, true)).toBe(true);
+
+        API.post = jest.fn().mockRejectedValueOnce(new Error('Batch err'));
+        await expect(executeCustom(null, true)).rejects.toThrow('Batch err');
+
+        API.post = jest.fn().mockRejectedValueOnce(new Error('Single err'));
+        expect(await executeCustom(null, false)).toBe(false);
+
+        const savedSPC = window.startPolling;
+        window.startPolling = jest.fn(cb => cb());
+        API.post = jest.fn().mockResolvedValueOnce({ message: 'Started single' });
+        API.get = jest.fn().mockResolvedValue([]);
+        expect(await executeCustom(null, false)).toBe(true);
+        expect(document.getElementById('custom-progress').className).toBe('progress-container');
+        window.startPolling = savedSPC;
+
+        API.get = jest.fn()
+            .mockResolvedValueOnce({ running: true, currentTask: 'Batch Run', startTimeMs: Date.now() - 2000 })
+            .mockResolvedValueOnce([]);
+        const savedStartPolling = window.startPolling;
+        window.startPolling = jest.fn(cb => cb());
+        await checkCustomExecutionStatus();
+        expect(window.startPolling).toHaveBeenCalled();
+
+        API.get = jest.fn().mockResolvedValueOnce({ running: false, alerts: [{ severity: 'ERROR', source: 'Bot', message: 'Warn' }] });
+        await checkCustomExecutionStatus();
+        window.startPolling = savedStartPolling;
     });
 });
 

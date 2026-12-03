@@ -1,0 +1,172 @@
+package com.hemasundar.api;
+
+import com.hemasundar.config.StrategiesConfigLoader;
+import com.hemasundar.dto.CustomExecuteRequest;
+import com.hemasundar.dto.CustomScreenerRequest;
+import com.hemasundar.dto.ScreenerExecutionResult;
+import com.hemasundar.dto.StrategyResult;
+import com.hemasundar.options.models.OptionsConfig;
+import com.hemasundar.options.strategies.PutCreditSpreadStrategy;
+import com.hemasundar.options.strategies.StrategyType;
+import com.hemasundar.technical.ScreenerConfig;
+import com.hemasundar.technical.ScreenerType;
+import com.hemasundar.technical.TechnicalFilterChain;
+import com.hemasundar.utils.SecuritiesResolver;
+import com.hemasundar.utils.WikipediaSecuritiesFetcher;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
+
+public class ExecutionRequestMapperTest {
+
+    @Mock
+    private StrategiesConfigLoader strategiesConfigLoader;
+    @Mock
+    private SecuritiesResolver securitiesResolver;
+    @Mock
+    private WikipediaSecuritiesFetcher wikipediaFetcher;
+
+    private ExecutionRequestMapper mapper;
+
+    @BeforeMethod
+    public void setUp() {
+        MockitoAnnotations.openMocks(this);
+        mapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher);
+    }
+
+    @Test
+    public void testBuildOptionsConfig_InlineAndTechnicalFilters() throws IOException {
+        PutCreditSpreadStrategy strategy = mock(PutCreditSpreadStrategy.class);
+        TechnicalFilterChain chain = TechnicalFilterChain.builder().build();
+        when(strategiesConfigLoader.getStrategy(StrategyType.PUT_CREDIT_SPREAD)).thenReturn(strategy);
+        when(strategiesConfigLoader.parseTechnicalFilters(anyMap())).thenReturn(chain);
+
+        CustomExecuteRequest req = CustomExecuteRequest.builder()
+                .strategyType("PUT_CREDIT_SPREAD")
+                .alias("Custom PCS")
+                .securities("AAPL, MSFT")
+                .maxTradesToSend(15)
+                .filter(Map.of("targetDTE", 30))
+                .technicalFilters(Map.of("rsi", Map.of("period", 14, "max", 35)))
+                .build();
+
+        OptionsConfig config = mapper.buildOptionsConfig(req);
+        assertEquals(config.getAlias(), "Custom PCS");
+        assertEquals(config.getSecurities(), List.of("AAPL", "MSFT"));
+        assertEquals(config.getMaxTradesToSend(), 15);
+        assertEquals(config.getTechnicalFilterChain(), chain);
+        assertEquals(config.getFilter().getStrategyType(), "PUT_CREDIT_SPREAD");
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class)
+    public void testBuildOptionsConfig_InvalidStrategyType() throws IOException {
+        mapper.buildOptionsConfig(CustomExecuteRequest.builder()
+                .strategyType("NOT_A_STRATEGY")
+                .securities("AAPL")
+                .build());
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class)
+    public void testBuildOptionsConfig_EmptySymbols() throws IOException {
+        when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Collections.emptyMap());
+        mapper.buildOptionsConfig(CustomExecuteRequest.builder()
+                .strategyType("PUT_CREDIT_SPREAD")
+                .build());
+    }
+
+    @Test
+    public void testLoadStoredCustomStrategyBatchRequests() {
+        StrategyResult valid = StrategyResult.builder()
+                .strategyId("42")
+                .strategyName("Saved PCS")
+                .filterConfig("{\"strategyType\":\"PUT_CREDIT_SPREAD\",\"securities\":\"AAPL\",\"technicalFilters\":{\"rsi\":{\"period\":14}}}")
+                .build();
+        StrategyResult nonNumericIdInvalidJson = StrategyResult.builder()
+                .strategyId("abc")
+                .filterConfig("{bad-json")
+                .build();
+        StrategyResult blankConfig = StrategyResult.builder()
+                .strategyId("99")
+                .filterConfig("")
+                .build();
+
+        List<CustomExecuteRequest> requests = mapper.loadStoredCustomStrategyBatchRequests(
+                List.of(valid, nonNumericIdInvalidJson, blankConfig));
+        assertEquals(requests.size(), 1);
+        assertEquals(requests.get(0).getCustomResultId(), Long.valueOf(42L));
+        assertEquals(requests.get(0).getStrategyType(), "PUT_CREDIT_SPREAD");
+        assertEquals(requests.get(0).getSecurities(), "AAPL");
+        assertNotNull(requests.get(0).getTechnicalFilters());
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class)
+    public void testLoadStoredCustomStrategyBatchRequests_Empty() {
+        mapper.loadStoredCustomStrategyBatchRequests(Collections.emptyList());
+    }
+
+    @Test
+    public void testBuildScreenerConfigAndParams() throws IOException {
+        TechnicalFilterChain chain = TechnicalFilterChain.builder().build();
+        when(strategiesConfigLoader.parseTechnicalFilters(anyMap())).thenReturn(chain);
+        when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Map.of("top100", List.of("NVDA")));
+
+        CustomScreenerRequest req = new CustomScreenerRequest();
+        req.setScreenerType("RSI_OVERSOLD");
+        req.setSecuritiesFile("top100");
+        req.setTechnicalFilters(Map.of("rsi", Map.of("period", 14, "max", 30)));
+
+        ScreenerConfig config = mapper.buildScreenerConfig(req);
+        assertEquals(config.getScreenerType(), ScreenerType.RSI_OVERSOLD);
+        assertEquals(config.getAlias(), ScreenerType.RSI_OVERSOLD.getDisplayName());
+        assertEquals(config.getSecurities(), List.of("NVDA"));
+        assertEquals(config.getFilterChain(), chain);
+        assertEquals(config.getFilterConfig().get("securitiesFile"), "top100");
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class)
+    public void testBuildScreenerConfig_InvalidType() throws IOException {
+        CustomScreenerRequest req = new CustomScreenerRequest();
+        req.setScreenerType("INVALID_SCREENER");
+        mapper.buildScreenerConfig(req);
+    }
+
+    @Test
+    public void testLoadStoredScreenerBatchRequests() {
+        ScreenerExecutionResult valid = ScreenerExecutionResult.builder()
+                .screenerId("77")
+                .requestParams(Map.of(
+                        "screenerType", "RSI_OVERSOLD",
+                        "alias", "Oversold Scan",
+                        "securities", "QQQ",
+                        "technicalFilters", Map.of("rsi", Map.of("period", 14))))
+                .build();
+        ScreenerExecutionResult nonNumeric = ScreenerExecutionResult.builder()
+                .screenerId("default")
+                .requestParams(Map.of("screenerType", "PRICE_DROP", "securities", "SPY"))
+                .build();
+        ScreenerExecutionResult emptyParams = ScreenerExecutionResult.builder()
+                .screenerId("10")
+                .requestParams(Collections.emptyMap())
+                .build();
+
+        List<CustomScreenerRequest> result = mapper.loadStoredScreenerBatchRequests(
+                List.of(valid, nonNumeric, emptyParams));
+        assertEquals(result.size(), 2);
+        assertEquals(result.get(0).getCustomResultId(), Long.valueOf(77L));
+        assertNotNull(result.get(0).getTechnicalFilters());
+        assertNull(result.get(1).getCustomResultId());
+    }
+}

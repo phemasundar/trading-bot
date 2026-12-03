@@ -5,12 +5,13 @@ import lombok.extern.log4j.Log4j2;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 /**
  * Thread-safe singleton store for filter-stage execution log entries.
  * Strategy classes write entries directly here during execution.
- * The store is cleared at the start of each execution.
- * The UI polls /api/filter-logs to display these entries in real-time.
+ * The store is cleared at the start of each execution and pushes change notifications
+ * to registered listeners for real-time Server-Sent Events (SSE) updates.
  * <p>
  * Backed by a bounded synchronized {@link ArrayList} (instead of {@code CopyOnWriteArrayList})
  * to avoid O(N^2) array-copy heap churn across tens of thousands of filter stage logs.
@@ -22,11 +23,26 @@ public class FilterLogStore {
     private static final FilterLogStore INSTANCE = new FilterLogStore();
 
     private final List<ExecutionLogEntry> entries = new ArrayList<>();
+    private volatile IntConsumer changeListener;
 
     private FilterLogStore() {}
 
+    /**
+     * Returns the singleton {@link FilterLogStore} instance.
+     *
+     * @return global {@link FilterLogStore} singleton
+     */
     public static FilterLogStore getInstance() {
         return INSTANCE;
+    }
+
+    /**
+     * Registers a listener invoked whenever log entries are added or cleared.
+     *
+     * @param listener consumer receiving the current log entry count (or {@code null} to clear)
+     */
+    public void setChangeListener(IntConsumer listener) {
+        this.changeListener = listener;
     }
 
     /**
@@ -57,7 +73,7 @@ public class FilterLogStore {
     /**
      * Logs a filter stage with optional expiry date and contextual details.
      *
-     * @param expiry null for symbol-level filters; a date string for per-expiry filters
+     * @param expiry  null for symbol-level filters; a date string for per-expiry filters
      * @param details optional string with evaluated metric values or condition bounds
      */
     public void logFilter(String strategyName, String symbol, String expiry, String filterStage, String details, int tradesIn, int tradesOut) {
@@ -76,11 +92,14 @@ public class FilterLogStore {
                 .tradesOut(tradesOut)
                 .build();
 
+        int currentSize;
         synchronized (entries) {
             if (entries.size() < MAX_ENTRIES) {
                 entries.add(entry);
             }
+            currentSize = entries.size();
         }
+        notifyListener(currentSize);
     }
 
     /**
@@ -100,5 +119,13 @@ public class FilterLogStore {
             entries.clear();
         }
         log.debug("[FILTER] Filter log store cleared for new execution");
+        notifyListener(0);
+    }
+
+    private void notifyListener(int count) {
+        IntConsumer listener = changeListener;
+        if (listener != null) {
+            listener.accept(count);
+        }
     }
 }

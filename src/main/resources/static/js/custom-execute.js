@@ -3,13 +3,13 @@
  * Options custom execution form logic, leg filters, strategy templates, and custom results loading.
  */
 
-// In Node.js testing environment, load shared utilities, dashboard helpers, and technical condition builders
-if (typeof window === 'undefined' && typeof require === 'function') {
-    const _utils = require('./utils');
-    const _dashboard = require('./dashboard');
-    const _screener = require('./screener-execute');
-    Object.assign(global, _utils, _dashboard, _screener);
-}
+import { registerModuleExports } from './utils.js';
+import './auth-api.js';
+import './filter-panel.js';
+import './trade-table.js';
+import './custom-cards.js';
+import './dashboard.js';
+import './condition-builder.js';
 
 const STRATEGY_TYPES = [
     { value: 'PUT_CREDIT_SPREAD', label: 'Put Credit Spread', group: 'credit_spread' },
@@ -161,6 +161,7 @@ function syncEarningsPresetFromInput() {
 }
 
 async function initExecutePage() {
+    if (typeof renderTechnicalFiltersPanel === 'function') renderTechnicalFiltersPanel();
     const authed = await initAuth();
     if (!authed) return;
     const select = document.getElementById('strategy-type');
@@ -289,13 +290,17 @@ function populateScalarFilterInputs(flatFilters) {
     }
 }
 
+const _strategyTemplates = [];
+
 async function renderStrategyTemplates(strategyType) {
-    return renderTemplateAccordionList({
+    _strategyTemplates.length = 0;
+    const result = await renderTemplateAccordionList({
         containerId: 'strategy-templates',
         configKey: 'optionsStrategies',
         filterFn: s => s.strategyType === strategyType,
         buildHeaderContentFn: (strategy, enabledPill) => {
-            const loadBtn = `<button type="button" class="btn btn-primary" style="padding: 2px 8px; font-size: 0.75rem; margin-left: auto;" onclick="loadTemplateParams('${escapeAttr(JSON.stringify(strategy))}')">Load Filters</button>`;
+            const idx = _strategyTemplates.push(strategy) - 1;
+            const loadBtn = `<button type="button" class="btn btn-primary" style="padding: 2px 8px; font-size: 0.75rem; margin-left: auto;" data-template-idx="${idx}">Load Filters</button>`;
             const baseName = strategy.alias || strategy.name || (STRATEGY_TYPES.find(t => t.value === strategy.strategyType)?.label || strategy.strategyType);
             const detailedName = (strategy.termType && !baseName.toLowerCase().includes(strategy.termType.toLowerCase()))
                 ? `${baseName} - ${strategy.termType}`
@@ -312,11 +317,23 @@ async function renderStrategyTemplates(strategyType) {
             ${renderTechFiltersGrid(strategy.technicalFilters)}
             ${strategy.securities ? `<div class="mt-sm"><span class="config-item-label">Securities (Inline)</span> <span class="config-item-value">${strategy.securities}</span></div>` : ''}`
     });
+    const container = document.getElementById('strategy-templates');
+    if (container && !container.dataset.templateDelegated) {
+        container.dataset.templateDelegated = '1';
+        container.addEventListener('click', (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest('[data-template-idx]') : null;
+            if (!btn) return;
+            e.stopPropagation();
+            const tpl = _strategyTemplates[Number(btn.dataset.templateIdx)];
+            if (tpl) loadTemplateParams(tpl);
+        });
+    }
+    return result;
 }
 
-function loadTemplateParams(strategyJson) {
+function loadTemplateParams(strategyOrJson) {
     try {
-        const strategy = JSON.parse(decodeAttr(strategyJson));
+        const strategy = typeof strategyOrJson === 'string' ? JSON.parse(decodeAttr(strategyOrJson)) : strategyOrJson;
 
         const baseName = strategy.alias || strategy.name || (STRATEGY_TYPES.find(t => t.value === strategy.strategyType)?.label || strategy.strategyType || '');
         const detailedName = (strategy.termType && !baseName.toLowerCase().includes(strategy.termType.toLowerCase()))
@@ -340,9 +357,7 @@ function loadTemplateParams(strategyJson) {
 
         // Reset and populate trade conditions
         const tradeCondContainer = document.getElementById('trade-conditions');
-        if (tradeCondContainer) {
-            tradeCondContainer.innerHTML = '';
-        }
+        if (tradeCondContainer) tradeCondContainer.replaceChildren();
 
         const filter = strategy.filter || {};
 
@@ -359,7 +374,7 @@ function loadTemplateParams(strategyJson) {
         legs.forEach(leg => {
             const legContainer = document.getElementById(`${leg.prefix}-conditions`);
             if (legContainer) {
-                legContainer.innerHTML = '';
+                legContainer.replaceChildren();
                 const legObj = filter[leg.prefix];
                 if (legObj && Array.isArray(legObj.conditions)) {
                     legObj.conditions.forEach(cond => {
@@ -426,9 +441,7 @@ function loadFiltersFromResult(btn, isReexecute = false) {
 
         // Reset trade conditions
         const tradeCondContainer = document.getElementById('trade-conditions');
-        if (tradeCondContainer) {
-            tradeCondContainer.innerHTML = '';
-        }
+        if (tradeCondContainer) tradeCondContainer.replaceChildren();
 
         // Populate trade conditions
         if (Array.isArray(filterConfig.conditions)) {
@@ -444,7 +457,7 @@ function loadFiltersFromResult(btn, isReexecute = false) {
         legs.forEach(leg => {
             const legContainer = document.getElementById(`${leg.prefix}-conditions`);
             if (legContainer) {
-                legContainer.innerHTML = '';
+                legContainer.replaceChildren();
                 const legObj = filterConfig[leg.prefix];
                 if (legObj && Array.isArray(legObj.conditions)) {
                     legObj.conditions.forEach(cond => {
@@ -486,13 +499,13 @@ function renderSpecificFilters(strategyValue) {
     if (!container) return;
 
     const type = STRATEGY_TYPES.find(s => s.value === strategyValue);
-    if (!type) { container.innerHTML = ''; return; }
+    if (!type) { container.replaceChildren(); return; }
 
     const legs = STRATEGY_LEG_CONFIG[type.group] || [];
     const scalarFields = STRATEGY_SCALAR_FIELDS[type.group] || [];
 
     if (legs.length === 0 && scalarFields.length === 0) {
-        container.innerHTML = '';
+        container.replaceChildren();
         return;
     }
 
@@ -726,29 +739,12 @@ function reexecuteAllCustomStrategies() {
     });
 }
 
-if (typeof module !== 'undefined' && module.exports) {
-    const utils = require('./utils');
-    const authApi = require('./auth-api');
-    const dashboard = require('./dashboard');
-    const screenerExecute = require('./screener-execute');
-    Object.assign(global, utils, authApi, dashboard, screenerExecute);
-}
-
 const CUSTOM_EXECUTE_EXPORTS = {
     STRATEGY_TYPES,
     TRADE_VARIABLES,
     LEG_VARIABLES,
-    MA_VARIABLES: typeof MA_VARIABLES !== 'undefined' ? MA_VARIABLES : undefined,
-    VOLUME_VARIABLES: typeof VOLUME_VARIABLES !== 'undefined' ? VOLUME_VARIABLES : undefined,
-    HV_VARIABLES: typeof HV_VARIABLES !== 'undefined' ? HV_VARIABLES : undefined,
-    PRICE_DROP_VARIABLES: typeof PRICE_DROP_VARIABLES !== 'undefined' ? PRICE_DROP_VARIABLES : undefined,
-    CONDITION_OPERATORS: typeof CONDITION_OPERATORS !== 'undefined' ? CONDITION_OPERATORS : undefined,
     STRATEGY_LEG_CONFIG,
     STRATEGY_SCALAR_FIELDS,
-    parseConditionString: typeof parseConditionString !== 'undefined' ? parseConditionString : undefined,
-    createConditionValElement: typeof createConditionValElement !== 'undefined' ? createConditionValElement : undefined,
-    addConditionRow: typeof addConditionRow !== 'undefined' ? addConditionRow : undefined,
-    getConditionsFromContainer: typeof getConditionsFromContainer !== 'undefined' ? getConditionsFromContainer : undefined,
     initExecutePage,
     checkCustomExecutionStatus,
     renderStrategyTemplates,
@@ -756,17 +752,39 @@ const CUSTOM_EXECUTE_EXPORTS = {
     loadFiltersFromResult,
     reexecuteCustomStrategy,
     reexecuteAllCustomStrategies,
-    fillTechFiltersForm: typeof fillTechFiltersForm !== 'undefined' ? fillTechFiltersForm : undefined,
     renderSpecificFilters,
     getCustomStrategyPayload,
     executeCustom,
     loadCustomResults,
     EARNINGS_PRESETS,
     onEarningsPresetChange,
-    syncEarningsPresetFromInput,
-    escapeHtml
+    syncEarningsPresetFromInput
 };
 
-registerModuleExports(CUSTOM_EXECUTE_EXPORTS, typeof module !== 'undefined' ? module : null);
+registerModuleExports(CUSTOM_EXECUTE_EXPORTS);
+
+export * from './condition-builder.js';
+export { escapeHtml } from './utils.js';
+export {
+    STRATEGY_TYPES,
+    TRADE_VARIABLES,
+    LEG_VARIABLES,
+    STRATEGY_LEG_CONFIG,
+    STRATEGY_SCALAR_FIELDS,
+    initExecutePage,
+    checkCustomExecutionStatus,
+    renderStrategyTemplates,
+    loadTemplateParams,
+    loadFiltersFromResult,
+    reexecuteCustomStrategy,
+    reexecuteAllCustomStrategies,
+    renderSpecificFilters,
+    getCustomStrategyPayload,
+    executeCustom,
+    loadCustomResults,
+    EARNINGS_PRESETS,
+    onEarningsPresetChange,
+    syncEarningsPresetFromInput
+};
 
 

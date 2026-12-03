@@ -3,8 +3,7 @@ package com.hemasundar.services.supabase;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.hemasundar.dto.StrategyResult;
-import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
+import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.Assert;
@@ -16,18 +15,15 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class StrategyResultRepositoryTest {
 
     @Mock
     private SupabaseClient client;
-
-    @Mock
-    private RequestSpecification requestSpec;
-
-    @Mock
-    private Response response;
 
     private StrategyResultRepository repository;
     private ObjectMapper mapper;
@@ -37,11 +33,8 @@ public class StrategyResultRepositoryTest {
         MockitoAnnotations.openMocks(this);
         mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
-        
+
         when(client.getObjectMapper()).thenReturn(mapper);
-        when(client.request()).thenReturn(requestSpec);
-        when(client.getUrl(anyString())).thenAnswer(invocation -> "https://test.supabase.co" + invocation.getArgument(0));
-        
         repository = new StrategyResultRepository(client);
     }
 
@@ -56,14 +49,12 @@ public class StrategyResultRepositoryTest {
                 .filterConfig("{\"minDTE\":30}")
                 .build();
 
-        when(requestSpec.header(anyString(), anyString())).thenReturn(requestSpec);
-        when(requestSpec.body(anyString())).thenReturn(requestSpec);
-        when(requestSpec.post(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(201);
+        when(client.post(anyString(), eq("resolution=merge-duplicates"), anyString()))
+                .thenReturn(new SupabaseResponse(201, ""));
 
         repository.saveStrategyResult(result);
 
-        verify(requestSpec).post(contains("latest_strategy_results"));
+        verify(client).post(contains("latest_strategy_results"), eq("resolution=merge-duplicates"), anyString());
     }
 
     @Test
@@ -78,10 +69,7 @@ public class StrategyResultRepositoryTest {
                 "\"filter_config\":{\"targetDTE\":45}" +
                 "}]";
 
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn(jsonResponse);
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, jsonResponse));
 
         List<StrategyResult> results = repository.getAllLatestStrategyResults();
 
@@ -92,10 +80,7 @@ public class StrategyResultRepositoryTest {
 
     @Test
     public void testGetAllLatestStrategyResults_Empty() throws IOException {
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(200);
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("[]");
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, "[]"));
 
         List<StrategyResult> results = repository.getAllLatestStrategyResults();
         Assert.assertTrue(results.isEmpty());
@@ -103,11 +88,7 @@ public class StrategyResultRepositoryTest {
 
     @Test(expectedExceptions = IOException.class)
     public void testGetAllLatestStrategyResults_Error() throws IOException {
-        when(requestSpec.get(anyString())).thenReturn(response);
-        when(response.getStatusCode()).thenReturn(500);
-        when(response.getStatusLine()).thenReturn("Server Error");
-        when(response.getBody()).thenReturn(mock(io.restassured.response.ResponseBody.class));
-        when(response.getBody().asString()).thenReturn("error");
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(500, "error"));
 
         repository.getAllLatestStrategyResults();
     }

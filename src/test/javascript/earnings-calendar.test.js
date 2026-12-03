@@ -253,4 +253,38 @@ describe('Earnings Calendar Tests', () => {
         renderLastPulled(iso);
         expect(document.getElementById('cal-last-pulled-text').textContent).toContain('Pulled:');
     });
+
+    test('refreshAllEarnings triggers refresh, polls while syncing, stops on completion, and handles errors', async () => {
+        jest.useFakeTimers();
+        document.body.innerHTML = `
+            <button id="cal-refresh-btn"><span id="cal-refresh-text">Refresh Earnings</span></button>
+            <div id="cal-grid"></div>
+            <span id="cal-month-label"></span>
+            <div id="cal-detail-panel"><div id="cal-detail-date"></div><div id="cal-detail-body"></div></div>
+        `;
+        API.post = jest.fn().mockResolvedValueOnce({ started: true });
+        API.get = jest.fn()
+            .mockResolvedValueOnce({ refreshing: true, currentTask: 'Syncing 1/10', events: {} })
+            .mockResolvedValueOnce({ refreshing: false, events: {} });
+
+        await refreshAllEarnings();
+        expect(document.getElementById('cal-refresh-btn').disabled).toBe(true);
+
+        await jest.advanceTimersByTimeAsync(1550);
+        expect(document.getElementById('cal-refresh-text').textContent).toBe('Syncing 1/10');
+
+        await jest.advanceTimersByTimeAsync(1550);
+        expect(document.getElementById('cal-refresh-btn').disabled).toBe(false);
+
+        API.post = jest.fn().mockResolvedValueOnce({ error: 'Busy' });
+        await refreshAllEarnings();
+        expect(document.getElementById('cal-refresh-text').textContent).toBe('Refresh Earnings');
+
+        API.post = jest.fn().mockRejectedValueOnce(new Error('Network err'));
+        await refreshAllEarnings();
+        expect(document.getElementById('cal-refresh-btn').disabled).toBe(false);
+
+        stopEarningsRefreshPolling();
+        jest.useRealTimers();
+    });
 });

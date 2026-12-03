@@ -6,6 +6,9 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import java.util.List;
 
+/**
+ * Request payload for {@code POST /api/execute} specifying zero-based strategy and screener indices to run.
+ */
 @Data
 @Builder(toBuilder = true)
 @NoArgsConstructor

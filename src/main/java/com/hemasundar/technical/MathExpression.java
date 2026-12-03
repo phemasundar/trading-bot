@@ -6,6 +6,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.function.Function;
+
 /**
  * A single, generic math comparison expression for technical screening.
  *
@@ -63,7 +65,7 @@ public class MathExpression {
      * @param valueProvider provides numeric values for variable names
      * @return true if the expression holds, false if any value is missing
      */
-    public boolean evaluate(java.util.function.Function<String, Double> valueProvider) {
+    public boolean evaluate(Function<String, Double> valueProvider) {
         if (StringUtils.isBlank(leftVariable) || operator == null || StringUtils.isBlank(rightVariable)) {
             return false;
         }
@@ -81,7 +83,7 @@ public class MathExpression {
         return operator.evaluate(leftValue, rightValue);
     }
 
-    private Double resolveRightValue(java.util.function.Function<String, Double> valueProvider) {
+    private Double resolveRightValue(Function<String, Double> valueProvider) {
         String trimmed = rightVariable.trim();
         Double baseValue;
         try {

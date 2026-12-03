@@ -1,8 +1,20 @@
 // Theme Manager
-const savedTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) || 'dark';
-if (typeof document !== 'undefined' && document.documentElement) {
-    document.documentElement.setAttribute('data-theme', savedTheme);
+function applyColorSchemeMeta(theme) {
+    if (typeof document === 'undefined') return;
+    if (document.documentElement) {
+        document.documentElement.setAttribute('data-theme', theme);
+        if (document.documentElement.style) {
+            document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+        }
+    }
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) {
+        meta.setAttribute('content', theme === 'light' ? 'light' : 'dark');
+    }
 }
+
+const savedTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) || 'dark';
+applyColorSchemeMeta(savedTheme);
 
 // Early RBAC restriction to prevent flash of hidden menu items during page transitions
 function applyEarlyRbac() {
@@ -54,9 +66,18 @@ applyEarlyRbac();
 function toggleTheme() {
     const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', newTheme);
-    localStorage.setItem('theme', newTheme);
+    applyColorSchemeMeta(newTheme);
+    if (typeof localStorage !== 'undefined') localStorage.setItem('theme', newTheme);
     updateThemeIcon(newTheme);
+}
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'theme' && (e.newValue === 'light' || e.newValue === 'dark')) {
+            applyColorSchemeMeta(e.newValue);
+            updateThemeIcon(e.newValue);
+        }
+    });
 }
 
 function updateThemeIcon(theme) {

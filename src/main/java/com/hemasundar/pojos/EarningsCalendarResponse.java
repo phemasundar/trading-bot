@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Deserialized API response wrapper for historical and upcoming corporate earnings calendar events.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -16,6 +19,9 @@ public class EarningsCalendarResponse {
 
     private List<EarningCalendar> earningsCalendar;
 
+    /**
+     * Single earnings release record including date, session timing, and EPS/revenue estimates.
+     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

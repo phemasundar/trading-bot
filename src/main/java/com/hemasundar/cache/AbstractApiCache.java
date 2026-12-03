@@ -201,6 +201,9 @@ public abstract class AbstractApiCache<T> {
                 hits.get(), misses.get(), hitRate, cache.size(), apiCallCounter.get());
     }
 
+    /**
+     * Logs the current cache hit/miss and API call summary at debug level.
+     */
     public void printStats() {
         log.debug(getStats());
     }

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.hemasundar.technical.MathExpression;
 import com.hemasundar.technical.RelationalOperator;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -97,12 +98,12 @@ public class OptionsStrategyFilter {
     private List<String> conditions;
 
     @JsonIgnore
-    @lombok.Builder.Default
+    @Builder.Default
     private List<MathExpression> filterExpressions = new ArrayList<>();
 
     // Behavior flags
     @JsonIgnore
-    @lombok.Builder.Default
+    @Builder.Default
     private List<MathExpression> earningsFilterExpressions = new ArrayList<>();
 
     private Map<String, Object> earningsFilters;
@@ -333,6 +334,13 @@ public class OptionsStrategyFilter {
         return this.maxBreakEvenPercentage == null || breakEvenPercentage <= this.maxBreakEvenPercentage;
     }
 
+    /**
+     * Checks if a net extrinsic value percentage passes the
+     * {@code maxNetExtrinsicValueToPricePercentage} ceiling.
+     *
+     * @param netExtrinsicValueToPricePercentage calculated annualized net extrinsic value percentage
+     * @return {@code true} if within ceiling or unconfigured
+     */
     public boolean passesMaxNetExtrinsicValueToPricePercentage(double netExtrinsicValueToPricePercentage) {
         return this.maxNetExtrinsicValueToPricePercentage == null ||
                 netExtrinsicValueToPricePercentage <= this.maxNetExtrinsicValueToPricePercentage;

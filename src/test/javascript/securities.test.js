@@ -203,4 +203,39 @@ describe('Securities Screen JS Tests', () => {
         toggleAllBlocks();
         expect(document.getElementById('toggle-all-text').textContent).toBe('Collapse All');
     });
+
+    test('initSecuritiesPage, loadFilterConfig fallback, and loadSecuritiesGroups empty/error branches', async () => {
+        document.body.innerHTML = `
+            <span id="chip-rsi"></span>
+            <span id="chip-bb"></span>
+            <span id="chip-ma"></span>
+            <span id="chip-ema"></span>
+            <span id="chip-vol"></span>
+            <span id="chip-vola"></span>
+            <div id="securities-groups-container"></div>
+        `;
+        API.get = jest.fn()
+            .mockRejectedValueOnce(new Error('cfg err'))
+            .mockResolvedValueOnce([]);
+        await initSecuritiesPage();
+        expect(document.getElementById('chip-rsi').textContent).toContain('RSI: 14');
+        expect(document.getElementById('securities-groups-container').textContent).toContain('No securities files found');
+
+        API.get = jest.fn().mockRejectedValueOnce(new Error('groups down'));
+        await loadSecuritiesGroups();
+        expect(document.getElementById('securities-groups-container').textContent).toContain('Failed to load securities groups');
+
+        API.get = jest.fn().mockResolvedValueOnce({
+            filters: {
+                rsi: { period: 14, oversold: 30, overbought: 70 },
+                bollinger: { period: 20, stdDev: 2.0 },
+                moving_averages: { periods: [20, 50] },
+                exponential_moving_averages: { periods: [9, 21] },
+                volume: { sma_periods: [20] },
+                volatility: { atr_period: 14, hv_period: 20 }
+            }
+        });
+        await loadFilterConfig();
+        expect(document.getElementById('chip-bb').textContent).toContain('BB (20, 2');
+    });
 });

@@ -2,6 +2,7 @@ package com.hemasundar.technical;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.apache.commons.collections4.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +48,7 @@ public class FundamentalFilterConditions {
      * Returns a readable summary of the fundamental conditions.
      */
     public String getSummary() {
-        if (filterExpressions == null || filterExpressions.isEmpty()) {
+        if (CollectionUtils.isEmpty(filterExpressions)) {
             return "No fundamental conditions set";
         }
         StringBuilder sb = new StringBuilder();

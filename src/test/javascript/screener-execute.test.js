@@ -520,4 +520,102 @@ describe('Technical Screener Execution Tests', () => {
         expect(execAllBtn.innerHTML).toBe('▶ Execute All');
         expect(window.startPolling).toHaveBeenCalled();
     });
+
+    test('onScreenerTypeChange covers BELOW_200_DAY_SMA, HIGH_52W_DROP, RSI_BB_BULLISH_CROSSOVER, and blank type', async () => {
+        document.body.innerHTML = `
+            <select id="screener-type">
+                <option value="BELOW_200_DAY_SMA">Below 200 SMA</option>
+                <option value="HIGH_52W_DROP">52W High Drop</option>
+                <option value="RSI_BB_BULLISH_CROSSOVER">RSI BB</option>
+                <option value="">None</option>
+            </select>
+            <button id="screener-type-info-btn"></button>
+            <div id="sc-priceDropRules-group"></div>
+            <div id="sc-lookbackDays-group"></div>
+            <div id="ma-conditions"></div>
+            <div id="priceDrop-conditions"></div>
+            <select id="execute-rsiCondition"><option value="BULLISH_CROSSOVER">Bullish</option><option value=""></option></select>
+            <select id="execute-bollingerCondition"><option value="LOWER_BAND">Lower</option><option value=""></option></select>
+            <div id="screener-templates"></div>
+        `;
+        API.get = jest.fn().mockResolvedValue({ technicalScreeners: [] });
+
+        const sel = document.getElementById('screener-type');
+        sel.value = 'BELOW_200_DAY_SMA';
+        onScreenerTypeChange();
+        expect(document.getElementById('ma-conditions').children.length).toBeGreaterThan(0);
+
+        sel.value = 'HIGH_52W_DROP';
+        onScreenerTypeChange();
+        expect(document.getElementById('priceDrop-conditions').children.length).toBeGreaterThan(0);
+
+        sel.value = 'RSI_BB_BULLISH_CROSSOVER';
+        onScreenerTypeChange();
+        expect(document.getElementById('execute-rsiCondition').value).toBe('BULLISH_CROSSOVER');
+
+        sel.value = '';
+        onScreenerTypeChange();
+    });
+
+    test('executeCustomScreener validates inputs and covers batch + error paths', async () => {
+        document.body.innerHTML = `
+            <select id="screener-type"><option value="">None</option><option value="PRICE_DROP">Drop</option></select>
+            <input id="screener-securities-file-input" value="">
+            <input id="screener-securities-input" value="">
+            <input id="screener-alias-input" value="Test">
+            <div id="screener-custom-progress"></div>
+        `;
+        expect(await executeCustomScreener()).toBe(false);
+
+        document.getElementById('screener-type').value = 'PRICE_DROP';
+        expect(await executeCustomScreener()).toBe(false);
+
+        document.getElementById('screener-securities-input').value = 'AAPL';
+        API.post = jest.fn().mockResolvedValueOnce({ message: 'Started' });
+        window.pollUntilComplete = jest.fn().mockResolvedValueOnce({ running: false });
+        expect(await executeCustomScreener(null, true)).toBe(true);
+
+        API.post = jest.fn().mockRejectedValueOnce(new Error('Exec failed'));
+        await expect(executeCustomScreener(null, true)).rejects.toThrow('Exec failed');
+
+        API.post = jest.fn().mockRejectedValueOnce(new Error('Exec failed 2'));
+        expect(await executeCustomScreener(null, false)).toBe(false);
+
+        const savedSP = window.startPolling;
+        window.startPolling = jest.fn(cb => cb());
+        API.post = jest.fn().mockResolvedValueOnce({ message: 'Single started' });
+        API.get = jest.fn().mockResolvedValueOnce([]);
+        expect(await executeCustomScreener(null, false)).toBe(true);
+
+        // checkScreenerExecutionStatus & executeScreenersSelected error
+        document.body.innerHTML = `
+            <div id="screener-checkboxes"><input type="checkbox" value="0" checked data-type="screener"></div>
+            <button id="execute-btn"></button>
+            <div id="progress-container"></div>
+            <div id="screener-results-container"></div>
+        `;
+        API.get = jest.fn()
+            .mockResolvedValueOnce({ running: true, alerts: [{ severity: 'ERROR', source: 'Bot', message: 'Alert' }], startTimeMs: Date.now() })
+            .mockResolvedValueOnce([]);
+        await checkScreenerExecutionStatus();
+        expect(window.startPolling).toHaveBeenCalled();
+
+        API.post = jest.fn().mockResolvedValueOnce({ message: 'Started' }).mockRejectedValueOnce(new Error('Batch fail'));
+        API.get = jest.fn().mockResolvedValueOnce([]);
+        await executeScreenersSelected();
+        await executeScreenersSelected();
+        expect(document.body.textContent).toContain('Batch fail');
+
+        // template delegation click & invalid json catches
+        document.body.innerHTML = `<div id="screener-templates"></div><input id="screener-alias-input">`;
+        window.appConfig = { technicalScreeners: [{ screenerType: 'PRICE_DROP', alias: 'Drop', enabled: true, securitiesFile: 'top100', technicalFilters: {} }] };
+        await renderScreenerTemplates('PRICE_DROP');
+        document.querySelector('[data-template-idx="0"]').click();
+        expect(document.getElementById('screener-alias-input').value).toContain('Drop (Custom)');
+
+        loadScreenerTemplateParams('{invalid-json');
+        loadScreenerFiltersFromResult('{invalid-json');
+        loadScreenerFiltersFromResult(encodeURIComponent(JSON.stringify({ screenerType: 'VOLATILITY', alias: 'Vol' })));
+        window.startPolling = savedSP;
+    });
 });

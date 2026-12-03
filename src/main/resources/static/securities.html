@@ -4,18 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark light">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Trading Bot — Securities</title>
     <meta name="description" content="Technical analysis indicator tracking & multi-timeframe dashboard for securities">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/style.css?v=10">
-    <script src="/theme.js?v=3"></script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/theme.js"></script>
 </head>
 
 <body>
     <div class="app-layout">
         <!-- Mobile menu toggle -->
-        <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="toggleSidebar()">☰</button>
 
         <!-- Sidebar -->
         <nav class="sidebar" data-sidebar></nav>
@@ -68,18 +71,16 @@
         </main>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="/js/utils.js?v=2"></script>
-    <script src="/js/auth-api.js?v=1"></script>
-    <script src="/js/securities.js?v=3"></script>
-    <script src="/app.js?v=7"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', async () => {
-            const authed = await initAuth();
-            if (authed) {
-                initSecuritiesPage();
-            }
-        });
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script type="module">
+        import { initAuth } from '/js/auth-api.js';
+        import { initSecuritiesPage } from '/js/securities.js';
+        const run = async () => { const authed = await initAuth(); if (authed) initSecuritiesPage(); };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', run);
+        } else {
+            run();
+        }
     </script>
 </body>
 

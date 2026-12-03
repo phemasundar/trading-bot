@@ -3,6 +3,9 @@ package com.hemasundar.pojos;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
 
+/**
+ * OAuth2 token refresh response payload returned by the Charles Schwab authentication API.
+ */
 @Data
 @JsonIgnoreProperties(ignoreUnknown=true)
 public class RefreshToken {

@@ -17,6 +17,11 @@ import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
+/**
+ * Service that computes the union of all technical indicator configurations across
+ * enabled strategies/screeners and {@code securities-filters.yml}, pre-calculates them
+ * per symbol, and upserts snapshots into {@code latest_security_indicators}.
+ */
 @Service
 @Log4j2
 public class TechnicalIndicatorPreCalculationService {
@@ -26,6 +31,14 @@ public class TechnicalIndicatorPreCalculationService {
     private final SecuritiesResolver securitiesResolver;
     private final Optional<SupabaseService> supabaseService;
 
+    /**
+     * Full Spring-injected constructor.
+     *
+     * @param technicalScreener      technical indicator calculation engine
+     * @param strategiesConfigLoader loader providing strategy/screener filter configs
+     * @param securitiesResolver     whitelist loader for {@code securities-filters.yml}
+     * @param supabaseService        optional Supabase service for indicator persistence
+     */
     @Autowired
     public TechnicalIndicatorPreCalculationService(
             TechnicalScreener technicalScreener,
@@ -38,6 +51,13 @@ public class TechnicalIndicatorPreCalculationService {
         this.supabaseService = supabaseService;
     }
 
+    /**
+     * Convenience constructor when Supabase persistence is disabled.
+     *
+     * @param technicalScreener      technical indicator calculation engine
+     * @param strategiesConfigLoader loader providing strategy/screener filter configs
+     * @param securitiesResolver     whitelist loader for {@code securities-filters.yml}
+     */
     public TechnicalIndicatorPreCalculationService(
             TechnicalScreener technicalScreener,
             StrategiesConfigLoader strategiesConfigLoader,

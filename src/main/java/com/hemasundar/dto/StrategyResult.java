@@ -2,14 +2,14 @@ package com.hemasundar.dto;
 
 import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.TradeSetup;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.hemasundar.utils.JavaUtils;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +23,6 @@ import java.util.Map;
 @AllArgsConstructor
 @Log4j2
 public class StrategyResult {
-
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper().registerModule(new JavaTimeModule());
 
     /**
      * Unique identifier for the strategy (e.g., "strategy_0")
@@ -59,7 +57,7 @@ public class StrategyResult {
     /**
      * Timestamp when this result was last updated (from database)
      */
-    private java.time.Instant updatedAt;
+    private Instant updatedAt;
 
     /**
      * JSON string of the filter configuration used during this execution.
@@ -109,7 +107,7 @@ public class StrategyResult {
         String filterJson = null;
         if (filter != null) {
             try {
-                filterJson = OBJECT_MAPPER.writeValueAsString(filter);
+                filterJson = JavaUtils.toJson(filter);
             } catch (Exception e) {
                 log.warn("Failed to serialize filter config: {}", e.getMessage());
             }
