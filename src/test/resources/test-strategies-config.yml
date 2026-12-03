@@ -7,7 +7,8 @@ optionsStrategies:
   filterType: "CreditSpreadFilter"
   filter:
     targetDTE: 30
-    minTotalCredit: 50.0
+    conditions:
+      - "NET_CREDIT >= 50"
 technicalScreeners:
 - screenerType: "RSI_BB_BULLISH_CROSSOVER"
   alias: "Bullish Screener"

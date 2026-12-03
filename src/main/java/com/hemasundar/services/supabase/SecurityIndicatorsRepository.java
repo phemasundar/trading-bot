@@ -8,7 +8,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.ListUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -23,7 +23,7 @@ import java.util.*;
  * Indicator values and their evaluation configurations are bundled into structured JSONB columns
  * in {@code latest_security_indicators}, with 1 row per security.
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class SecurityIndicatorsRepository {

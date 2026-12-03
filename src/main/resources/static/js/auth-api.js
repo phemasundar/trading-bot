@@ -3,7 +3,8 @@
  * Supabase auth initialization, REST API client helper, timers, error panel, and SSE streaming.
  */
 
-import { registerModuleExports } from './utils.js';
+import { registerModuleExports, registerActions, escapeAttr, showToast } from './utils.js';
+import { appState, uiHooks } from './state.js';
 
 let _supabaseClient = null;
 
@@ -61,19 +62,19 @@ async function initAuth() {
         // Fetch user role and allowed pages from backend
         try {
             const roleRes = await API.get('/api/auth/role');
-            window._userRole = roleRes.role || 'ADMIN';
-            window._allowedPages = roleRes.allowedPages || [];
+            appState.userRole = roleRes.role || 'ADMIN';
+            appState.allowedPages = roleRes.allowedPages || [];
             if (typeof sessionStorage !== 'undefined') {
-                sessionStorage.setItem('userRole', window._userRole);
-                sessionStorage.setItem('allowedPages', JSON.stringify(window._allowedPages));
+                sessionStorage.setItem('userRole', appState.userRole);
+                sessionStorage.setItem('allowedPages', JSON.stringify(appState.allowedPages));
             }
         } catch (e) {
             console.warn('Role fetch failed, defaulting to ADMIN:', e);
-            window._userRole = 'ADMIN';
-            window._allowedPages = [];
+            appState.userRole = 'ADMIN';
+            appState.allowedPages = [];
         }
 
-        if (window._userRole === 'ADMIN') {
+        if (appState.userRole === 'ADMIN') {
             if (typeof document !== 'undefined' && document.documentElement) {
                 document.documentElement.removeAttribute('data-user-role');
             }
@@ -82,9 +83,9 @@ async function initAuth() {
         }
 
         // Enforce page access for READONLY users
-        if (window._userRole === 'READONLY') {
+        if (appState.userRole === 'READONLY') {
             const currentPage = window.location.pathname;
-            if (!isPathAllowed(currentPage, window._allowedPages)) {
+            if (!isPathAllowed(currentPage, appState.allowedPages)) {
                 console.warn(`[RBAC] Access denied to ${currentPage} for READONLY role. Redirecting to home.`);
                 if (!isJsdom && window.location) window.location.href = '/';
                 return false;
@@ -104,7 +105,7 @@ async function initAuth() {
         injectUserInfo(session.user);
 
         // Apply read-only restrictions
-        if (window._userRole === 'READONLY') {
+        if (appState.userRole === 'READONLY') {
             applyReadOnlyRestrictions();
         }
 
@@ -144,7 +145,7 @@ function injectUserInfo(user) {
     if (brand) brand.after(userDiv);
 
     // Inject read-only badge if applicable
-    if (window._userRole === 'READONLY') {
+    if (appState.userRole === 'READONLY') {
         const badge = document.createElement('span');
         badge.className = 'role-badge readonly';
         badge.textContent = 'Read Only';
@@ -193,21 +194,21 @@ function applyReadOnlyRestrictions() {
     document.querySelectorAll('.sidebar .nav-link').forEach(link => {
         if (link.classList.contains('nav-link-logout')) return;
         const href = link.getAttribute('href');
-        const allowed = isPathAllowed(href, window._allowedPages);
+        const allowed = isPathAllowed(href, appState.allowedPages);
         link.style.display = allowed ? '' : 'none';
     });
 
     // Hide sidebar section titles that have no visible links, show sections that do
     document.querySelectorAll('.sidebar .sidebar-section').forEach(section => {
         const links = section.querySelectorAll('.nav-link:not(.nav-link-logout)');
-        const hasVisible = Array.from(links).some(link => isPathAllowed(link.getAttribute('href'), window._allowedPages));
+        const hasVisible = Array.from(links).some(link => isPathAllowed(link.getAttribute('href'), appState.allowedPages));
         section.style.display = hasVisible ? '' : 'none';
     });
 }
 
 /** Returns true if the current user has read-only access. */
 function isReadOnly() {
-    return window._userRole === 'READONLY';
+    return appState.userRole === 'READONLY';
 }
 
 // ── API Client ──
@@ -315,9 +316,10 @@ async function fetchAndRenderMarketStatus() {
     } catch (e) {
         statusContainer.innerHTML = `<span class="status-badge" style="color: var(--text-muted); border: 1px solid var(--border)">Market Status Offline</span>`;
         console.error('Could not fetch market status', e);
-        if (typeof checkExecutionStatus === 'function') {
-            checkExecutionStatus();
-        }
+        const checkFn = (typeof window !== 'undefined' && typeof window.checkExecutionStatus === 'function')
+            ? window.checkExecutionStatus
+            : uiHooks.checkExecutionStatus;
+        if (checkFn) checkFn();
     }
 }
 
@@ -326,7 +328,7 @@ async function fetchAndRenderMarketStatus() {
  */
 async function cancelExecution() {
     try {
-        window.cancellationRequested = true;
+        appState.cancellationRequested = true;
         await API.post('/api/cancel');
         showToast('Cancellation requested');
     } catch (e) {
@@ -443,7 +445,7 @@ function startTimer(startTimeMs) {
         const elapsed = Math.floor((Date.now() - startTimeMs) / 1000);
         const mins = Math.floor(elapsed / 60);
         const secs = elapsed % 60;
-        const taskText = window.currentExecutionTaskName ? ` — Executing: ${window.currentExecutionTaskName}` : '';
+        const taskText = appState.currentExecutionTaskName ? ` — Executing: ${appState.currentExecutionTaskName}` : '';
         el.textContent = `Elapsed: ${mins}m ${secs}s${taskText}`;
     }, 1000);
 }
@@ -477,7 +479,7 @@ function showErrorPanel(alerts) {
             <strong>Execution Alerts</strong>
             <span class="error-panel-count">${countParts.join(', ')}</span>
         </div>
-        <button class="error-panel-dismiss-all" onclick="dismissErrorPanel()" title="Dismiss All">Dismiss All ✕</button>
+        <button class="error-panel-dismiss-all" data-action="dismiss-error-panel" title="Dismiss All">Dismiss All ✕</button>
     `;
     panel.appendChild(header);
 
@@ -497,7 +499,7 @@ function showErrorPanel(alerts) {
             <span class="error-item-source">${escapeAttr(alert.source)}</span>
             <span class="error-item-message">${escapeAttr(alert.message)}</span>
             <span class="error-item-time">${timeStr}</span>
-            <button class="error-item-dismiss" onclick="dismissSingleAlert(this)" title="Dismiss">✕</button>
+            <button class="error-item-dismiss" data-action="dismiss-single-alert" title="Dismiss">✕</button>
         `;
         list.appendChild(item);
     });
@@ -642,7 +644,7 @@ function handleExecutionStatusUpdate(status, onComplete) {
     if (!status) return;
     const apiClient = (typeof window !== 'undefined' && window.API) ? window.API : API;
     if (!status.running) {
-        window.currentExecutionTaskName = "";
+        appState.currentExecutionTaskName = "";
         stopPolling();
         stopTimer();
         if (status.alerts && status.alerts.length > 0) {
@@ -650,7 +652,7 @@ function handleExecutionStatusUpdate(status, onComplete) {
         }
         if (onComplete) onComplete(status);
     } else {
-        window.currentExecutionTaskName = status.currentTask || "";
+        appState.currentExecutionTaskName = status.currentTask || "";
         if (status.alerts && status.alerts.length > 0) {
             showErrorPanel(status.alerts);
         }
@@ -715,64 +717,31 @@ function pollUntilComplete(delayMs = 300) {
     });
 }
 
+function resetPollingAndStreams() {
+    stopPolling();
+    stopTimer();
+}
+
+registerActions({
+    'cancel-execution': () => cancelExecution(),
+    'dismiss-error-panel': () => dismissErrorPanel(),
+    'dismiss-single-alert': (el) => dismissSingleAlert(el),
+    'sign-in-google': () => signInWithGoogle(),
+    'sign-in-apple': () => signInWithApple()
+});
+
 const AUTH_API_EXPORTS = {
-    initAuth,
-    injectUserInfo,
-    applyReadOnlyRestrictions,
-    isReadOnly,
-    logout,
-    normalizePath,
-    isPathAllowed,
-    fetchAndRenderMarketStatus,
-    cancelExecution,
-    initLoginPage,
-    verifyLoginAccess,
-    signInWithGoogle,
-    signInWithApple,
-    showLoginError,
-    showLoginLoading,
-    API,
-    startTimer,
-    stopTimer,
-    showErrorPanel,
-    dismissErrorPanel,
-    dismissSingleAlert,
-    dismissAllAlerts,
-    parseSseFrames,
-    openEventStream,
-    stopPolling,
-    startPolling,
-    pollUntilComplete
+    initAuth, injectUserInfo, applyReadOnlyRestrictions, isReadOnly, logout, normalizePath, isPathAllowed,
+    fetchAndRenderMarketStatus, cancelExecution, initLoginPage, verifyLoginAccess, signInWithGoogle, signInWithApple,
+    showLoginError, showLoginLoading, API, startTimer, stopTimer, showErrorPanel, dismissErrorPanel,
+    dismissSingleAlert, dismissAllAlerts, parseSseFrames, openEventStream, stopPolling, startPolling, pollUntilComplete, resetPollingAndStreams
 };
 
 registerModuleExports(AUTH_API_EXPORTS);
 
 export {
-    initAuth,
-    injectUserInfo,
-    applyReadOnlyRestrictions,
-    isReadOnly,
-    logout,
-    normalizePath,
-    isPathAllowed,
-    fetchAndRenderMarketStatus,
-    cancelExecution,
-    initLoginPage,
-    verifyLoginAccess,
-    signInWithGoogle,
-    signInWithApple,
-    showLoginError,
-    showLoginLoading,
-    API,
-    startTimer,
-    stopTimer,
-    showErrorPanel,
-    dismissErrorPanel,
-    dismissSingleAlert,
-    dismissAllAlerts,
-    parseSseFrames,
-    openEventStream,
-    stopPolling,
-    startPolling,
-    pollUntilComplete
+    initAuth, injectUserInfo, applyReadOnlyRestrictions, isReadOnly, logout, normalizePath, isPathAllowed,
+    fetchAndRenderMarketStatus, cancelExecution, initLoginPage, verifyLoginAccess, signInWithGoogle, signInWithApple,
+    showLoginError, showLoginLoading, API, startTimer, stopTimer, showErrorPanel, dismissErrorPanel,
+    dismissSingleAlert, dismissAllAlerts, parseSseFrames, openEventStream, stopPolling, startPolling, pollUntilComplete, resetPollingAndStreams
 };

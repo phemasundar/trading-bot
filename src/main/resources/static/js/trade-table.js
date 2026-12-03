@@ -2,72 +2,12 @@
  * Trading Bot — Trade & Option Tables, Sorting, Live Performance & Trade History Modal
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
-import './filter-panel.js';
-
-// ── Global State & CardStore Registry for Sorting & Strategy Mapping ──
-if (typeof window !== 'undefined') {
-    window.tableSortState = window.tableSortState || {};
-    window.tradeDataMap = window.tradeDataMap || {};
-    window.tradeStrategyIdMap = window.tradeStrategyIdMap || {};
-    window.tradeStrategyTypeMap = window.tradeStrategyTypeMap || {};
-    window.strategyColumnsConfig = window.strategyColumnsConfig || null;
-    window.activeDashboardFilters = window.activeDashboardFilters || {};
-}
+import { registerModuleExports, registerActions, createModalOverlay, closeModalOverlay, escapeAttr, escapeHtmlContent, decodeAttr, formatCompanyName, formatLegs, formatBreakeven, formatExpiryDate } from './utils.js';
+import { API } from './auth-api.js';
+import { initResultsFilterBars, getActiveFilterForElement, applyFilterToCardRows } from './filter-panel.js';
+import { appState, CardStore, uiHooks } from './state.js';
 
 const TABLE_SORT_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-
-const CardStore = {
-    getTrades(cardId) {
-        return (typeof window !== 'undefined' && window.tradeDataMap && window.tradeDataMap[cardId]) || [];
-    },
-    setTrades(cardId, trades, type = null) {
-        if (typeof window === 'undefined') return;
-        if (!window.tradeDataMap) window.tradeDataMap = {};
-        window.tradeDataMap[cardId] = trades || [];
-        if (type && window.tradeDataMap[cardId]) {
-            window.tradeDataMap[cardId]._type = type;
-        }
-    },
-    getStrategyId(cardId) {
-        return (typeof window !== 'undefined' && window.tradeStrategyIdMap && window.tradeStrategyIdMap[cardId]) || null;
-    },
-    setStrategyId(cardId, strategyId) {
-        if (typeof window === 'undefined') return;
-        if (!window.tradeStrategyIdMap) window.tradeStrategyIdMap = {};
-        window.tradeStrategyIdMap[cardId] = strategyId;
-    },
-    getStrategyType(cardId) {
-        return (typeof window !== 'undefined' && window.tradeStrategyTypeMap && window.tradeStrategyTypeMap[cardId]) || null;
-    },
-    setStrategyType(cardId, strategyType) {
-        if (typeof window === 'undefined') return;
-        if (!window.tradeStrategyTypeMap) window.tradeStrategyTypeMap = {};
-        if (cardId && strategyType) {
-            window.tradeStrategyTypeMap[cardId] = strategyType;
-        }
-    },
-    getSortState(cardId) {
-        return (typeof window !== 'undefined' && window.tableSortState && window.tableSortState[cardId]) || null;
-    },
-    setSortState(cardId, state) {
-        if (typeof window === 'undefined') return;
-        if (!window.tableSortState) window.tableSortState = {};
-        window.tableSortState[cardId] = state;
-    },
-    toggleSort(cardId, column) {
-        const current = this.getSortState(cardId);
-        if (!current || current.column !== column) {
-            this.setSortState(cardId, { column, direction: 'asc' });
-        } else if (current.direction === 'asc') {
-            current.direction = 'desc';
-        } else {
-            this.setSortState(cardId, { column: null, direction: null });
-        }
-        return this.getSortState(cardId);
-    }
-};
 
 /** Shared builder for sortable table column headers */
 function createSortableHeaderFn(cardId, state) {
@@ -77,7 +17,7 @@ function createSortableHeaderFn(cardId, state) {
         const arrow = active ? (state.direction === 'asc' ? ' ↑' : ' ↓') : '';
         const cls = active ? 'sort-header active' : 'sort-header';
         const ariaSort = active ? ` aria-sort="${state.direction === 'asc' ? 'ascending' : 'descending'}"` : '';
-        return `<th scope="col" class="${cls}" data-sort-key="${escapeAttr(key)}" data-sort-label="${escapeAttr(label)}"${ariaSort} onclick="handleTableSort('${cardId}', '${key}')" title="Sort by ${label}">${label}${arrow}</th>`;
+        return `<th scope="col" class="${cls}" data-action="sort-table" data-card-id="${escapeAttr(cardId)}" data-sort-key="${escapeAttr(key)}" data-sort-label="${escapeAttr(label)}"${ariaSort} title="Sort by ${label}">${label}${arrow}</th>`;
     };
 }
 
@@ -222,16 +162,16 @@ async function loadStrategyColumnsConfig() {
     try {
         const data = await API.get('/api/config/columns');
         if (data && typeof data === 'object') {
-            window.strategyColumnsConfig = data;
+            appState.strategyColumnsConfig = data;
         }
     } catch (e) {
         // Fallback to DEFAULT_STRATEGY_COLUMNS
     }
-    return window.strategyColumnsConfig || DEFAULT_STRATEGY_COLUMNS;
+    return appState.strategyColumnsConfig || DEFAULT_STRATEGY_COLUMNS;
 }
 
 function getTradeColumns(strategyType) {
-    const cfg = window.strategyColumnsConfig || DEFAULT_STRATEGY_COLUMNS;
+    const cfg = appState.strategyColumnsConfig || DEFAULT_STRATEGY_COLUMNS;
     const colKeys = (strategyType && cfg[strategyType]) || cfg.default || DEFAULT_STRATEGY_COLUMNS.default;
     return colKeys
         .map(k => AVAILABLE_TRADE_COLUMNS[k] ? { key: k, ...AVAILABLE_TRADE_COLUMNS[k] } : null)
@@ -291,7 +231,7 @@ function buildTradeTable(tradesOrOpts, cardId = null, strategyId = null, isHisto
         html += `<tr class="trade-row" data-card-id="${escapeAttr(cardId || '')}" data-row-index="${idx}" data-details="${detailsEscaped}" data-tech-indicators="${techIndicatorsAttr}" data-legs-option-data="${legsAttr}" data-symbol="${escapeAttr(sym)}" data-expiry="${escapeAttr(formatExpiryDate(t.expiryDate))}">
             ${isHistoryModal ? `<td><span class="text-muted text-mono">${escapeHtmlContent(foundDateDisplay)}</span></td>` : ''}
             ${columns.map(col => col.render(t)).join('\n            ')}
-            ${!isHistoryModal ? `<td onclick="event.stopPropagation(); showTradeHistoryModal('${escapeAttr(effectiveStrategyId)}', this.dataset.trade, event)" data-trade="${tradeEscaped}">
+            ${!isHistoryModal ? `<td data-action="show-trade-history" data-stop-propagation="true" data-strategy-id="${escapeAttr(effectiveStrategyId)}" data-trade="${tradeEscaped}">
                 <button class="btn-history-icon" title="View Similar Historical Trades" style="background:none;border:none;cursor:pointer;font-size:1.1rem;padding:2px 6px;">🕒</button>
             </td>` : ''}
         </tr>`;
@@ -414,10 +354,14 @@ function handleTableSort(cardId, column) {
     }
 
     const data = indexedData.map(entry => entry.item);
-    if (tableType === 'drop' && typeof buildDropScreenerTable === 'function') {
-        contentDiv.innerHTML = buildDropScreenerTable(data, cardId);
-    } else if (tableType === 'screener' && typeof buildScreenerTable === 'function') {
-        contentDiv.innerHTML = buildScreenerTable(data, cardId);
+    const buildDropFn = (typeof window !== 'undefined' && typeof window.buildDropScreenerTable === 'function')
+        ? window.buildDropScreenerTable : uiHooks.buildDropScreenerTable;
+    const buildScreenerFn = (typeof window !== 'undefined' && typeof window.buildScreenerTable === 'function')
+        ? window.buildScreenerTable : uiHooks.buildScreenerTable;
+    if (tableType === 'drop' && typeof buildDropFn === 'function') {
+        contentDiv.innerHTML = buildDropFn(data, cardId);
+    } else if (tableType === 'screener' && typeof buildScreenerFn === 'function') {
+        contentDiv.innerHTML = buildScreenerFn(data, cardId);
     } else {
         const actualStrategyId = CardStore.getStrategyId(cardId);
         const strategyType = CardStore.getStrategyType(cardId);
@@ -471,7 +415,7 @@ async function injectTodayPerformance(symbols, scope = document) {
             cell.innerHTML = `<span class="${cls}" style="font-size:0.82rem; white-space:nowrap;">${chgStr} ${pctStr}</span>`;
         });
 
-        for (const [cardId, trades] of Object.entries(window.tradeDataMap || {})) {
+        for (const [cardId, trades] of Object.entries(appState.tradeDataMap || {})) {
             if (!Array.isArray(trades)) continue;
             trades.forEach(t => {
                 const q = quoteMap[t.symbol];
@@ -729,7 +673,7 @@ function showTradeHistoryModal(cardId, tradeRaw, event) {
                     <h3 style="margin: 0; font-size: 1.25rem; color: var(--text-primary);">🕒 Similar Historical Trades</h3>
                     <span class="text-muted small">Target: <strong>${symbolEscaped}</strong> (${expiryEscaped})</span>
                 </div>
-                <button type="button" class="btn btn-secondary" onclick="closeModalOverlay(this)">✕ Close</button>
+                <button type="button" class="btn btn-secondary" data-action="close-modal">✕ Close</button>
             </div>
             <div id="history-modal-body">
                 <div class="empty-state"><div class="spinner"></div>Loading similar historical trades...</div>
@@ -767,6 +711,11 @@ if (typeof document !== 'undefined') {
         initResultsFilterBars();
     });
 }
+
+registerActions({
+    'sort-table': (el) => handleTableSort(el.dataset.cardId, el.dataset.sortKey),
+    'show-trade-history': (el, e) => showTradeHistoryModal(el.dataset.strategyId, el.dataset.trade, e)
+});
 
 const TRADE_TABLE_EXPORTS = {
     CardStore, TABLE_SORT_COLLATOR, SCREENER_SORT_EXTRACTORS, createSortableHeaderFn,

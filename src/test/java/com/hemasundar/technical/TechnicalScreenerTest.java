@@ -44,9 +44,9 @@ public class TechnicalScreenerTest {
             return res;
         });
         technicalScreener = new TechnicalScreener(ThinkOrSwimAPIs, schwabApiExecutor, new VolatilityCalculator());
-        PriceHistoryCache.getInstance().clear();
-        QuotesCache.getInstance().clear();
-        TechnicalIndicatorCache.getInstance().clear();
+        technicalScreener.getPriceHistoryCache().clear();
+        technicalScreener.getQuotesCache().clear();
+        technicalScreener.getTechnicalIndicatorCache().clear();
     }
 
     @Test
@@ -350,7 +350,7 @@ public class TechnicalScreenerTest {
 
     @Test
     public void testScreenStocks_LogsToFilterLogStore() {
-        com.hemasundar.services.FilterLogStore.getInstance().clear();
+        technicalScreener.getFilterLogStore().clear();
 
         PriceHistoryResponse response = createMockResponse(100.0, 30);
         Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory(anyString(), anyInt()))
@@ -371,7 +371,7 @@ public class TechnicalScreenerTest {
                 List.of("AAPL"), chain, null, "PCS - Short Term");
 
         assertEquals(results.size(), 1);
-        List<com.hemasundar.dto.ExecutionLogEntry> entries = com.hemasundar.services.FilterLogStore.getInstance().getEntries();
+        List<ExecutionLogEntry> entries = technicalScreener.getFilterLogStore().getEntries();
         assertFalse(entries.isEmpty());
         com.hemasundar.dto.ExecutionLogEntry entry = entries.get(entries.size() - 1);
         assertEquals(entry.getStrategyName(), "PCS - Short Term");
@@ -426,7 +426,7 @@ public class TechnicalScreenerTest {
                 .maValues(Map.of(20, 145.0, 50, 140.0))
                 .emaValues(Map.of(9, 148.0, 21, 146.0))
                 .build();
-        TechnicalIndicatorCache.getInstance().put("AAPL", cached);
+        technicalScreener.getTechnicalIndicatorCache().put("AAPL", cached);
 
         TechnicalScreener.ScreeningResult stripped = technicalScreener.analyzeStock(
                 "AAPL", TechnicalIndicators.builder().build(), null);
@@ -507,7 +507,7 @@ public class TechnicalScreenerTest {
 
     @Test
     public void testScreenStocks_FundamentalConditionsNullResultAndExpressionFormatting() {
-        FilterLogStore.getInstance().clear();
+        technicalScreener.getFilterLogStore().clear();
         PriceHistoryResponse response = createMockResponse(100.0, 40);
         Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory("GOOD", 1)).thenReturn(response);
         Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory("BAD", 1)).thenReturn(null);
@@ -519,7 +519,7 @@ public class TechnicalScreenerTest {
         QuotesResponse.QuoteData quoteData = new QuotesResponse.QuoteData();
         quoteData.setQuote(quote);
         quoteData.setFundamental(fundamental);
-        QuotesCache.getInstance().put("GOOD", quoteData);
+        technicalScreener.getQuotesCache().put("GOOD", quoteData);
 
         TechnicalIndicators indicators = TechnicalIndicators.builder()
                 .maFilters(Map.of(20, MovingAverageFilter.builder().period(20).build()))
@@ -542,7 +542,7 @@ public class TechnicalScreenerTest {
                 "TestStrat");
         assertTrue(res.isEmpty());
 
-        List<ExecutionLogEntry> entries = FilterLogStore.getInstance().getEntries();
+        List<ExecutionLogEntry> entries = technicalScreener.getFilterLogStore().getEntries();
         assertTrue(entries.stream().anyMatch(e -> "BAD".equals(e.getSymbol())
                 && "Technical Data Error".equals(e.getFilterStage())));
 

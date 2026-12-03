@@ -3,7 +3,7 @@ package com.hemasundar.jobs;
 import com.hemasundar.config.properties.JobConfig;
 import com.hemasundar.utils.SchwabTokenGenerator;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * is configured to a value other than {@code NONE}.
  */
 @Component
-@Log4j2
+@Slf4j
 @RequiredArgsConstructor
 public class ScheduledJobRunner implements CommandLineRunner {
 

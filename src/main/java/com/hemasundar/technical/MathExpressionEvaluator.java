@@ -5,7 +5,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import java.util.List;
 import java.util.function.Function;
 import lombok.experimental.UtilityClass;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 
 
@@ -29,7 +29,7 @@ import lombok.extern.log4j.Log4j2;
  * });
  * </pre>
  */
-@Log4j2
+@Slf4j
 @UtilityClass
 public class MathExpressionEvaluator {
 

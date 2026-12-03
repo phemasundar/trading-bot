@@ -1,31 +1,33 @@
 package com.hemasundar.cache;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.hemasundar.utils.SchwabApiExecutor;
 import lombok.Getter;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 
+import java.time.Duration;
 import java.util.Collection;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /**
- * Base generic cache for API responses with optional maximum size bound and explicit eviction support.
+ * Base generic cache for API responses backed by {@link Caffeine} with TTL expiration
+ * and optional maximum size bounds.
  *
- * @param <T> The type of the cached data
+ * @param <T> type of cached data
  */
-@Log4j2
+@Slf4j
 public abstract class AbstractApiCache<T> {
 
     private static final int PREWARM_BATCH_SIZE = 50;
+    private static final Duration DEFAULT_TTL = Duration.ofHours(6);
 
-    protected final Map<String, T> cache = new ConcurrentHashMap<>();
-    private final int maxSize;
+    protected final Cache<String, T> cache;
 
     @Getter
     protected final AtomicInteger apiCallCounter = new AtomicInteger(0);
@@ -35,32 +37,40 @@ public abstract class AbstractApiCache<T> {
     protected final AtomicInteger misses = new AtomicInteger(0);
 
     protected AbstractApiCache() {
-        this(0);
+        this(0, DEFAULT_TTL);
     }
 
     protected AbstractApiCache(int maxSize) {
-        this.maxSize = maxSize;
+        this(maxSize, DEFAULT_TTL);
+    }
+
+    protected AbstractApiCache(int maxSize, Duration expireAfterWrite) {
+        Duration ttl = expireAfterWrite != null ? expireAfterWrite : DEFAULT_TTL;
+        Caffeine<Object, Object> builder = Caffeine.newBuilder().expireAfterWrite(ttl);
+        if (maxSize > 0) {
+            builder.maximumSize(maxSize);
+        }
+        this.cache = builder.build();
     }
 
     /**
      * Pre-warms the cache by fetching all uncached {@code symbols} in parallel via
-     * the supplied {@link SchwabApiExecutor}, partitioned into bounded batches to
-     * avoid holding large transient response lists in memory at once.
+     * the supplied {@link SchwabApiExecutor}, partitioned into bounded batches.
      *
-     * @param symbols       Union of all securities to fetch
-     * @param executor      Shared parallel executor
-     * @param fetchFunction Function to fetch the data from the API
-     * @param alertCallback Callback for surfacing errors (can be null)
+     * @param symbols       union of all securities to fetch
+     * @param executor      shared parallel executor
+     * @param fetchFunction function to fetch the data from the API
+     * @param alertCallback optional error callback
      */
-    public void prewarm(List<String> symbols, SchwabApiExecutor executor, Function<String, T> fetchFunction, BiConsumer<String, String> alertCallback) {
+    public void prewarm(List<String> symbols, SchwabApiExecutor executor,
+                        Function<String, T> fetchFunction, BiConsumer<String, String> alertCallback) {
         if (CollectionUtils.isEmpty(symbols)) {
             return;
         }
 
-        // Only queue symbols that aren't already cached
         List<String> uncached = symbols.stream()
                 .distinct()
-                .filter(s -> !cache.containsKey(s))
+                .filter(s -> !isCached(s))
                 .toList();
 
         if (uncached.isEmpty()) {
@@ -82,7 +92,6 @@ public abstract class AbstractApiCache<T> {
                         return fetchFunction.apply(symbol);
                     }, alertCallback);
 
-            // Store results — nulls from failed calls are skipped
             for (int i = 0; i < batch.size(); i++) {
                 T resp = responses.get(i);
                 if (resp != null) {
@@ -98,24 +107,23 @@ public abstract class AbstractApiCache<T> {
     }
 
     /**
-     * Checks if a symbol is already cached.
+     * Returns {@code true} if an unexpired entry is cached for {@code symbol}.
      *
-     * @param symbol The stock symbol
-     * @return true if cached, false otherwise
+     * @param symbol stock ticker
+     * @return {@code true} if cached
      */
     public boolean isCached(String symbol) {
-        return cache.containsKey(symbol);
+        return symbol != null && cache.getIfPresent(symbol) != null;
     }
 
     /**
-     * Stores cached data for a symbol manually, enforcing the optional capacity ceiling.
+     * Stores cached data for {@code symbol}.
      *
-     * @param symbol The stock symbol
-     * @param data   The data to cache
+     * @param symbol stock ticker
+     * @param data   cached payload
      */
     public void put(String symbol, T data) {
         if (symbol != null && data != null) {
-            evictIfNeeded(symbol);
             cache.put(symbol, data);
         }
     }
@@ -123,48 +131,36 @@ public abstract class AbstractApiCache<T> {
     /**
      * Evicts a single symbol from the cache.
      *
-     * @param symbol The stock symbol to remove
+     * @param symbol stock ticker
      */
     public void evict(String symbol) {
         if (symbol != null) {
-            cache.remove(symbol);
+            cache.invalidate(symbol);
         }
     }
 
     /**
-     * Evicts a collection of symbols from the cache to immediately release memory.
+     * Evicts a collection of symbols from the cache.
      *
-     * @param symbols The stock symbols to remove
+     * @param symbols stock tickers to remove
      */
     public void evictAll(Collection<String> symbols) {
         if (CollectionUtils.isNotEmpty(symbols)) {
-            for (String symbol : symbols) {
-                if (symbol != null) {
-                    cache.remove(symbol);
-                }
+            List<String> keys = symbols.stream().filter(Objects::nonNull).toList();
+            if (!keys.isEmpty()) {
+                cache.invalidateAll(keys);
             }
         }
     }
 
-    protected void evictIfNeeded(String incomingKey) {
-        if (maxSize <= 0 || cache.containsKey(incomingKey) || cache.size() < maxSize) {
-            return;
-        }
-        Iterator<String> iterator = cache.keySet().iterator();
-        while (cache.size() >= maxSize && iterator.hasNext()) {
-            String keyToRemove = iterator.next();
-            cache.remove(keyToRemove);
-        }
-    }
-
     /**
-     * Retrieves cached data for a symbol.
+     * Retrieves cached data for {@code symbol}, recording hit/miss metrics.
      *
-     * @param symbol The stock symbol
-     * @return T if cached, null otherwise
+     * @param symbol stock ticker
+     * @return cached payload if present and unexpired, otherwise {@code null}
      */
     public T get(String symbol) {
-        T data = cache.get(symbol);
+        T data = symbol != null ? cache.getIfPresent(symbol) : null;
         if (data != null) {
             hits.incrementAndGet();
         } else {
@@ -174,17 +170,19 @@ public abstract class AbstractApiCache<T> {
     }
 
     /**
-     * Returns the number of cached symbols.
+     * Triggers pending maintenance and returns the current number of live cached symbols.
      */
     public int size() {
-        return cache.size();
+        cache.cleanUp();
+        return (int) cache.estimatedSize();
     }
 
     /**
      * Clears all cached data and resets counters.
      */
     public void clear() {
-        cache.clear();
+        cache.invalidateAll();
+        cache.cleanUp();
         apiCallCounter.set(0);
         hits.set(0);
         misses.set(0);
@@ -192,13 +190,13 @@ public abstract class AbstractApiCache<T> {
     }
 
     /**
-     * Prints or returns cache statistics.
+     * Returns a formatted summary of hit/miss and API call counters.
      */
     public String getStats() {
         int totalCalls = hits.get() + misses.get();
         double hitRate = totalCalls > 0 ? (hits.get() * 100.0 / totalCalls) : 0;
         return String.format("Cache - Hits: %d | Misses: %d | Hit Rate: %.1f%% | Cached Symbols: %d | Total API calls: %d",
-                hits.get(), misses.get(), hitRate, cache.size(), apiCallCounter.get());
+                hits.get(), misses.get(), hitRate, size(), apiCallCounter.get());
     }
 
     /**

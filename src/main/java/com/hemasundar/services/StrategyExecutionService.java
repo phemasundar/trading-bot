@@ -11,6 +11,7 @@ import com.hemasundar.options.models.OptionsConfig;
 import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.options.strategies.AbstractTradingStrategy;
+import com.hemasundar.pojos.QuotesResponse.QuoteData;
 import com.hemasundar.technical.TechnicalScreener;
 import com.hemasundar.utils.AuthErrorUtils;
 import com.hemasundar.utils.FilePaths;
@@ -19,7 +20,7 @@ import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
 import com.hemasundar.utils.VolatilityCalculator;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +48,7 @@ import java.util.stream.Collectors;
  * </ol>
  */
 @Service
-@Log4j2
+@Slf4j
 public class StrategyExecutionService {
 
     /**
@@ -69,6 +70,8 @@ public class StrategyExecutionService {
     private final ApplicationEventPublisher eventPublisher;
     private final ExecutionStateTracker executionStateTracker;
     private final AuthErrorUtils authErrorUtils;
+    private final QuotesCache quotesCache;
+    private final FilterLogStore filterLogStore;
 
     /**
      * Ordered alert groups keyed by (severity:message) — deduplicates same-message
@@ -93,7 +96,9 @@ public class StrategyExecutionService {
             TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
             ApplicationEventPublisher eventPublisher,
             ExecutionStateTracker executionStateTracker,
-            AuthErrorUtils authErrorUtils) {
+            AuthErrorUtils authErrorUtils,
+            QuotesCache quotesCache,
+            FilterLogStore filterLogStore) {
         this.supabaseService = supabaseService;
         this.securitiesResolver = securitiesResolver;
         this.thinkOrSwimAPIs = thinkOrSwimAPIs;
@@ -107,10 +112,36 @@ public class StrategyExecutionService {
         this.eventPublisher = eventPublisher;
         this.executionStateTracker = executionStateTracker != null ? executionStateTracker : new ExecutionStateTracker();
         this.authErrorUtils = authErrorUtils != null ? authErrorUtils : new AuthErrorUtils();
+        this.quotesCache = quotesCache != null ? quotesCache : new QuotesCache();
+        this.filterLogStore = filterLogStore != null ? filterLogStore : new FilterLogStore();
     }
 
     /**
-     * Convenience constructor defaulting {@link ExecutionStateTracker} and {@link AuthErrorUtils}.
+     * Convenience constructor defaulting {@link QuotesCache} and {@link FilterLogStore}.
+     */
+    public StrategyExecutionService(
+            SupabaseService supabaseService,
+            SecuritiesResolver securitiesResolver,
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            FinnHubAPIs finnHubAPIs,
+            TelegramUtils telegramUtils,
+            TechnicalScreener technicalScreener,
+            VolatilityCalculator volatilityCalculator,
+            StrategiesConfigLoader strategiesConfigLoader,
+            SchwabApiExecutor schwabApiExecutor,
+            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
+            ApplicationEventPublisher eventPublisher,
+            ExecutionStateTracker executionStateTracker,
+            AuthErrorUtils authErrorUtils) {
+        this(supabaseService, securitiesResolver, thinkOrSwimAPIs, finnHubAPIs, telegramUtils,
+                technicalScreener, volatilityCalculator, strategiesConfigLoader, schwabApiExecutor,
+                technicalIndicatorPreCalculationService, eventPublisher,
+                executionStateTracker, authErrorUtils, new QuotesCache(), new FilterLogStore());
+    }
+
+    /**
+     * Convenience constructor defaulting {@link ExecutionStateTracker}, {@link AuthErrorUtils},
+     * {@link QuotesCache}, and {@link FilterLogStore}.
      */
     public StrategyExecutionService(
             SupabaseService supabaseService,
@@ -127,7 +158,7 @@ public class StrategyExecutionService {
         this(supabaseService, securitiesResolver, thinkOrSwimAPIs, finnHubAPIs, telegramUtils,
                 technicalScreener, volatilityCalculator, strategiesConfigLoader, schwabApiExecutor,
                 technicalIndicatorPreCalculationService, eventPublisher,
-                new ExecutionStateTracker(), new AuthErrorUtils());
+                new ExecutionStateTracker(), new AuthErrorUtils(), new QuotesCache(), new FilterLogStore());
     }
 
     public boolean isExecutionRunning() {
@@ -150,7 +181,7 @@ public class StrategyExecutionService {
         synchronized (alertGroups) {
             alertGroups.clear();
         }
-        FilterLogStore.getInstance().clear();
+        filterLogStore.clear();
         executionStateTracker.startGlobalExecution(initialTask);
     }
 
@@ -412,7 +443,7 @@ public class StrategyExecutionService {
 
         if (!allSymbols.isEmpty()) {
             log.debug("Pre-warming quotes cache for {} unique symbols", allSymbols.size());
-            QuotesCache.getInstance().prewarm(allSymbols, schwabApiExecutor,
+            quotesCache.prewarm(allSymbols, schwabApiExecutor,
                     symbol -> thinkOrSwimAPIs.getQuote(symbol, null),
                     (sourceContext, errorMsg) -> log.warn("Quotes prewarm error: {}", errorMsg));
 
@@ -661,7 +692,13 @@ public class StrategyExecutionService {
                     ctx.allTrades,
                     executionTime,
                     config.getFilter(),
-                    config.getDescriptionFile());
+                    config.getDescriptionFile(),
+                    symbol -> {
+                        QuoteData quoteData = quotesCache.get(symbol);
+                        return (quoteData != null && quoteData.getReference() != null)
+                                ? quoteData.getReference().getDescription()
+                                : null;
+                    });
 
             if (!ctx.techResultsMap.isEmpty()) {
                 for (Trade trade : result.getTrades()) {
@@ -869,14 +906,14 @@ public class StrategyExecutionService {
      * current/last execution.
      */
     public List<ExecutionLogEntry> getFilterLogs() {
-        return FilterLogStore.getInstance().getEntries();
+        return filterLogStore.getEntries();
     }
 
     /**
      * Clears the in-memory filter log store (manual reset from the Logs UI page).
      */
     public void clearFilterLogs() {
-        FilterLogStore.getInstance().clear();
+        filterLogStore.clear();
     }
 
 }

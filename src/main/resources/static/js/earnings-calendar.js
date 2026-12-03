@@ -3,8 +3,8 @@
  * Monthly calendar view and event details (earnings-calendar.html).
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
+import { registerModuleExports, registerActions, escapeAttr, showToast, timeAgo, formatRevenue, formatHourBadge, formatExpiryDate } from './utils.js';
+import { API } from './auth-api.js';
 
 let _calEvents = {};
 let _calLastUpdated = null;
@@ -335,6 +335,14 @@ function closeDetailPanel() {
     _calSelectedDate = null;
     document.querySelectorAll('.cal-day.cal-selected').forEach(el => el.classList.remove('cal-selected'));
 }
+
+registerActions({
+    'refresh-all-earnings': () => refreshAllEarnings(),
+    'cal-prev': () => calNavigate(-1),
+    'cal-next': () => calNavigate(1),
+    'cal-today': () => calGoToday(),
+    'close-cal-detail': () => closeDetailPanel()
+});
 
 registerModuleExports({
     initEarningsCalendar,

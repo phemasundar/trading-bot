@@ -2,13 +2,15 @@
  * Trading Bot — Custom Technical Screener Execution Page
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
-import './filter-panel.js';
-import './trade-table.js';
-import './custom-cards.js';
-import './condition-builder.js';
-import './screeners-dashboard.js';
+import { registerModuleExports, registerActions, renderFilterHelpBtn, renderDocInfoBtn, decodeAttr, escapeHtml, showToast, loadFilterDescriptions, autoAdjustSelectWidth } from './utils.js';
+import { initAuth, API, startTimer, stopTimer, showErrorPanel, startPolling, pollUntilComplete } from './auth-api.js';
+import { renderTechFiltersGrid } from './filter-panel.js';
+import { loadCustomCardsList, reexecuteSingleCustomCard, renderTemplateAccordionList, executeAllCustomCards } from './custom-cards.js';
+import { MA_VARIABLES, PRICE_DROP_VARIABLES, addConditionRow, fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from './condition-builder.js';
+import { buildScreenerCard } from './screeners-dashboard.js';
+import { appState } from './state.js';
+
+const getWinOrLocal = (name, fn) => (typeof window !== 'undefined' && name in window) ? window[name] : fn;
 
 const SCREENER_TYPE_META = {
     RSI_BB_BULLISH_CROSSOVER: { rsi: 'BULLISH_CROSSOVER', bollinger: 'LOWER_BAND', hasDrop: false },
@@ -310,10 +312,10 @@ async function executeCustomScreener(customResultId = null, isBatch = false) {
         showToast(res.message);
         startTimer(Date.now());
         if (isBatch) {
-            await pollUntilComplete();
+            await getWinOrLocal('pollUntilComplete', pollUntilComplete)();
             return true;
         }
-        startPolling(() => {
+        getWinOrLocal('startPolling', startPolling)(() => {
             setCustomScreenerBusy(false);
             stopTimer();
             loadCustomScreenerResults(customResultId);
@@ -348,7 +350,7 @@ function reexecuteAllCustomScreeners() {
     return executeAllCustomCards({
         containerId: 'screener-custom-results',
         executeAllBtnId: 'execute-all-screener-btn',
-        cardBtnSelector: 'button[onclick*="reexecuteCustomScreener"]',
+        cardBtnSelector: 'button[data-action="reexecute-custom-screener"], button[onclick*="reexecuteCustomScreener"]',
         batchApiEndpoint: '/api/execute/custom-screener/batch',
         buildRequestFn: (card, execBtn) => {
             loadScreenerFiltersFromResult(execBtn, true);
@@ -372,23 +374,24 @@ async function checkCustomScreenerExecutionStatus() {
         const status = await API.get('/api/status');
         if (status.alerts && status.alerts.length > 0) showErrorPanel(status.alerts);
         if (status.running) {
-            window.currentExecutionTaskName = status.currentTask || '';
+            appState.currentExecutionTaskName = status.currentTask || '';
             setCustomScreenerBusy(true);
             const execAllBtn = document.getElementById('execute-all-screener-btn');
             if (execAllBtn) {
                 execAllBtn.disabled = true;
                 execAllBtn.innerHTML = '⏳ Executing...';
             }
-            document.querySelectorAll('button[onclick*="reexecuteCustomScreener"]').forEach(b => b.disabled = true);
+            const btnSel = 'button[data-action="reexecute-custom-screener"], button[onclick*="reexecuteCustomScreener"]';
+            document.querySelectorAll(btnSel).forEach(b => b.disabled = true);
             startTimer(status.startTimeMs);
-            startPolling(() => {
+            getWinOrLocal('startPolling', startPolling)(() => {
                 setCustomScreenerBusy(false);
                 stopTimer();
                 if (execAllBtn) {
                     execAllBtn.disabled = false;
                     execAllBtn.innerHTML = '▶ Execute All';
                 }
-                document.querySelectorAll('button[onclick*="reexecuteCustomScreener"]').forEach(b => b.disabled = false);
+                document.querySelectorAll(btnSel).forEach(b => b.disabled = false);
                 loadCustomScreenerResults();
                 showToast('Screener execution completed!');
             });
@@ -400,6 +403,14 @@ function setCustomScreenerBusy(busy) {
     const progress = document.getElementById('screener-custom-progress');
     if (progress) progress.style.display = busy ? 'block' : 'none';
 }
+
+registerActions({
+    'screener-type-change': () => onScreenerTypeChange(),
+    'execute-custom-screener': () => executeCustomScreener(),
+    'reexecute-all-custom-screeners': () => reexecuteAllCustomScreeners(),
+    'load-screener-filters-from-result': (el) => loadScreenerFiltersFromResult(el),
+    'reexecute-custom-screener': (el) => reexecuteCustomScreener(el, el.dataset.resultId)
+});
 
 const SCREENER_EXECUTE_EXPORTS = {
     SCREENER_TYPE_META,

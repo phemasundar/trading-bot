@@ -4,8 +4,8 @@
  * and renders modern interactive cards with dynamic indicator tracking.
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
+import { registerModuleExports, registerActions, formatVolume, escapeHtml, escapeAttr } from './utils.js';
+import { API } from './auth-api.js';
 
 let securitiesGroups = [];
 let filterConfig = null;
@@ -103,7 +103,7 @@ async function loadSecuritiesGroups() {
         container.innerHTML = `
             <div class="error-state card">
                 <p>Failed to load securities groups: ${escapeHtml(e.message)}</p>
-                <button class="btn btn-primary" onclick="loadSecuritiesGroups()" style="margin-top:12px;">Retry</button>
+                <button class="btn btn-primary" data-action="reload-securities-groups" style="margin-top:12px;">Retry</button>
             </div>`;
     }
 }
@@ -115,7 +115,7 @@ function renderSecuritiesGroups(groups) {
     const container = document.getElementById('securities-groups-container');
     container.innerHTML = groups.map(group => `
         <div class="securities-group-block card" id="group-card-${group.id}">
-            <div class="group-header" onclick="toggleGroupBlock('${group.id}')">
+            <div class="group-header" data-action="toggle-security-group" data-group-id="${escapeAttr(group.id)}">
                 <div class="group-header-left">
                     <span class="card-arrow" id="arrow-${group.id}">▶</span>
                     <span class="group-icon">📁</span>
@@ -133,7 +133,7 @@ function renderSecuritiesGroups(groups) {
                         <span class="search-icon">🔍</span>
                         <input type="text" class="form-input group-search-input"
                                placeholder="Filter within ${escapeHtml(group.displayName)}..."
-                               oninput="filterGroupSymbols('${group.id}', this.value)">
+                               data-input-action="filter-security-group" data-group-id="${escapeAttr(group.id)}">
                     </div>
                     <div class="group-stats-label" id="stats-${group.id}">
                         Showing ${group.symbolCount} securities
@@ -547,6 +547,15 @@ function toggleAllBlocks() {
 
     btn.textContent = isExpanding ? 'Collapse All' : 'Expand All';
 }
+
+registerActions({
+    'reload-securities-groups': () => loadSecuritiesGroups(),
+    'toggle-security-group': (el) => toggleGroupBlock(el.dataset.groupId),
+    'filter-security-group': (el) => filterGroupSymbols(el.dataset.groupId, el.value),
+    'toggle-all-security-blocks': () => toggleAllBlocks(),
+    'securities-global-search': (el) => handleGlobalSearch(el.value),
+    'clear-securities-search': () => clearSearch()
+});
 
 registerModuleExports({
     initSecuritiesPage,

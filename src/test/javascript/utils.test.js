@@ -441,4 +441,160 @@ describe('App Utility Functions', () => {
         window.innerWidth = savedWidth;
         jest.useRealTimers();
     });
+
+    test('state store, delegated event dispatcher, and page-bootstrap routes work cleanly', async () => {
+        const {
+            appState, CardStore, resetAppState, registerActions, bootstrapCurrentPage, PAGE_BOOTSTRAPPERS
+        } = require('../../main/resources/static/app');
+
+        resetAppState();
+        CardStore.setTrades('c1', [{ symbol: 'AAPL' }], 'options');
+        CardStore.setStrategyId('c1', 's1');
+        CardStore.setStrategyType('c1', 'PUT_CREDIT_SPREAD');
+        expect(CardStore.getTrades('c1').length).toBe(1);
+        expect(CardStore.getStrategyId('c1')).toBe('s1');
+        expect(CardStore.getStrategyType('c1')).toBe('PUT_CREDIT_SPREAD');
+        CardStore.toggleSort('c1', 'ticker');
+        expect(CardStore.getSortState('c1').direction).toBe('asc');
+        CardStore.toggleSort('c1', 'ticker');
+        expect(CardStore.getSortState('c1').direction).toBe('desc');
+        CardStore.toggleSort('c1', 'ticker');
+        expect(CardStore.getSortState('c1').direction).toBeNull();
+        expect(appState.userRole).toBe('ADMIN');
+
+        document.body.innerHTML = `
+            <aside class="sidebar"></aside>
+            <div id="sec-body"></div>
+            <div data-action="toggle-card-accordion"><span class="card-arrow"></span></div><div></div>
+            <button id="act-btn" data-action="custom-test-act" data-stop-propagation="true"></button>
+            <select id="chg-sel" data-change-action="custom-test-chg"><option value="A">A</option></select>
+            <input id="inp-el" data-input-action="custom-test-inp" value="x" />
+            <input id="kd-el" data-keydown-action="custom-test-kd" />
+            <div class="toast"><button id="toast-btn" data-action="dismiss-toast">✕</button></div>
+        `;
+        const spyAct = jest.fn();
+        const spyChg = jest.fn();
+        const spyInp = jest.fn();
+        const spyKd = jest.fn();
+        registerActions({
+            'custom-test-act': spyAct,
+            'custom-test-chg': spyChg,
+            'custom-test-inp': spyInp,
+            'custom-test-kd': spyKd
+        });
+        document.getElementById('act-btn').click();
+        document.getElementById('chg-sel').dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('inp-el').dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('kd-el').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        document.getElementById('toast-btn').click();
+
+        expect(spyAct).toHaveBeenCalledTimes(1);
+        expect(spyChg).toHaveBeenCalledTimes(1);
+        expect(spyInp).toHaveBeenCalledTimes(1);
+        expect(spyKd).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('.toast')).toBeNull();
+
+        expect(await bootstrapCurrentPage('nonexistent-page')).toBe(false);
+        expect(Object.keys(PAGE_BOOTSTRAPPERS).length).toBeGreaterThanOrEqual(15);
+
+        // Verify all registered delegated DOM actions and page bootstrappers execute cleanly
+        const { API, stopPolling, stopTimer } = require('../../main/resources/static/app');
+        const origGet = API.get;
+        const origPost = API.post;
+        const origDelete = API.delete;
+        API.get = jest.fn().mockResolvedValue([]);
+        API.post = jest.fn().mockResolvedValue({ message: 'OK' });
+        API.delete = jest.fn().mockResolvedValue({});
+        const origFetch = global.fetch;
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}), text: async () => '' });
+
+        document.body.innerHTML = `
+            <aside class="sidebar"><div class="sidebar-brand"></div></aside>
+            <div id="strategy-checkboxes"></div><div id="screener-checkboxes"></div>
+            <div id="results-container"><div id="term-group-short" class="term-group-body hidden"></div></div>
+            <button id="toggle-all-terms-btn" data-action="toggle-all-terms"></button>
+            <div id="screener-results-container"></div>
+            <div id="strategy-section"></div><div id="screener-section"></div>
+            <div id="custom-results"></div><div id="screener-custom-results"></div>
+            <div id="custom-progress"></div><div id="screener-custom-progress"></div>
+            <div id="rsi-custom-range-inputs"></div>
+            <div id="trade-conditions"></div><div id="ma-conditions"></div>
+            <select id="strategy-type"><option value="PUT_CREDIT_SPREAD">PCS</option></select>
+            <select id="screener-type"><option value="PRICE_DROP">PD</option></select>
+            <select id="earnings-preset-select" data-change-action="earnings-preset-change"><option value="">None</option></select>
+            <input id="earnings-conditions-input" data-input-action="sync-earnings-preset" />
+            <input id="global-search-input" data-input-action="securities-global-search" />
+            <input id="strategy-search-input" data-input-action="handle-strategy-search" />
+            <input id="greek-search-input" data-input-action="handle-greek-search" />
+            <div id="error-panel"><div class="error-panel-item"><button id="da-1" data-action="dismiss-single-alert"></button></div><button id="da-all" data-action="dismiss-error-panel"></button></div>
+            <div class="modal-overlay" open><button id="cls-m" data-action="close-modal"></button></div>
+            <div class="card"><button id="del-s" data-action="confirm-delete-custom-result" data-result-id="1"></button><button id="del-sc" data-action="confirm-delete-custom-screener" data-result-id="2"></button></div>
+            <div id="cal-detail-panel"></div><div id="logsContainer"></div>
+            <div id="securities-groups-container"></div><span id="toggle-all-text">Expand All</span>
+            <div id="strategies-grid"></div><div id="greeks-grid"></div>
+        `;
+        const clickActions = [
+            ['toggle-sidebar', {}], ['toggle-card', { target: 'x' }], ['toggle-section', { sectionId: 'strategy-section' }],
+            ['select-all-strategies', { selected: 'true' }], ['select-all-screeners', { selected: 'true' }],
+            ['close-modal', {}], ['show-screener-type-help', {}], ['cancel-execution', {}],
+            ['dismiss-single-alert', {}], ['dismiss-error-panel', {}], ['sign-in-google', {}], ['sign-in-apple', {}],
+            ['apply-dashboard-filter', { prefix: 'options' }], ['clear-dashboard-filter', { prefix: 'options' }],
+            ['sort-table', { cardId: 'c1', sortKey: 'ticker' }], ['show-trade-history', { strategyId: 's1', trade: '{"symbol":"AAPL","legs":[]}' }],
+            ['add-tech-condition', { containerId: 'ma-conditions', varsKey: 'MA_VARIABLES' }],
+            ['execute-selected', {}], ['toggle-all-terms', {}], ['execute-screeners-selected', {}],
+            ['focus-log-symbol', { stratSlug: 's', symSlug: 'AAPL' }], ['toggle-log-group', { groupId: 'g1' }],
+            ['handle-log-sort', { col: 'filterStage' }], ['load-logs', {}], ['clear-logs', {}],
+            ['cal-prev', {}], ['cal-next', {}], ['cal-today', {}], ['close-cal-detail', {}],
+            ['reload-securities-groups', {}], ['toggle-security-group', { groupId: 'top100' }],
+            ['toggle-all-security-blocks', {}], ['clear-securities-search', {}],
+            ['add-leg-condition', { containerId: 'trade-conditions' }], ['add-trade-condition', {}],
+            ['execute-custom', {}], ['reexecute-all-custom', {}],
+            ['load-filters-from-result', {}], ['reexecute-custom-strategy', { resultId: '' }],
+            ['execute-custom-screener', {}], ['reexecute-all-custom-screeners', {}],
+            ['load-screener-filters-from-result', {}], ['reexecute-custom-screener', { resultId: '' }],
+            ['set-bias-filter', { bias: 'ALL' }], ['clearStrategySearch', {}],
+            ['set-greek-order-filter', { order: 'ALL' }], ['clearGreekSearch', {}],
+            ['refresh-all-earnings', {}]
+        ];
+        for (const [act, ds] of clickActions) {
+            const b = document.createElement('button');
+            b.dataset.action = act;
+            b.getBoundingClientRect = () => ({ left: 10, top: 10, bottom: 20, width: 20, height: 20 });
+            Object.entries(ds).forEach(([k, v]) => { b.dataset[k] = v; });
+            document.body.appendChild(b);
+            b.click();
+        }
+        document.getElementById('earnings-preset-select').dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('earnings-conditions-input').dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('global-search-input').dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('strategy-search-input').dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('greek-search-input').dispatchEvent(new Event('input', { bubbles: true }));
+        const chgSc = document.createElement('select');
+        chgSc.dataset.changeAction = 'screener-type-change';
+        document.body.appendChild(chgSc);
+        chgSc.dispatchEvent(new Event('change', { bubbles: true }));
+        const inpSec = document.createElement('input');
+        inpSec.dataset.inputAction = 'filter-security-group';
+        inpSec.dataset.groupId = 'top100';
+        document.body.appendChild(inpSec);
+        inpSec.dispatchEvent(new Event('input', { bubbles: true }));
+        const kdF = document.createElement('input');
+        kdF.dataset.keydownAction = 'filter-input-keydown';
+        kdF.dataset.prefix = 'options';
+        document.body.appendChild(kdF);
+        kdF.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+        document.querySelectorAll('.modal-overlay').forEach(el => el.remove());
+
+        for (const pageKey of Object.keys(PAGE_BOOTSTRAPPERS)) {
+            await expect(bootstrapCurrentPage(pageKey)).resolves.toBe(true);
+        }
+
+        stopPolling();
+        stopTimer();
+        API.get = origGet;
+        API.post = origPost;
+        API.delete = origDelete;
+        global.fetch = origFetch;
+    });
 });

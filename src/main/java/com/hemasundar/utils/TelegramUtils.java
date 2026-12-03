@@ -4,7 +4,7 @@ import com.hemasundar.config.properties.TelegramConfig;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
 import com.hemasundar.technical.TechnicalScreener;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +24,7 @@ import java.util.Map;
  * Spring-managed service for sending alerts to Telegram via the Bot API using {@link RestClient}.
  * Acts purely as message transport; upstream DTOs provide formatted alert text.
  */
-@Log4j2
+@Slf4j
 @Component
 public class TelegramUtils {
 

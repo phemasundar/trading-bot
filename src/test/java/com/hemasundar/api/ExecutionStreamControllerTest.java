@@ -30,6 +30,7 @@ public class ExecutionStreamControllerTest {
     private StrategyExecutionService executionService;
 
     private ExecutionStateTracker stateTracker;
+    private FilterLogStore filterLogStore;
     private ExecutionStreamController controller;
     private MockMvc mockMvc;
 
@@ -37,13 +38,14 @@ public class ExecutionStreamControllerTest {
     public void setUp() {
         MockitoAnnotations.openMocks(this);
         stateTracker = new ExecutionStateTracker();
-        controller = new ExecutionStreamController(broadcaster, stateTracker, executionService);
+        filterLogStore = new FilterLogStore();
+        controller = new ExecutionStreamController(broadcaster, stateTracker, executionService, filterLogStore);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
     @AfterMethod
     public void tearDown() {
-        FilterLogStore.getInstance().setChangeListener(null);
+        filterLogStore.setChangeListener(null);
     }
 
     @Test
@@ -54,7 +56,7 @@ public class ExecutionStreamControllerTest {
 
         controller.registerListeners();
         stateTracker.setCurrentExecutionTask("Updated Task");
-        FilterLogStore.getInstance().clear();
+        filterLogStore.clear();
 
         verify(broadcaster).broadcastStatus(snapshot);
         verify(broadcaster).broadcastLogsChanged(0);

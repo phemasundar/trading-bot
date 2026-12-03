@@ -98,6 +98,8 @@ public class BearerTokenFilterTest {
         filter.doFilter(request, response, new MockFilterChain());
 
         assertEquals(response.getStatus(), HttpServletResponse.SC_OK);
+        assertEquals(response.getHeader("Content-Security-Policy"),
+                "script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
     }
 
     @Test
@@ -140,6 +142,8 @@ public class BearerTokenFilterTest {
         filter.doFilter(request, response, new MockFilterChain());
 
         assertEquals(response.getStatus(), HttpServletResponse.SC_OK);
+        assertEquals(response.getHeader("Content-Security-Policy"),
+                "script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
     }
 
     @Test
@@ -167,6 +171,8 @@ public class BearerTokenFilterTest {
         filter.doFilter(request, response, new MockFilterChain());
 
         assertEquals(response.getStatus(), HttpServletResponse.SC_OK);
+        assertEquals(response.getHeader("Content-Security-Policy"),
+                "script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
         assertEquals(request.getAttribute("userRole"), UserRole.READONLY.name());
     }
 
@@ -182,6 +188,8 @@ public class BearerTokenFilterTest {
         filter.doFilter(request, response, new MockFilterChain());
 
         assertEquals(response.getStatus(), HttpServletResponse.SC_OK);
+        assertEquals(response.getHeader("Content-Security-Policy"),
+                "script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
         assertEquals(request.getAttribute("userRole"), UserRole.READONLY.name());
     }
 
@@ -243,6 +251,8 @@ public class BearerTokenFilterTest {
         filter.doFilter(request, response, new MockFilterChain());
 
         assertEquals(response.getStatus(), HttpServletResponse.SC_OK);
+        assertEquals(response.getHeader("Content-Security-Policy"),
+                "script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
         assertEquals(request.getAttribute("userRole"), UserRole.ADMIN.name());
     }
 
@@ -251,6 +261,8 @@ public class BearerTokenFilterTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(apiRequest("GET", "/api/auth/config"), response, new MockFilterChain());
         assertEquals(response.getStatus(), HttpServletResponse.SC_OK);
+        assertEquals(response.getHeader("Content-Security-Policy"),
+                "script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
     }
 
     @Test
@@ -266,6 +278,8 @@ public class BearerTokenFilterTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         devFilter.doFilter(apiRequest("GET", "/api/strategies"), response, new MockFilterChain());
         assertEquals(response.getStatus(), HttpServletResponse.SC_OK);
+        assertEquals(response.getHeader("Content-Security-Policy"),
+                "script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
     }
 
     @Test

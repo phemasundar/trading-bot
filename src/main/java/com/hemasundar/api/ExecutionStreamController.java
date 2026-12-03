@@ -24,6 +24,7 @@ public class ExecutionStreamController {
     private final ExecutionEventBroadcaster broadcaster;
     private final ExecutionStateTracker stateTracker;
     private final StrategyExecutionService executionService;
+    private final FilterLogStore filterLogStore;
 
     /**
      * Subscribes {@link ExecutionEventBroadcaster} to state transitions and log updates
@@ -33,7 +34,7 @@ public class ExecutionStreamController {
     public void registerListeners() {
         stateTracker.setStateChangeListener(() ->
                 broadcaster.broadcastStatus(executionService.buildStatusSnapshot()));
-        FilterLogStore.getInstance().setChangeListener(broadcaster::broadcastLogsChanged);
+        filterLogStore.setChangeListener(broadcaster::broadcastLogsChanged);
     }
 
     /**

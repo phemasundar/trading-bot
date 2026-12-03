@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.hemasundar.config.properties.SupabaseConfig;
 import lombok.Getter;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -23,7 +23,7 @@ import java.net.URI;
  * Core HTTP client for interacting with Supabase PostgREST endpoints using Spring {@link RestClient}.
  * Handles authentication headers, base URL normalization, and provides a pre-configured {@link ObjectMapper}.
  */
-@Log4j2
+@Slf4j
 @Component
 public class SupabaseClient {
 

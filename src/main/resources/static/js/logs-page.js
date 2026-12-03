@@ -3,27 +3,26 @@
  * Filter count logs page rendering, grouping, sorting, and SSE/polling logic (logs.html).
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
+import { registerModuleExports, registerActions, escapeHtml, escapeAttr, showToast } from './utils.js';
+import { API, showErrorPanel, openEventStream } from './auth-api.js';
+import { appState } from './state.js';
 
 let _logsPollInterval = null;
 let _logsEventStream = null;
 let currentLogsData = [];
-window.logSortColumn = null;
-window.logSortAsc = true;
 
 function handleLogSort(column, event) {
     if (event) event.stopPropagation();
-    if (window.logSortColumn === column) {
-        if (window.logSortAsc) {
-            window.logSortAsc = false;
+    if (appState.logSortColumn === column) {
+        if (appState.logSortAsc) {
+            appState.logSortAsc = false;
         } else {
-            window.logSortColumn = null;
-            window.logSortAsc = true;
+            appState.logSortColumn = null;
+            appState.logSortAsc = true;
         }
     } else {
-        window.logSortColumn = column;
-        window.logSortAsc = true;
+        appState.logSortColumn = column;
+        appState.logSortAsc = true;
     }
     const container = document.getElementById('logsContainer');
     if (container && currentLogsData.length > 0) {
@@ -74,13 +73,15 @@ function startLogPollingFallback() {
 
 function startLogPolling() {
     stopLogPolling();
-    const canStream = typeof openEventStream === 'function'
+    const openStreamFn = (typeof globalThis !== 'undefined' && 'openEventStream' in globalThis)
+        ? globalThis.openEventStream : openEventStream;
+    const canStream = typeof openStreamFn === 'function'
         && typeof fetch === 'function'
         && typeof ReadableStream !== 'undefined'
         && typeof TextDecoder !== 'undefined';
 
     if (canStream) {
-        _logsEventStream = openEventStream({
+        _logsEventStream = openStreamFn({
             onStatus: (status) => {
                 applyLogStatusUpdate(status);
             },
@@ -212,7 +213,7 @@ function renderStockScreeningSection(screeningData, stratSlug, openScreening) {
     let qualifiedBadgesHtml = '';
     if (screeningData.qualifiedSymbols.length > 0) {
         qualifiedBadgesHtml = screeningData.qualifiedSymbols.map(sym =>
-            '<span class="log-stock-badge passed" onclick="focusSymbol(\'' + stratSlug + '\', \'' + sym.replace(/\W+/g, '-') + '\')" title="Click to view symbol options analysis">' +
+            `<span class="log-stock-badge passed" data-action="focus-log-symbol" data-strat-slug="${escapeAttr(stratSlug)}" data-sym-slug="${escapeAttr(sym.replace(/\W+/g, '-'))}" title="Click to view symbol options analysis">` +
                 '✓ ' + escapeHtml(sym) +
             '</span>'
         ).join(' ');
@@ -224,7 +225,7 @@ function renderStockScreeningSection(screeningData, stratSlug, openScreening) {
     if (screeningData.eliminatedList.length > 0) {
         eliminatedSectionHtml =
             '<div class="log-eliminated-block">' +
-                '<div class="log-eliminated-header" onclick="toggleLogGroup(\'' + elimId + '\')">' +
+                `<div class="log-eliminated-header" data-action="toggle-log-group" data-group-id="${escapeAttr(elimId)}">` +
                     '<div class="flex items-center gap-sm">' +
                         '<span class="card-arrow' + (isElimOpen ? ' open' : '') + '" id="arrow-' + elimId + '">&#9658;</span>' +
                         '<span class="log-eliminated-title">Eliminated Stocks (' + screeningData.eliminatedList.length + ')</span>' +
@@ -355,7 +356,7 @@ function renderLogGroups(entries, container) {
         badgesHtml += '<span class="card-badge" style="background:rgba(99,102,241,0.15);color:var(--primary)">' + stepCount + ' filter steps</span>';
 
         block.innerHTML =
-            '<div class="log-group-header" onclick="toggleLogGroup(\'' + groupId + '\')">' +
+            `<div class="log-group-header" data-action="toggle-log-group" data-group-id="${escapeAttr(groupId)}">` +
                 '<div class="flex items-center gap-sm">' +
                     '<span class="card-arrow' + (isOpen ? ' open' : '') + '" id="arrow-' + groupId + '">&#9658;</span>' +
                     '<span class="log-group-name">' + strategyName + '</span>' +
@@ -414,7 +415,7 @@ function renderLogSymbolGroups(entries, strategyName, openSymbols, openExpiries)
 
         html +=
             '<div class="log-symbol-block">' +
-                '<div class="log-symbol-header" onclick="toggleLogGroup(\'' + symId + '\')">' +
+                `<div class="log-symbol-header" data-action="toggle-log-group" data-group-id="${escapeAttr(symId)}">` +
                     '<div class="flex items-center gap-sm">' +
                         '<span class="card-arrow' + (isSymOpen ? ' open' : '') + '" id="arrow-' + symId + '">&#9658;</span>' +
                         '<span class="log-symbol-name">' + symbol + '</span>' +
@@ -434,34 +435,34 @@ function renderLogSymbolGroups(entries, strategyName, openSymbols, openExpiries)
 }
 
 function sortLogEntries(arr) {
-    if (!window.logSortColumn) return arr;
+    if (!appState.logSortColumn) return arr;
     return arr.toSorted((a, b) => {
         let valA, valB;
-        if (window.logSortColumn === 'filterStage') { valA = a.filterStage || ''; valB = b.filterStage || ''; }
-        else if (window.logSortColumn === 'tradesIn') { valA = a.tradesIn || 0; valB = b.tradesIn || 0; }
-        else if (window.logSortColumn === 'tradesOut') { valA = a.tradesOut || 0; valB = b.tradesOut || 0; }
-        else if (window.logSortColumn === 'filtered') { valA = (a.tradesIn||0)-(a.tradesOut||0); valB = (b.tradesIn||0)-(b.tradesOut||0); }
-        else if (window.logSortColumn === 'passRate') { valA = a.tradesIn > 0 ? (a.tradesOut/a.tradesIn) : 1; valB = b.tradesIn > 0 ? (b.tradesOut/b.tradesIn) : 1; }
-        if (valA < valB) return window.logSortAsc ? -1 : 1;
-        if (valA > valB) return window.logSortAsc ? 1 : -1;
+        if (appState.logSortColumn === 'filterStage') { valA = a.filterStage || ''; valB = b.filterStage || ''; }
+        else if (appState.logSortColumn === 'tradesIn') { valA = a.tradesIn || 0; valB = b.tradesIn || 0; }
+        else if (appState.logSortColumn === 'tradesOut') { valA = a.tradesOut || 0; valB = b.tradesOut || 0; }
+        else if (appState.logSortColumn === 'filtered') { valA = (a.tradesIn||0)-(a.tradesOut||0); valB = (b.tradesIn||0)-(b.tradesOut||0); }
+        else if (appState.logSortColumn === 'passRate') { valA = a.tradesIn > 0 ? (a.tradesOut/a.tradesIn) : 1; valB = b.tradesIn > 0 ? (b.tradesOut/b.tradesIn) : 1; }
+        if (valA < valB) return appState.logSortAsc ? -1 : 1;
+        if (valA > valB) return appState.logSortAsc ? 1 : -1;
         return 0;
     });
 }
 
 function buildLogFilterTable(rowsArr) {
     const getSortIndicator = (col) => {
-        if (window.logSortColumn === col) { return window.logSortAsc ? ' ↑' : ' ↓'; }
+        if (appState.logSortColumn === col) { return appState.logSortAsc ? ' ↑' : ' ↓'; }
         return '';
     };
-    const sortCls = (col) => window.logSortColumn === col ? 'sort-header active' : 'sort-header';
+    const sortCls = (col) => appState.logSortColumn === col ? 'sort-header active' : 'sort-header';
 
     return '<table class="data-table log-filter-table">' +
         '<thead><tr>' +
-            '<th class="' + sortCls('filterStage') + '" onclick="handleLogSort(\'filterStage\', event)" style="cursor:pointer;user-select:none;">FILTER STAGE' + getSortIndicator('filterStage') + '</th>' +
-            '<th class="' + sortCls('tradesIn') + '" onclick="handleLogSort(\'tradesIn\', event)" style="text-align:right;cursor:pointer;user-select:none;">IN' + getSortIndicator('tradesIn') + '</th>' +
-            '<th class="' + sortCls('tradesOut') + '" onclick="handleLogSort(\'tradesOut\', event)" style="text-align:right;cursor:pointer;user-select:none;">OUT' + getSortIndicator('tradesOut') + '</th>' +
-            '<th class="' + sortCls('filtered') + '" onclick="handleLogSort(\'filtered\', event)" style="text-align:right;cursor:pointer;user-select:none;">FILTERED' + getSortIndicator('filtered') + '</th>' +
-            '<th class="' + sortCls('passRate') + '" onclick="handleLogSort(\'passRate\', event)" style="text-align:right;width:120px;cursor:pointer;user-select:none;">PASS RATE' + getSortIndicator('passRate') + '</th>' +
+            '<th class="' + sortCls('filterStage') + '" data-action="handle-log-sort" data-col="filterStage" style="cursor:pointer;user-select:none;">FILTER STAGE' + getSortIndicator('filterStage') + '</th>' +
+            '<th class="' + sortCls('tradesIn') + '" data-action="handle-log-sort" data-col="tradesIn" style="text-align:right;cursor:pointer;user-select:none;">IN' + getSortIndicator('tradesIn') + '</th>' +
+            '<th class="' + sortCls('tradesOut') + '" data-action="handle-log-sort" data-col="tradesOut" style="text-align:right;cursor:pointer;user-select:none;">OUT' + getSortIndicator('tradesOut') + '</th>' +
+            '<th class="' + sortCls('filtered') + '" data-action="handle-log-sort" data-col="filtered" style="text-align:right;cursor:pointer;user-select:none;">FILTERED' + getSortIndicator('filtered') + '</th>' +
+            '<th class="' + sortCls('passRate') + '" data-action="handle-log-sort" data-col="passRate" style="text-align:right;width:120px;cursor:pointer;user-select:none;">PASS RATE' + getSortIndicator('passRate') + '</th>' +
         '</tr></thead>' +
         '<tbody>' + sortLogEntries(rowsArr).map(renderLogFilterRow).join('') + '</tbody>' +
     '</table>';
@@ -484,7 +485,7 @@ function renderLogSymbolContent(otherEntries, byExpiry, stratSlug, symSlug, open
 
             html +=
                 '<div class="log-expiry-block">' +
-                    '<div class="log-expiry-header" onclick="toggleLogGroup(\'' + expId + '\')">' +
+                    `<div class="log-expiry-header" data-action="toggle-log-group" data-group-id="${escapeAttr(expId)}">` +
                         '<div class="flex items-center gap-sm">' +
                             '<span class="card-arrow' + (isExpOpen ? ' open' : '') + '" id="arrow-' + expId + '">&#9658;</span>' +
                             '<span class="log-expiry-date">Expiry: ' + expDate + '</span>' +
@@ -505,7 +506,7 @@ function renderLogSymbolContent(otherEntries, byExpiry, stratSlug, symSlug, open
         const isOtherOpen = openExpiries ? (openExpiries.has(otherId) || expiryDates.length === 0) : true;
         html +=
             '<div class="log-expiry-block log-expiry-other">' +
-                '<div class="log-expiry-header" onclick="toggleLogGroup(\'' + otherId + '\')">' +
+                `<div class="log-expiry-header" data-action="toggle-log-group" data-group-id="${escapeAttr(otherId)}">` +
                     '<div class="flex items-center gap-sm">' +
                         '<span class="card-arrow' + (isOtherOpen ? ' open' : '') + '" id="arrow-' + otherId + '">&#9658;</span>' +
                         '<span class="log-expiry-date" style="color:var(--text-muted)">Other (symbol-level)</span>' +
@@ -562,6 +563,14 @@ function focusSymbol(stratSlug, symSlug) {
         block.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 }
+
+registerActions({
+    'focus-log-symbol': (el) => focusSymbol(el.dataset.stratSlug, el.dataset.symSlug),
+    'toggle-log-group': (el) => toggleLogGroup(el.dataset.groupId),
+    'handle-log-sort': (el, e) => handleLogSort(el.dataset.col, e),
+    'load-logs': () => loadLogs(),
+    'clear-logs': () => clearLogs()
+});
 
 registerModuleExports({
     handleLogSort,

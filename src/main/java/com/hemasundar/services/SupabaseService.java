@@ -5,7 +5,7 @@ import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.supabase.*;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.collections4.CollectionUtils;
@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
  * execution results.
  * This class acts as a facade, delegating to specific repositories.
  */
-@Log4j2
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SupabaseService {

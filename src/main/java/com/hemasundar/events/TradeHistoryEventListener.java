@@ -5,7 +5,7 @@ import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.services.supabase.TradeHistoryRepository;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 /**
  * Event listener for historical trade recording upon strategy execution completion.
  */
-@Log4j2
+@Slf4j
 @Component
 public class TradeHistoryEventListener {
 

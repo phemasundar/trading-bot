@@ -3,13 +3,16 @@
  * Options custom execution form logic, leg filters, strategy templates, and custom results loading.
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
-import './filter-panel.js';
-import './trade-table.js';
-import './custom-cards.js';
-import './dashboard.js';
-import './condition-builder.js';
+import { registerModuleExports, registerActions, renderFilterHelpBtn, decodeAttr, escapeHtml, showToast, loadFilterDescriptions, autoAdjustSelectWidth } from './utils.js';
+import { initAuth, fetchAndRenderMarketStatus, API, startTimer, stopTimer, showErrorPanel, startPolling, pollUntilComplete } from './auth-api.js';
+import { renderFilterGrid, renderTechFiltersGrid } from './filter-panel.js';
+import { loadStrategyColumnsConfig, fetchAndInjectTodayPerformance } from './trade-table.js';
+import { loadCustomCardsList, reexecuteSingleCustomCard, renderTemplateAccordionList, executeAllCustomCards } from './custom-cards.js';
+import { addConditionRow, getConditionsFromContainer, fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from './condition-builder.js';
+import { buildResultCard, checkExecutionStatus } from './dashboard.js';
+import { appState } from './state.js';
+
+const getWinOrLocal = (name, fn) => (typeof window !== 'undefined' && name in window) ? window[name] : fn;
 
 const STRATEGY_TYPES = [
     { value: 'PUT_CREDIT_SPREAD', label: 'Put Credit Spread', group: 'credit_spread' },
@@ -106,13 +109,11 @@ const STRATEGY_LEG_CONFIG = {
 
 const STRATEGY_SCALAR_FIELDS = {
     credit_spread: [],
-    iron_condor: [
-        { key: 'minCombinedCredit', label: 'Min Combined Credit', placeholder: '100' },
-    ],
+    iron_condor: [],
     leap: [
         { key: 'marginInterestRate', label: 'Margin Interest Rate', placeholder: '6.0', step: '0.1' },
         { key: 'savingsInterestRate', label: 'Savings Interest Rate', placeholder: '10.0', step: '0.1' },
-        { key: 'relaxationPriority', label: 'Relaxation Priority (comma separated)', placeholder: 'maxCAGRForBreakEven, maxOptionPricePercent', type: 'text' },
+        { key: 'relaxationPriority', label: 'Relaxation Priority (comma separated)', placeholder: 'BREAKEVEN_CAGR, OPTION_PRICE_PCT, COST_SAVINGS_PCT', type: 'text' },
         { key: 'sortPriority', label: 'Sort Priority (comma separated)', placeholder: 'daysToExpiration, costSavingsPercent', type: 'text' },
     ],
     bwb: [
@@ -226,7 +227,7 @@ async function checkCustomExecutionStatus() {
 
         const status = await API.get('/api/status');
         if (status.running) {
-            window.currentExecutionTaskName = status.currentTask || "";
+            appState.currentExecutionTaskName = status.currentTask || "";
             progress.className = 'progress-container active';
             startTimer(status.startTimeMs);
             const execAllBtn = document.getElementById('execute-all-custom-btn');
@@ -234,15 +235,16 @@ async function checkCustomExecutionStatus() {
                 execAllBtn.disabled = true;
                 execAllBtn.innerHTML = '⏳ Executing...';
             }
-            document.querySelectorAll('button[onclick*="reexecuteCustomStrategy"]').forEach(b => b.disabled = true);
-            startPolling(() => {
+            const btnSel = 'button[data-action="reexecute-custom-strategy"], button[onclick*="reexecuteCustomStrategy"]';
+            document.querySelectorAll(btnSel).forEach(b => b.disabled = true);
+            getWinOrLocal('startPolling', startPolling)(() => {
                 progress.className = 'progress-container';
                 stopTimer();
                 if (execAllBtn) {
                     execAllBtn.disabled = false;
                     execAllBtn.innerHTML = '▶ Execute All';
                 }
-                document.querySelectorAll('button[onclick*="reexecuteCustomStrategy"]').forEach(b => b.disabled = false);
+                document.querySelectorAll(btnSel).forEach(b => b.disabled = false);
                 loadCustomResults();
                 showToast('Strategy execution completed!');
             });
@@ -535,7 +537,7 @@ function renderSpecificFilters(strategyValue) {
         html += `<div class="condition-section">
             <div class="condition-section-header">
                 <label class="condition-section-title">${escapeHtml(leg.title)} Conditions ${renderFilterHelpBtn('legConditions', `${leg.title} Conditions`)}</label>
-                <button type="button" class="btn btn-ghost btn-sm condition-add-btn" onclick="addConditionRow('${leg.prefix}-conditions', LEG_VARIABLES)">+ Add Condition</button>
+                <button type="button" class="btn btn-ghost btn-sm condition-add-btn" data-action="add-leg-condition" data-container-id="${leg.prefix}-conditions">+ Add Condition</button>
             </div>
             <div id="${leg.prefix}-conditions" class="conditions-list"></div>
         </div>`;
@@ -676,10 +678,10 @@ async function executeCustom(customResultId = null, isBatch = false) {
         showToast(res.message);
         startTimer(Date.now());
         if (isBatch) {
-            await pollUntilComplete();
+            await getWinOrLocal('pollUntilComplete', pollUntilComplete)();
             return true;
         }
-        startPolling(() => {
+        getWinOrLocal('startPolling', startPolling)(() => {
             if (progress) progress.className = 'progress-container';
             stopTimer();
             loadCustomResults(customResultId);
@@ -708,7 +710,7 @@ async function loadCustomResults(updatedResultId = null) {
         buildCardFn: r => buildResultCard(r, 'Custom'),
         getIdFn: r => r.strategyId || r.screenerId || '',
         hasItemsFn: r => r.trades && r.trades.length > 0,
-        onLoadedFn: container => fetchAndInjectTodayPerformance(container),
+        onLoadedFn: container => getWinOrLocal('fetchAndInjectTodayPerformance', fetchAndInjectTodayPerformance)(container),
         onErrorFn: () => {
             if (typeof checkExecutionStatus === 'function') {
                 checkExecutionStatus();
@@ -721,7 +723,7 @@ function reexecuteAllCustomStrategies() {
     return executeAllCustomCards({
         containerId: 'custom-results',
         executeAllBtnId: 'execute-all-custom-btn',
-        cardBtnSelector: 'button[onclick*="reexecuteCustomStrategy"]',
+        cardBtnSelector: 'button[data-action="reexecute-custom-strategy"], button[onclick*="reexecuteCustomStrategy"]',
         batchApiEndpoint: '/api/execute/custom/batch',
         buildRequestFn: (card, execBtn) => {
             loadFiltersFromResult(execBtn, true);
@@ -739,26 +741,23 @@ function reexecuteAllCustomStrategies() {
     });
 }
 
+registerActions({
+    'add-leg-condition': (el) => addConditionRow(el.dataset.containerId, LEG_VARIABLES),
+    'add-trade-condition': () => addConditionRow('trade-conditions', TRADE_VARIABLES),
+    'earnings-preset-change': (el) => onEarningsPresetChange(el),
+    'sync-earnings-preset': () => syncEarningsPresetFromInput(),
+    'execute-custom': () => executeCustom(),
+    'reexecute-all-custom': () => reexecuteAllCustomStrategies(),
+    'load-filters-from-result': (el) => loadFiltersFromResult(el),
+    'reexecute-custom-strategy': (el) => reexecuteCustomStrategy(el, el.dataset.resultId)
+});
+
 const CUSTOM_EXECUTE_EXPORTS = {
-    STRATEGY_TYPES,
-    TRADE_VARIABLES,
-    LEG_VARIABLES,
-    STRATEGY_LEG_CONFIG,
-    STRATEGY_SCALAR_FIELDS,
-    initExecutePage,
-    checkCustomExecutionStatus,
-    renderStrategyTemplates,
-    loadTemplateParams,
-    loadFiltersFromResult,
-    reexecuteCustomStrategy,
-    reexecuteAllCustomStrategies,
-    renderSpecificFilters,
-    getCustomStrategyPayload,
-    executeCustom,
-    loadCustomResults,
-    EARNINGS_PRESETS,
-    onEarningsPresetChange,
-    syncEarningsPresetFromInput
+    STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS,
+    initExecutePage, checkCustomExecutionStatus, renderStrategyTemplates, loadTemplateParams,
+    loadFiltersFromResult, reexecuteCustomStrategy, reexecuteAllCustomStrategies, renderSpecificFilters,
+    getCustomStrategyPayload, executeCustom, loadCustomResults, EARNINGS_PRESETS,
+    onEarningsPresetChange, syncEarningsPresetFromInput
 };
 
 registerModuleExports(CUSTOM_EXECUTE_EXPORTS);
@@ -766,25 +765,11 @@ registerModuleExports(CUSTOM_EXECUTE_EXPORTS);
 export * from './condition-builder.js';
 export { escapeHtml } from './utils.js';
 export {
-    STRATEGY_TYPES,
-    TRADE_VARIABLES,
-    LEG_VARIABLES,
-    STRATEGY_LEG_CONFIG,
-    STRATEGY_SCALAR_FIELDS,
-    initExecutePage,
-    checkCustomExecutionStatus,
-    renderStrategyTemplates,
-    loadTemplateParams,
-    loadFiltersFromResult,
-    reexecuteCustomStrategy,
-    reexecuteAllCustomStrategies,
-    renderSpecificFilters,
-    getCustomStrategyPayload,
-    executeCustom,
-    loadCustomResults,
-    EARNINGS_PRESETS,
-    onEarningsPresetChange,
-    syncEarningsPresetFromInput
+    STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS,
+    initExecutePage, checkCustomExecutionStatus, renderStrategyTemplates, loadTemplateParams,
+    loadFiltersFromResult, reexecuteCustomStrategy, reexecuteAllCustomStrategies, renderSpecificFilters,
+    getCustomStrategyPayload, executeCustom, loadCustomResults, EARNINGS_PRESETS,
+    onEarningsPresetChange, syncEarningsPresetFromInput
 };
 
 

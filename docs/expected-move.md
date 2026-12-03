@@ -308,10 +308,10 @@ Configured in [`strategies-config.yml`](file:///c:/Projects/trading-bot/src/main
 ## 6. Caching, Batch Pre-Warming & Runtime Complexity
 
 1. **Zero Extra Network Calls During Waterfall Execution**:
-   - In [`StrategyExecutionService.java`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/services/StrategyExecutionService.java), each 16-symbol micro-batch pre-populates:
-     - `OptionChainCache` (single Schwab option chain fetch per unique symbol)
-     - `QuotesCache` (single bulk Schwab quotes request per micro-batch)
-     - `IVDataRepository.ivStatsCache` via `supabaseService.preloadIVStats(microBatch)` (single PostgREST RPC `get_iv_stats_bulk` call per micro-batch, including negative-cache entries for `< 20`-row symbols)
+   - In [`StrategyExecutionService.java`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/services/StrategyExecutionService.java), each 16-symbol micro-batch pre-populates Spring-managed Caffeine TTL caches:
+     - `OptionChainCache` (single Schwab option chain fetch per unique symbol, 15m TTL)
+     - `QuotesCache` (single bulk Schwab quotes request per micro-batch, 15m TTL)
+     - `IVDataRepository` Caffeine `ivStatsCache` via `supabaseService.preloadIVStats(microBatch)` (single PostgREST RPC `get_iv_stats_bulk` call per micro-batch, 6h TTL, including negative-cache entries for `< 20`-row symbols)
      - `earnings_cache.json` via upfront `finnHubAPIs.getEarningsByTicker(...)` in `AbstractTradingStrategy.findTrades()`
 2. **Per-`(Symbol, ExpiryDate)` Memoization**:
    - [`OptionChainResponse.java`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/options/models/OptionChainResponse.java) holds a `@JsonIgnore` transient `ConcurrentHashMap<String, ExpectedMoveResult> expectedMoveCache` accessed via `computeIfAbsentExpectedMove(expiryDate, loader)`.
@@ -321,7 +321,7 @@ Configured in [`strategies-config.yml`](file:///c:/Projects/trading-bot/src/main
 
 ## 7. DTO Serialization, UI Trade Details & Telegram Formatting
 
-When a surviving `TradeSetup` is converted via [`Trade.fromTradeSetup(setup, symbol)`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/dto/Trade.java):
+When a surviving `TradeSetup` is converted via [`Trade.fromTradeSetup(setup, symbol, companyName)`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/dto/Trade.java) (decoupled from static cache lookups):
 1. **Structured JSON Fields on `Trade`**:
    - `expectedMoveLowerPrice`, `expectedMoveUpperPrice`, `expectedMoveUpsideDollars`, `expectedMoveDownsideDollars`, `expectedMoveUpsidePct`, `expectedMoveDownsidePct`, `expectedMoveTier` (`"Tier 1"`, `"Tier 2"`, `"Tier 3"`, `"LEAPS"`), and `expectedMoveReason` (diagnostic tier selection / fallback explanation).
 2. **`tradeDetails` String & Telegram Notifications**:

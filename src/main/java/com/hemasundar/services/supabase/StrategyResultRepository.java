@@ -7,7 +7,7 @@ import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
@@ -22,7 +22,7 @@ import java.util.List;
  * Repository for persisting and querying latest options strategy execution results
  * in Supabase ({@code latest_strategy_results}).
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class StrategyResultRepository {

@@ -3,9 +3,9 @@
  * Logic for rendering strategy-config.json and securities file lists on config.html.
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
-import './filter-panel.js';
+import { registerModuleExports, renderFilterHelpBtn, renderDocInfoBtn, loadFilterDescriptions } from './utils.js';
+import { initAuth, fetchAndRenderMarketStatus, API } from './auth-api.js';
+import { renderFilterGrid, renderTechFiltersGrid, renderFundamentalFiltersGrid } from './filter-panel.js';
 
 async function initConfigPage() {
     const authed = await initAuth();

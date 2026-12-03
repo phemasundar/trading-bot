@@ -2,9 +2,12 @@
  * Trading Bot — Custom Card Actions, Deletion Modals, Accordions & Batch Re-Execution
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
-import './filter-panel.js';
+import { registerModuleExports, registerActions, createModalOverlay, closeModalOverlay, escapeAttr, showToast } from './utils.js';
+import { API, startTimer, stopTimer, startPolling, pollUntilComplete } from './auth-api.js';
+import { showDashboardFilterBar, hideDashboardFilterBar, resetDashboardFilter } from './filter-panel.js';
+import { appState } from './state.js';
+
+const getWindowOrLocal = (name, localFn) => (typeof window !== 'undefined' && name in window) ? window[name] : localFn;
 
 // ── Card Action Buttons Component ──
 
@@ -13,10 +16,13 @@ import './filter-panel.js';
  */
 function renderCardActionButtons({
     hasLoad = false,
+    loadAction = '',
     loadFn = '',
     hasExecute = false,
+    executeAction = '',
     executeFn = '',
     hasDelete = false,
+    deleteAction = '',
     deleteFn = '',
     dataAttrs = {}
 }) {
@@ -36,16 +42,21 @@ function renderCardActionButtons({
         }
     }
 
+    const resolveAct = (act, fallbackFn) => act || (fallbackFn && fallbackFn.includes('(') ? fallbackFn.split('(')[0] : '');
+    const lAct = resolveAct(loadAction, loadFn);
+    const eAct = resolveAct(executeAction, executeFn);
+    const dAct = resolveAct(deleteAction, deleteFn);
+
     const loadBtn = hasLoad
-        ? `<button type="button" class="btn btn-primary btn-sm" style="${getMargin()}" onclick="event.stopPropagation(); ${loadFn}"${attrStr}>⬆ Load</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm" style="${getMargin()}" data-action="${escapeAttr(lAct)}" data-stop-propagation="true"${attrStr}>⬆ Load</button>`
         : '';
 
     const executeBtn = hasExecute
-        ? `<button type="button" class="btn btn-primary btn-sm" style="${getMargin()}" onclick="event.stopPropagation(); ${executeFn}"${attrStr}>▶ Execute</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm" style="${getMargin()}" data-action="${escapeAttr(eAct)}" data-stop-propagation="true"${attrStr}>▶ Execute</button>`
         : '';
 
     const deleteBtn = hasDelete
-        ? `<button type="button" class="btn btn-danger btn-sm" style="${getMargin()}" onclick="event.stopPropagation(); ${deleteFn}">🗑 Delete</button>`
+        ? `<button type="button" class="btn btn-danger btn-sm" style="${getMargin()}" data-action="${escapeAttr(dAct)}" data-stop-propagation="true"${attrStr}>🗑 Delete</button>`
         : '';
 
     return {
@@ -78,7 +89,7 @@ function showDeleteConfirmationModal({
                 ${message}
             </p>
             <div class="flex gap-sm" style="justify-content: center;">
-                <button type="button" class="btn btn-secondary" id="cancel-delete-btn" onclick="closeModalOverlay(this)">Cancel</button>
+                <button type="button" class="btn btn-secondary" id="cancel-delete-btn" data-action="close-modal">Cancel</button>
                 <button class="btn btn-danger" id="confirm-delete-btn">🗑 Delete</button>
             </div>`
     });
@@ -93,6 +104,7 @@ function showDeleteConfirmationModal({
  * Performs animated card deletion from DOM following successful API deletion.
  */
 async function deleteCardWithAnimation(card, deletePromiseFn, successMessage) {
+    const toastFn = getWindowOrLocal('showToast', showToast);
     try {
         await deletePromiseFn();
         if (card) {
@@ -101,9 +113,9 @@ async function deleteCardWithAnimation(card, deletePromiseFn, successMessage) {
             card.style.transform = 'translateX(20px)';
             setTimeout(() => card.remove(), 320);
         }
-        showToast(successMessage);
+        toastFn(successMessage);
     } catch (e) {
-        showToast(`Failed to delete: ${e.message}`, 'error');
+        toastFn(`Failed to delete: ${e.message}`, 'error');
     }
 }
 
@@ -126,8 +138,8 @@ async function deleteCustomCardAndRefreshCount({ card, apiDeleteFn, toastMessage
             count: Math.max(0, remaining)
         });
         if (filterPrefix && remaining <= 0) {
-            resetDashboardFilter(filterPrefix);
-            hideDashboardFilterBar(filterPrefix);
+            getWindowOrLocal('resetDashboardFilter', resetDashboardFilter)(filterPrefix);
+            getWindowOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)(filterPrefix);
         }
     }
 }
@@ -181,7 +193,7 @@ async function loadCustomCardsList({
 }) {
     const container = document.getElementById(containerId);
     if (!container) return;
-    if (filterPrefix) resetDashboardFilter(filterPrefix);
+    if (filterPrefix) getWindowOrLocal('resetDashboardFilter', resetDashboardFilter)(filterPrefix);
     try {
         const openCardIds = new Set();
         container.querySelectorAll('.card-content.open').forEach(el => {
@@ -192,7 +204,8 @@ async function loadCustomCardsList({
             openFilterIds.add(el.id);
         });
 
-        const results = await API.get(endpoint);
+        const apiClient = (typeof window !== 'undefined' && window.API) || API;
+        const results = await apiClient.get(endpoint);
         container.replaceChildren();
         if (typeof updateExecuteAllButtonState === 'function') {
             updateExecuteAllButtonState({
@@ -203,7 +216,7 @@ async function loadCustomCardsList({
         }
         if (!results || results.length === 0) {
             container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🔬</div>${emptyMessage}</div>`;
-            if (filterPrefix) hideDashboardFilterBar(filterPrefix);
+            if (filterPrefix) getWindowOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)(filterPrefix);
             return;
         }
         for (const r of results) {
@@ -225,11 +238,11 @@ async function loadCustomCardsList({
                 if (filterArrow) filterArrow.classList.add('open');
             }
         }
-        if (filterPrefix) showDashboardFilterBar(filterPrefix);
+        if (filterPrefix) getWindowOrLocal('showDashboardFilterBar', showDashboardFilterBar)(filterPrefix);
         if (onLoadedFn) onLoadedFn(container);
     } catch (e) {
         container.innerHTML = `<div class="empty-state text-danger">${errorPrefix}: ${e.message}</div>`;
-        if (filterPrefix) hideDashboardFilterBar(filterPrefix);
+        if (filterPrefix) getWindowOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)(filterPrefix);
         if (typeof updateExecuteAllButtonState === 'function') {
             updateExecuteAllButtonState({
                 btnId: executeAllBtnId,
@@ -272,16 +285,16 @@ async function renderTemplateAccordionList({ containerId, configKey, filterFn, b
     const container = document.getElementById(containerId);
     if (!container) return;
 
-    if (!window.appConfig) {
+    if (!appState.appConfig) {
         try {
-            window.appConfig = await API.get('/api/config');
+            appState.appConfig = await API.get('/api/config');
         } catch (e) {
             container.replaceChildren();
             return;
         }
     }
 
-    const list = (window.appConfig && window.appConfig[configKey]) || [];
+    const list = (appState.appConfig && appState.appConfig[configKey]) || [];
     const matching = list.filter(filterFn);
 
     if (matching.length === 0) {
@@ -355,8 +368,12 @@ async function executeAllCustomCards({
     entityNamePlural = 'items',
     isProgressActiveFn
 }) {
+    const toastFn = getWindowOrLocal('showToast', showToast);
+    const timerStartFn = getWindowOrLocal('startTimer', startTimer);
+    const timerStopFn = getWindowOrLocal('stopTimer', stopTimer);
+    const apiClient = (typeof globalThis !== 'undefined' && globalThis.API) || getWindowOrLocal('API', API);
     if (isProgressActiveFn && isProgressActiveFn()) {
-        showToast('An execution is already in progress', 'info');
+        toastFn('An execution is already in progress', 'info');
         return;
     }
 
@@ -365,7 +382,7 @@ async function executeAllCustomCards({
 
     const cards = Array.from(container.querySelectorAll('.card')).filter(c => c.querySelector(cardBtnSelector));
     if (cards.length === 0) {
-        showToast(`No ${entityNamePlural} to execute`, 'info');
+        toastFn(`No ${entityNamePlural} to execute`, 'info');
         return;
     }
 
@@ -389,7 +406,7 @@ async function executeAllCustomCards({
         }
 
         if (requests.length === 0) {
-            showToast(`No valid ${entityNamePlural} found to execute`, 'error');
+            toastFn(`No valid ${entityNamePlural} found to execute`, 'error');
             if (executeAllBtn) {
                 executeAllBtn.disabled = false;
                 executeAllBtn.innerHTML = originalAllText;
@@ -398,13 +415,14 @@ async function executeAllCustomCards({
             return;
         }
 
-        const res = await API.post(batchApiEndpoint, requests);
-        showToast(res.message);
-        startTimer(Date.now());
+        const res = await apiClient.post(batchApiEndpoint, requests);
+        toastFn(res.message);
+        timerStartFn(Date.now());
 
-        if (typeof pollUntilComplete === 'function') {
-            await pollUntilComplete();
-            stopTimer();
+        const pollFn = getWindowOrLocal('pollUntilComplete', pollUntilComplete);
+        if (typeof pollFn === 'function') {
+            await pollFn();
+            timerStopFn();
             if (executeAllBtn) {
                 executeAllBtn.disabled = false;
                 executeAllBtn.innerHTML = originalAllText;
@@ -416,10 +434,10 @@ async function executeAllCustomCards({
             if (reloadResultsFn) {
                 await reloadResultsFn();
             }
-            showToast(`Batch execution of ${entityNamePlural} completed!`);
+            toastFn(`Batch execution of ${entityNamePlural} completed!`);
         } else {
-            startPolling(() => {
-                stopTimer();
+            getWindowOrLocal('startPolling', startPolling)(() => {
+                timerStopFn();
                 if (executeAllBtn) {
                     executeAllBtn.disabled = false;
                     executeAllBtn.innerHTML = originalAllText;
@@ -431,12 +449,12 @@ async function executeAllCustomCards({
                 if (reloadResultsFn) {
                     reloadResultsFn();
                 }
-                showToast(`Batch execution of ${entityNamePlural} completed!`);
+                toastFn(`Batch execution of ${entityNamePlural} completed!`);
             });
         }
     } catch (e) {
         console.error(`Error in batch execute (${entityNamePlural}):`, e);
-        showToast(`Failed to start batch execution: ${e.message}`, 'error');
+        toastFn(`Failed to start batch execution: ${e.message}`, 'error');
         if (executeAllBtn) {
             executeAllBtn.disabled = false;
             executeAllBtn.innerHTML = originalAllText;

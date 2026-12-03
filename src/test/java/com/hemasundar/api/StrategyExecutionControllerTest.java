@@ -50,7 +50,7 @@ public class StrategyExecutionControllerTest {
     private com.hemasundar.utils.SecuritiesResolver securitiesResolver;
 
     @Mock
-    private com.hemasundar.apis.ThinkOrSwimAPIs ThinkOrSwimAPIs;
+    private com.hemasundar.apis.ThinkOrSwimAPIs thinkOrSwimAPIs;
 
     @Mock
     private com.hemasundar.config.StrategiesConfigLoader strategiesConfigLoader;
@@ -92,7 +92,7 @@ public class StrategyExecutionControllerTest {
         when(configValidator.validateIVData()).thenReturn(java.util.Optional.empty());
         com.hemasundar.utils.EarningsCacheManager.setCacheValidityDays(5);
         executionRequestMapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher);
-        strategyController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.empty());
+        strategyController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.empty());
         authConfigController = new AuthConfigController(supabaseConfig, rolesConfigLoader);
         screenerController = new ScreenerController(screenerExecutionService, executionService, supabaseService, executionRequestMapper);
         securitiesController = new SecuritiesController(securitiesResolver);
@@ -265,8 +265,8 @@ public class StrategyExecutionControllerTest {
                 .securities("AAPL")
                 .filter(Map.of(
                         "targetDTE", 45,
-                        "maxLossLimit", 500.0,
-                        "shortLeg", Map.of("minDelta", 0.15)))
+                        "conditions", List.of("MAX_LOSS <= 500.0"),
+                        "shortLeg", Map.of("conditions", List.of("DELTA >= 0.15"))))
                 .build();
         when(executionService.isExecutionRunning()).thenReturn(false);
 
@@ -462,7 +462,7 @@ public class StrategyExecutionControllerTest {
         equityData.setIsOpen(true);
         mockResponse.setEquity(Map.of("EQ", equityData));
         
-        when(ThinkOrSwimAPIs.getMarketHours()).thenReturn(mockResponse);
+        when(thinkOrSwimAPIs.getMarketHours()).thenReturn(mockResponse);
 
         mockMvc.perform(get("/api/market-status"))
                 .andExpect(status().isOk())
@@ -471,7 +471,7 @@ public class StrategyExecutionControllerTest {
 
     @Test
     public void testGetMarketStatus_Error() throws Exception {
-        when(ThinkOrSwimAPIs.getMarketHours()).thenThrow(new RuntimeException("API Down"));
+        when(thinkOrSwimAPIs.getMarketHours()).thenThrow(new RuntimeException("API Down"));
 
         mockMvc.perform(get("/api/market-status"))
                 .andExpect(status().isInternalServerError())
@@ -725,7 +725,7 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVStats("AAPL")).thenReturn(Map.of("minIV", 18.4, "maxIV", 45.6, "currentIV", 34.1));
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
         MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)
@@ -746,7 +746,7 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVRank("AAPL")).thenReturn(null);
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
         MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)
@@ -762,7 +762,7 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVRank("AAPL")).thenThrow(new IOException("Connection reset"));
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, ThinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
         MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)
@@ -783,7 +783,7 @@ public class StrategyExecutionControllerTest {
         com.hemasundar.pojos.QuotesResponse.QuoteData data = new com.hemasundar.pojos.QuotesResponse.QuoteData();
         data.setQuote(quote);
 
-        when(ThinkOrSwimAPIs.getQuotes(List.of("AAPL"), "quote", null))
+        when(thinkOrSwimAPIs.getQuotes(List.of("AAPL"), "quote", null))
                 .thenReturn(Map.of("AAPL", data));
 
         mockMvc.perform(get("/api/quotes?symbols=AAPL"))
@@ -882,9 +882,33 @@ public class StrategyExecutionControllerTest {
 
         mockMvc.perform(post("/api/execute/custom")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(CustomExecuteRequest.builder().build())))
+                .content(objectMapper.writeValueAsString(CustomExecuteRequest.builder()
+                        .strategyType("PUT_CREDIT_SPREAD")
+                        .securities("AAPL")
+                        .build())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Missing required property: earnings.cache-validity-days"));
+    }
+
+    @Test
+    public void testExecuteValidation_RejectsNegativeIndicesAndBlankTypes() throws Exception {
+        mockMvc.perform(post("/api/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"strategyIndices\":[-1],\"screenerIndices\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Strategy index must be >= 0")));
+
+        mockMvc.perform(post("/api/execute/custom")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"strategyType\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("strategyType is required")));
+
+        mockMvc.perform(post("/api/execute/custom-screener")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"screenerType\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("screenerType is required")));
     }
 
     @Test

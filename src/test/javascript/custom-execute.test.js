@@ -112,7 +112,7 @@ describe('Custom Options Execute Tests', () => {
         await initExecutePage();
         const select = document.getElementById('strategy-type');
         expect(select.value).toBe('IRON_CONDOR');
-        expect(document.getElementById('specific-filters').innerHTML).toContain('Min Combined Credit');
+        expect(document.getElementById('specific-filters').innerHTML).toContain('Put Short Leg Conditions');
     });
 
     test('renderSpecificFilters renders for all strategy groups', () => {
@@ -121,7 +121,7 @@ describe('Custom Options Execute Tests', () => {
         expect(document.getElementById('specific-filters').innerHTML).toContain('Short Leg Conditions');
 
         renderSpecificFilters('IRON_CONDOR');
-        expect(document.getElementById('specific-filters').innerHTML).toContain('Min Combined Credit');
+        expect(document.getElementById('specific-filters').innerHTML).toContain('Put Short Leg Conditions');
 
         renderSpecificFilters('LONG_CALL_LEAP');
         expect(document.getElementById('specific-filters').innerHTML).toContain('Long Call Conditions');

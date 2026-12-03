@@ -16,14 +16,14 @@
     <script src="/theme.js"></script>
 </head>
 
-<body>
+<body data-page="dashboard">
     <div class="app-layout">
         <!-- Mobile menu toggle -->
-        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="toggleSidebar()">☰</button>
+        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" data-action="toggle-sidebar">☰</button>
 
         <!-- Sidebar -->
         <nav class="sidebar" data-sidebar></nav>
-        <div class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+        <div class="sidebar-backdrop" data-action="toggle-sidebar"></div>
 
         <!-- Main Content -->
         <main class="main-content">
@@ -32,7 +32,7 @@
 
             <!-- Strategy Selector (admin only) -->
             <div class="card" data-admin-only>
-                <div class="collapsible-header" onclick="toggleSection('strategy-section')">
+                <div class="collapsible-header" data-action="toggle-section" data-section-id="strategy-section">
                     <span class="card-arrow" id="arrow-strategy-section">▶</span>
                     <h3 style="font-size:0.9rem; margin:0; color:var(--text-secondary)">Options Strategies</h3>
                     <span class="text-muted small" id="strategy-count-badge"></span>
@@ -43,17 +43,17 @@
                     </div>
                 </div>
                 <div class="flex gap-sm mt-sm">
-                    <button class="btn btn-sm btn-ghost" onclick="selectAll(true)">Select All</button>
-                    <button class="btn btn-sm btn-ghost" onclick="selectAll(false)">Clear All</button>
+                    <button class="btn btn-sm btn-ghost" data-action="select-all-strategies" data-selected="true">Select All</button>
+                    <button class="btn btn-sm btn-ghost" data-action="select-all-strategies" data-selected="false">Clear All</button>
                 </div>
             </div>
 
             <!-- Execution Controls (admin only) -->
             <div class="flex gap-sm items-center mb-md" data-admin-only>
-                <button class="btn btn-primary" id="execute-btn" onclick="executeSelected()">
+                <button class="btn btn-primary" id="execute-btn" data-action="execute-selected">
                     ▶ Execute Selected
                 </button>
-                <button class="btn btn-danger" id="stop-btn" onclick="cancelExecution()" style="display:none">
+                <button class="btn btn-danger" id="stop-btn" data-action="cancel-execution" style="display:none">
                     ⏹ Stop
                 </button>
             </div>
@@ -74,7 +74,7 @@
 
             <!-- Term Actions Bar -->
             <div class="term-actions-bar" id="term-actions-bar" style="display:none;">
-                <button class="btn btn-sm btn-ghost" id="toggle-all-terms-btn" onclick="toggleAllTermGroups()" title="Expand or collapse all term types">
+                <button class="btn btn-sm btn-ghost" id="toggle-all-terms-btn" data-action="toggle-all-terms" title="Expand or collapse all term types">
                     <span class="card-arrow" id="arrow-toggle-all-terms">▶</span>
                     <span id="text-toggle-all-terms">Expand All</span>
                 </button>
@@ -93,15 +93,7 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" integrity="sha384-H+hy9ULve6xfxRkWIh/YOtvDdpXgV2fmAGQkIDTxIgZwNoaoBal14Di2YTMR6MzR" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked-katex-extension@5.1.2/lib/index.umd.js" integrity="sha384-XxGEZv9F7hWupeJBnhRjriQyXeFcyOlXo3zlrowvdAwLwShaBaRBTAOUaFCxfO7J" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script type="module">
-        import { initDashboard } from '/js/dashboard.js';
-        const run = () => initDashboard();
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', run);
-        } else {
-            run();
-        }
-    </script>
+    <script type="module" src="/js/page-bootstrap.js"></script>
 </body>
 
 </html>

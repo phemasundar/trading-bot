@@ -3,9 +3,12 @@
  * Formatting, HTML escaping, DOM toasts, timers, tooltips, and error panels.
  */
 
+import { isNodeTestEnv } from './state.js';
+
 // ── Shared State ──
 let FILTER_DESCRIPTIONS = {};
 let activeTooltip = null;
+const ACTION_HANDLERS = Object.create(null);
 
 // ── HTML Escaping ──
 
@@ -40,7 +43,7 @@ const INFO_ICON_SVG = '<svg class="info-icon" aria-hidden="true" xmlns="http://w
 function renderFilterHelpBtn(key, label, styleAttr = '') {
     const style = styleAttr ? ` style="${styleAttr}"` : '';
     const safeLabel = escapeAttr(label);
-    return `<button type="button" class="info-btn"${style} aria-label="Help for ${safeLabel}" onclick="showFilterHelp(event, '${key}', '${safeLabel}')">${INFO_ICON_SVG}</button>`;
+    return `<button type="button" class="info-btn"${style} aria-label="Help for ${safeLabel}" data-action="show-filter-help" data-filter-key="${escapeAttr(key)}" data-filter-label="${safeLabel}">${INFO_ICON_SVG}</button>`;
 }
 
 /** Builds a markdown documentation modal button with the shared info SVG icon */
@@ -48,7 +51,7 @@ function renderDocInfoBtn(descriptionFile, title, styleAttr = '') {
     if (!descriptionFile) return '';
     const style = styleAttr ? ` style="${styleAttr}"` : '';
     const safeTitle = escapeAttr(title);
-    return `<button type="button" class="info-btn"${style} aria-label="Documentation for ${safeTitle}" onclick="showInfo(event, '${descriptionFile}', '${safeTitle}')">${INFO_ICON_SVG}</button>`;
+    return `<button type="button" class="info-btn"${style} aria-label="Documentation for ${safeTitle}" data-action="show-info" data-description-file="${escapeAttr(descriptionFile)}" data-info-title="${safeTitle}">${INFO_ICON_SVG}</button>`;
 }
 
 function decodeAttr(str) {
@@ -65,7 +68,7 @@ function showToast(message, type = 'success') {
         // Error toasts persist until manually dismissed
         toast.innerHTML = `
             <span class="toast-message">${message}</span>
-            <button class="toast-dismiss" onclick="this.parentNode.removeChild(this.parentElement)" title="Dismiss">✕</button>
+            <button class="toast-dismiss" data-action="dismiss-toast" title="Dismiss">✕</button>
         `;
     } else {
         // Success/info toasts auto-dismiss after 4 seconds
@@ -399,8 +402,9 @@ function hydrateFilterHelpButtons(root = document) {
     });
 }
 
-if (typeof document !== 'undefined' && !window._filterHelpDelegated) {
-    window._filterHelpDelegated = true;
+let _filterHelpDelegatedDoc = null;
+if (typeof document !== 'undefined' && _filterHelpDelegatedDoc !== document) {
+    _filterHelpDelegatedDoc = document;
     document.addEventListener('click', (e) => {
         const btn = e.target && e.target.closest ? e.target.closest('[data-filter-help], [data-tech-filter-help]') : null;
         if (!btn) return;
@@ -433,7 +437,7 @@ async function showInfo(event, filename, strategyName) {
         contentHtml: `
             <div class="flex justify-between items-center" style="margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
                 <h2 style="margin:0;">${strategyName}</h2>
-                <button type="button" class="btn-icon modal-close" aria-label="Close modal" style="background:none; border:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;" onclick="closeModalOverlay(this)">✕</button>
+                <button type="button" class="btn-icon modal-close" aria-label="Close modal" style="background:none; border:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;" data-action="close-modal">✕</button>
             </div>
             <div class="markdown-body">
                 <div class="loading-spinner">
@@ -598,100 +602,111 @@ function autoAdjustSelectWidth(selectEl) {
 
 
 /**
- * Unified module export helper that registers symbols on `globalThis` and `window`
- * (supporting inline HTML event handlers and global test mocks).
+ * Updates the "Expand All / Collapse All" term group toggle button and bar visibility.
+ */
+function updateToggleAllTermsButtonState(container) {
+    const btn = document.getElementById('toggle-all-terms-btn');
+    const bar = document.getElementById('term-actions-bar');
+    if (!btn) return;
+    const targetContainer = container || document.getElementById('results-container') || document;
+    const termBodies = targetContainer.querySelectorAll('.term-group-body');
+    if (termBodies.length === 0) {
+        btn.style.display = 'none';
+        if (bar) bar.style.display = 'none';
+        return;
+    }
+    btn.style.display = 'inline-flex';
+    if (bar) bar.style.display = 'flex';
+    const allExpanded = Array.from(termBodies).every(body => !body.classList.contains('hidden'));
+    const arrowEl = document.getElementById('arrow-toggle-all-terms');
+    const textEl = document.getElementById('text-toggle-all-terms');
+    if (arrowEl) arrowEl.classList.toggle('open', allExpanded);
+    if (textEl) textEl.textContent = allExpanded ? 'Collapse All' : 'Expand All';
+}
+
+/** Registers declarative DOM action handlers for delegated click, change, input, and keydown events. */
+function registerActions(handlers) {
+    if (handlers) Object.assign(ACTION_HANDLERS, handlers);
+}
+
+let _delegatedEventsDoc = null;
+/** Binds document-level delegated listeners for CSP-safe `[data-*action]` elements. */
+function initDelegatedEvents() {
+    if (typeof document === 'undefined' || _delegatedEventsDoc === document) return;
+    _delegatedEventsDoc = document;
+    document.addEventListener('click', (e) => {
+        const el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+        if (!el) return;
+        if (el.dataset.stopPropagation === 'true') e.stopPropagation();
+        const handler = ACTION_HANDLERS[el.dataset.action];
+        if (handler) handler(el, e);
+    });
+    const bindInputEvent = (eventName, selector, dataKey) => {
+        document.addEventListener(eventName, (e) => {
+            const el = e.target && e.target.closest ? e.target.closest(selector) : null;
+            if (!el) return;
+            const handler = ACTION_HANDLERS[el.dataset[dataKey]];
+            if (handler) handler(el, e);
+        });
+    };
+    bindInputEvent('change', '[data-change-action]', 'changeAction');
+    bindInputEvent('input', '[data-input-action]', 'inputAction');
+    bindInputEvent('keydown', '[data-keydown-action]', 'keydownAction');
+}
+
+const wrapHelpEvent = (el, e) => ({
+    currentTarget: el, target: e ? e.target : el,
+    stopPropagation: () => e && e.stopPropagation(), preventDefault: () => e && e.preventDefault()
+});
+
+registerActions({
+    'toggle-sidebar': () => toggleSidebar(),
+    'toggle-card': (el) => toggleCard(el.dataset.target),
+    'toggle-card-accordion': (el) => {
+        if (el.nextElementSibling) el.nextElementSibling.classList.toggle('open');
+        const arrow = el.querySelector('.card-arrow');
+        if (arrow) arrow.classList.toggle('open');
+    },
+    'toggle-section': (el) => toggleSection(el.dataset.sectionId),
+    'select-all-strategies': (el) => selectAll(el.dataset.selected === 'true'),
+    'select-all-screeners': (el) => selectAllScreeners(el.dataset.selected === 'true'),
+    'dismiss-toast': (el) => { const t = el.closest('.toast'); if (t) t.remove(); },
+    'close-modal': (el) => closeModalOverlay(el),
+    'show-filter-help': (el, e) => showFilterHelp(wrapHelpEvent(el, e), el.dataset.filterKey, el.dataset.filterLabel || ''),
+    'show-info': (el, e) => showInfo(wrapHelpEvent(el, e), el.dataset.descriptionFile, el.dataset.infoTitle || ''),
+    'show-screener-type-help': (el, e) => showScreenerTypeHelp(wrapHelpEvent(el, e))
+});
+initDelegatedEvents();
+
+/**
+ * Registers module symbols onto `globalThis`/`window` only in Node/Jest test environments.
  */
 function registerModuleExports(exportsObj) {
-    if (typeof globalThis !== 'undefined') {
-        Object.assign(globalThis, exportsObj);
-    }
-    if (typeof window !== 'undefined') {
-        Object.assign(window, exportsObj);
-    }
+    if (!isNodeTestEnv()) return;
+    if (typeof globalThis !== 'undefined') Object.assign(globalThis, exportsObj);
+    if (typeof window !== 'undefined') Object.assign(window, exportsObj);
 }
 
 const UTILS_EXPORTS = {
-    registerModuleExports,
-    createModalOverlay,
-    closeModalOverlay,
-    escapeAttr,
-    escapeHtmlContent,
-    escapeHtml,
-    INFO_ICON_SVG,
-    renderFilterHelpBtn,
-    hydrateFilterHelpButtons,
-    renderDocInfoBtn,
-    decodeAttr,
-    showToast,
-    timeAgo,
-    formatDuration,
-    formatLargeNumber,
-    formatVolume,
-    formatMarketCap,
-    formatCompanyName,
-    formatRevenue,
-    formatHourBadge,
-    rsiValue,
-    formatLegs,
-    formatBreakeven,
-    formatExpiryDate,
-    renderGreeksPills,
-    toggleSidebar,
-    toggleCard,
-    toggleSection,
-    selectAll,
-    selectAllScreeners,
-    setDashboardBusy,
-    showInfo,
-    loadFilterDescriptions,
-    showFilterHelp,
-    showTechFilterHelp,
-    showScreenerTypeHelp,
-    autoAdjustSelectWidth,
-    initMarkedMath,
-    renderMarkdown
+    registerModuleExports, registerActions, initDelegatedEvents, updateToggleAllTermsButtonState,
+    createModalOverlay, closeModalOverlay, escapeAttr, escapeHtmlContent, escapeHtml, INFO_ICON_SVG,
+    renderFilterHelpBtn, hydrateFilterHelpButtons, renderDocInfoBtn, decodeAttr, showToast, timeAgo,
+    formatDuration, formatLargeNumber, formatVolume, formatMarketCap, formatCompanyName, formatRevenue,
+    formatHourBadge, rsiValue, formatLegs, formatBreakeven, formatExpiryDate, renderGreeksPills,
+    toggleSidebar, toggleCard, toggleSection, selectAll, selectAllScreeners, setDashboardBusy,
+    showInfo, loadFilterDescriptions, showFilterHelp, showTechFilterHelp, showScreenerTypeHelp,
+    autoAdjustSelectWidth, initMarkedMath, renderMarkdown
 };
 
 registerModuleExports(UTILS_EXPORTS);
 
 export {
-    registerModuleExports,
-    createModalOverlay,
-    closeModalOverlay,
-    escapeAttr,
-    escapeHtmlContent,
-    escapeHtml,
-    INFO_ICON_SVG,
-    renderFilterHelpBtn,
-    hydrateFilterHelpButtons,
-    renderDocInfoBtn,
-    decodeAttr,
-    showToast,
-    timeAgo,
-    formatDuration,
-    formatLargeNumber,
-    formatVolume,
-    formatMarketCap,
-    formatCompanyName,
-    formatRevenue,
-    formatHourBadge,
-    rsiValue,
-    formatLegs,
-    formatBreakeven,
-    formatExpiryDate,
-    renderGreeksPills,
-    toggleSidebar,
-    toggleCard,
-    toggleSection,
-    selectAll,
-    selectAllScreeners,
-    setDashboardBusy,
-    showInfo,
-    loadFilterDescriptions,
-    showFilterHelp,
-    showTechFilterHelp,
-    showScreenerTypeHelp,
-    autoAdjustSelectWidth,
-    initMarkedMath,
-    renderMarkdown
+    registerModuleExports, registerActions, initDelegatedEvents, updateToggleAllTermsButtonState,
+    createModalOverlay, closeModalOverlay, escapeAttr, escapeHtmlContent, escapeHtml, INFO_ICON_SVG,
+    renderFilterHelpBtn, hydrateFilterHelpButtons, renderDocInfoBtn, decodeAttr, showToast, timeAgo,
+    formatDuration, formatLargeNumber, formatVolume, formatMarketCap, formatCompanyName, formatRevenue,
+    formatHourBadge, rsiValue, formatLegs, formatBreakeven, formatExpiryDate, renderGreeksPills,
+    toggleSidebar, toggleCard, toggleSection, selectAll, selectAllScreeners, setDashboardBusy,
+    showInfo, loadFilterDescriptions, showFilterHelp, showTechFilterHelp, showScreenerTypeHelp,
+    autoAdjustSelectWidth, initMarkedMath, renderMarkdown
 };

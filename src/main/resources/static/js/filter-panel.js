@@ -3,8 +3,8 @@
  * Renders option/technical/fundamental filter summaries and interactive results filter bars.
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
+import { registerModuleExports, registerActions, escapeHtmlContent, updateToggleAllTermsButtonState } from './utils.js';
+import { appState, CardStore } from './state.js';
 
 // ── Filter Details Shared UI ──
 
@@ -46,9 +46,10 @@ function attachFilterDetailsToggle(card) {
 }
 
 function getScreenerConfigFallback(result) {
-    if (!result || typeof window === 'undefined') return null;
+    if (!result) return null;
     const name = result.screenerName || result.screenerId || '';
-    const screeners = (window.appConfig && window.appConfig.technicalScreeners) || window.screenerConfigs || [];
+    const screeners = (appState.appConfig && appState.appConfig.technicalScreeners)
+        || (typeof window !== 'undefined' && window.screenerConfigs) || [];
     const matched = screeners.find(s => (s.alias && s.alias === name) || s.screenerType === name || s.name === name);
     if (!matched) return null;
     const cfg = {};
@@ -415,12 +416,12 @@ function renderResultsFilterBar(prefix, targetEl = null) {
             </select>
             <input type="date" id="${cfg.dateInputId}" class="filter-input filter-input-date"
                    aria-label="Expiry date"
-                   onkeydown="handleFilterInputKeydown(event, '${prefix}')" />
+                   data-keydown-action="filter-input-keydown" data-prefix="${prefix}" />
         </div>` : '';
 
     bar.innerHTML = `
         <search class="filter-bar-row">
-            <select id="${cfg.columnSelectId}" class="filter-select" aria-label="Filter column" onchange="onFilterColumnChange('${prefix}')">
+            <select id="${cfg.columnSelectId}" class="filter-select" aria-label="Filter column" data-change-action="filter-column-change" data-prefix="${prefix}">
                 <option value="ticker" selected>Ticker</option>
                 ${dateOptionHtml}
             </select>
@@ -428,13 +429,13 @@ function renderResultsFilterBar(prefix, targetEl = null) {
                    aria-label="Ticker symbol"
                    placeholder="e.g. AAPL"
                    autocorrect="off" autocapitalize="none" spellcheck="false"
-                   onkeydown="handleFilterInputKeydown(event, '${prefix}')" />${dateGroupHtml}
+                   data-keydown-action="filter-input-keydown" data-prefix="${prefix}" />${dateGroupHtml}
             <button type="button" id="${cfg.searchBtnId}" class="btn btn-primary btn-sm filter-search-btn"
-                    onclick="applyDashboardFilter('${prefix}')">
+                    data-action="apply-dashboard-filter" data-prefix="${prefix}">
                 🔍 Search
             </button>
             <button type="button" id="${cfg.clearBtnId}" class="btn btn-ghost btn-sm"
-                    style="display:none;" onclick="clearDashboardFilter('${prefix}')">
+                    style="display:none;" data-action="clear-dashboard-filter" data-prefix="${prefix}">
                 ✕ Clear
             </button>
         </search>
@@ -475,8 +476,8 @@ function resetDashboardFilter(prefix) {
     const cfg = DASHBOARD_FILTER_CONFIG[prefix];
     if (!cfg) return;
 
-    if (window.activeDashboardFilters) {
-        delete window.activeDashboardFilters[prefix];
+    if (appState.activeDashboardFilters) {
+        delete appState.activeDashboardFilters[prefix];
     }
 
     const bar = document.getElementById(cfg.barId);
@@ -568,9 +569,9 @@ function matchesDashboardFilter(itemOrOpts, columnKey, filterValue, dateMode = '
  * Resolves the active dashboard filter state for a DOM element based on its owning results container.
  */
 function getActiveFilterForElement(el) {
-    if (!el || !window.activeDashboardFilters) return null;
+    if (!el || !appState.activeDashboardFilters) return null;
     for (const [prefix, cfg] of Object.entries(DASHBOARD_FILTER_CONFIG)) {
-        const activeFilter = window.activeDashboardFilters[prefix];
+        const activeFilter = appState.activeDashboardFilters[prefix];
         if (!activeFilter) continue;
         const container = document.getElementById(cfg.containerId);
         if (container && container.contains(el)) {
@@ -652,8 +653,8 @@ function applyDashboardFilter(prefix) {
 
     const dateMode = dateModeSelect ? dateModeSelect.value : 'before';
     const activeFilter = { columnKey, filterValue, dateMode };
-    if (!window.activeDashboardFilters) window.activeDashboardFilters = {};
-    window.activeDashboardFilters[prefix] = activeFilter;
+    if (!appState.activeDashboardFilters) appState.activeDashboardFilters = {};
+    appState.activeDashboardFilters[prefix] = activeFilter;
 
     const cards = container ? container.querySelectorAll('.card') : [];
     let totalMatches = 0;
@@ -707,9 +708,7 @@ function applyDashboardFilter(prefix) {
                 if (arrowEl) arrowEl.classList.remove('open');
             }
         });
-        if (typeof updateToggleAllTermsButtonState === 'function') {
-            updateToggleAllTermsButtonState(container);
-        }
+        updateToggleAllTermsButtonState(container);
     }
 
     if (clearBtn) clearBtn.style.display = '';
@@ -727,8 +726,8 @@ function clearDashboardFilter(prefix) {
     const cfg = DASHBOARD_FILTER_CONFIG[prefix];
     if (!cfg) return;
 
-    if (window.activeDashboardFilters) {
-        delete window.activeDashboardFilters[prefix];
+    if (appState.activeDashboardFilters) {
+        delete appState.activeDashboardFilters[prefix];
     }
 
     const textInput = document.getElementById(cfg.textInputId);
@@ -766,66 +765,33 @@ function clearDashboardFilter(prefix) {
 
         container.querySelectorAll('.trade-detail-panel').forEach(p => p.remove());
         container.querySelectorAll('.trade-row.selected').forEach(r => r.classList.remove('selected'));
-        if (typeof updateToggleAllTermsButtonState === 'function') {
-            updateToggleAllTermsButtonState(container);
-        }
+        updateToggleAllTermsButtonState(container);
     }
 }
 
+registerActions({
+    'filter-column-change': (el) => onFilterColumnChange(el.dataset.prefix),
+    'filter-input-keydown': (el, e) => handleFilterInputKeydown(e, el.dataset.prefix),
+    'apply-dashboard-filter': (el) => applyDashboardFilter(el.dataset.prefix),
+    'clear-dashboard-filter': (el) => clearDashboardFilter(el.dataset.prefix)
+});
+
 const FILTER_PANEL_EXPORTS = {
-    TECH_FILTER_LABELS,
-    TECH_CONDITION_LABELS,
-    SCREENER_TYPE_LABELS,
-    DASHBOARD_FILTER_CONFIG,
-    formatTechFilterValue,
-    renderFilterGrid,
-    renderTechFiltersGrid,
-    renderFundamentalFiltersGrid,
-    renderFilterDetailsSection,
-    attachFilterDetailsToggle,
-    getScreenerConfigFallback,
-    createFilterBarConfig,
-    handleFilterInputKeydown,
-    renderResultsFilterBar,
-    initResultsFilterBars,
-    showDashboardFilterBar,
-    hideDashboardFilterBar,
-    resetDashboardFilter,
-    onFilterColumnChange,
-    getDashboardItemValue,
-    matchesDashboardFilter,
-    getActiveFilterForElement,
-    applyFilterToCardRows,
-    applyDashboardFilter,
-    clearDashboardFilter
+    TECH_FILTER_LABELS, TECH_CONDITION_LABELS, SCREENER_TYPE_LABELS, DASHBOARD_FILTER_CONFIG,
+    formatTechFilterValue, renderFilterGrid, renderTechFiltersGrid, renderFundamentalFiltersGrid,
+    renderFilterDetailsSection, attachFilterDetailsToggle, getScreenerConfigFallback, createFilterBarConfig,
+    handleFilterInputKeydown, renderResultsFilterBar, initResultsFilterBars, showDashboardFilterBar,
+    hideDashboardFilterBar, resetDashboardFilter, onFilterColumnChange, getDashboardItemValue,
+    matchesDashboardFilter, getActiveFilterForElement, applyFilterToCardRows, applyDashboardFilter, clearDashboardFilter
 };
 
 registerModuleExports(FILTER_PANEL_EXPORTS);
 
 export {
-    TECH_FILTER_LABELS,
-    TECH_CONDITION_LABELS,
-    SCREENER_TYPE_LABELS,
-    DASHBOARD_FILTER_CONFIG,
-    formatTechFilterValue,
-    renderFilterGrid,
-    renderTechFiltersGrid,
-    renderFundamentalFiltersGrid,
-    renderFilterDetailsSection,
-    attachFilterDetailsToggle,
-    getScreenerConfigFallback,
-    createFilterBarConfig,
-    handleFilterInputKeydown,
-    renderResultsFilterBar,
-    initResultsFilterBars,
-    showDashboardFilterBar,
-    hideDashboardFilterBar,
-    resetDashboardFilter,
-    onFilterColumnChange,
-    getDashboardItemValue,
-    matchesDashboardFilter,
-    getActiveFilterForElement,
-    applyFilterToCardRows,
-    applyDashboardFilter,
-    clearDashboardFilter
+    TECH_FILTER_LABELS, TECH_CONDITION_LABELS, SCREENER_TYPE_LABELS, DASHBOARD_FILTER_CONFIG,
+    formatTechFilterValue, renderFilterGrid, renderTechFiltersGrid, renderFundamentalFiltersGrid,
+    renderFilterDetailsSection, attachFilterDetailsToggle, getScreenerConfigFallback, createFilterBarConfig,
+    handleFilterInputKeydown, renderResultsFilterBar, initResultsFilterBars, showDashboardFilterBar,
+    hideDashboardFilterBar, resetDashboardFilter, onFilterColumnChange, getDashboardItemValue,
+    matchesDashboardFilter, getActiveFilterForElement, applyFilterToCardRows, applyDashboardFilter, clearDashboardFilter
 };

@@ -1,6 +1,6 @@
 package com.hemasundar.utils;
 
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.Validate;
 import org.jsoup.Connection;
 import org.jsoup.Jsoup;
@@ -43,7 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * reordering between Wikipedia edits.
  */
 @Component
-@Log4j2
+@Slf4j
 public class WikipediaSecuritiesFetcher {
 
     // ── Wikipedia page identifiers (Wikipedia REST API page parameter) ──────────

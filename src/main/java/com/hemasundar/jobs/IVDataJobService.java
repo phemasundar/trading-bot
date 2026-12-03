@@ -6,18 +6,17 @@ import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.IVDataCollector;
 import com.hemasundar.services.SupabaseService;
 import com.hemasundar.utils.FilePaths;
+import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.TelegramUtils;
 import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
-import org.yaml.snakeyaml.Yaml;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
+import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -28,7 +27,7 @@ import java.util.*;
  * tracked and index securities and persisting daily records to Supabase.
  */
 @Service
-@Log4j2
+@Slf4j
 @RequiredArgsConstructor
 public class IVDataJobService {
 
@@ -36,7 +35,7 @@ public class IVDataJobService {
 
     private final SupabaseConfig supabaseConfig;
 
-    private final ThinkOrSwimAPIs ThinkOrSwimAPIs;
+    private final ThinkOrSwimAPIs thinkOrSwimAPIs;
 
     private final TelegramUtils telegramUtils;
 
@@ -252,14 +251,14 @@ public class IVDataJobService {
         if (yamlFiles == null)
             return securities;
 
-        Yaml yaml = new Yaml();
         for (File file : yamlFiles) {
-            try (InputStream inputStream = new FileInputStream(file)) {
-                Map<String, List<String>> yamlData = yaml.load(inputStream);
-                if (yamlData != null && yamlData.containsKey("securities")) {
-                    List<String> fileSecurities = yamlData.get("securities");
-                    if (fileSecurities != null)
-                        securities.addAll(fileSecurities);
+            try {
+                Map<?, ?> yamlData = JavaUtils.convertYamlToPojo(Files.readString(file.toPath()), Map.class);
+                if (yamlData != null && yamlData.get("securities") instanceof List<?> fileSecurities) {
+                    fileSecurities.stream()
+                            .filter(Objects::nonNull)
+                            .map(Object::toString)
+                            .forEach(securities::add);
                 }
             } catch (Exception e) {
                 log.error("Error loading securities from {}: {}", file.getName(), e.getMessage());

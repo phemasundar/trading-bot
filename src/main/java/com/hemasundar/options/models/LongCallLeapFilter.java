@@ -10,8 +10,7 @@ import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
 /**
- * Filter for Long Call LEAP strategy.
- * Extends OptionsStrategyFilter with leg-specific filter for the long call.
+ * Filter for Long Call LEAP strategy with leg-specific conditions, relaxation order, and sort priority.
  */
 @Getter
 @Setter
@@ -19,46 +18,19 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LongCallLeapFilter extends OptionsStrategyFilter {
+
     @JsonAlias("longLeg")
-    private LegFilter longCall; // The long call option (optional)
+    private LegFilter longCall;
 
     /**
-     * Minimum cost savings percentage required for the option route compared to
-     * buying stock.
-     * Example: If set to 10.0, the option must be at least 10% cheaper than buying
-     * stock.
-     */
-    private Double minCostSavingsPercent;
-
-
-    /**
-     * Controls the order in which filters are relaxed when fewer than N trades are
-     * found.
-     * List field names in order of relaxation (first = relax first, last = relax
-     * last).
-     * 
-     * Valid values: "maxCAGRForBreakEven", "maxOptionPricePercent",
-     * "minCostSavingsPercent"
-     * 
-     * Example: ["maxCAGRForBreakEven", "maxOptionPricePercent",
-     * "minCostSavingsPercent"]
-     * 
-     * If null or not set, defaults to the order above.
-     * Filters NOT in this list are considered hard filters and never relaxed.
+     * Controls the order in which expression filters are relaxed when fewer than {@code topTradesCount}
+     * trades pass strict filtering (e.g. {@code ["BREAKEVEN_CAGR", "OPTION_PRICE_PCT", "COST_SAVINGS_PCT"]}).
      */
     private List<String> relaxationPriority;
 
     /**
-     * Controls the order in which trades are sorted (most important first).
-     * List field names in priority order.
-     * 
-     * Valid values: "daysToExpiration", "costSavingsPercent", "optionPricePercent",
-     * "breakevenCAGR"
-     * 
-     * Example: ["daysToExpiration", "costSavingsPercent", "optionPricePercent",
-     * "breakevenCAGR"]
-     * 
-     * If null or not set, defaults to the order above.
+     * Controls the order in which candidate trades are ranked
+     * (e.g. {@code ["daysToExpiration", "costSavingsPercent", "optionPricePercent", "breakevenCAGR"]}).
      */
     private List<String> sortPriority;
 
@@ -70,7 +42,9 @@ public class LongCallLeapFilter extends OptionsStrategyFilter {
     @Override
     public LegFilter getOrCreateLegByPrefix(String cleanPrefix) {
         if ("LONGLEG".equals(cleanPrefix) || "CALLLONG".equals(cleanPrefix)) {
-            if (longCall == null) longCall = new LegFilter();
+            if (longCall == null) {
+                longCall = new LegFilter();
+            }
             return longCall;
         }
         return null;

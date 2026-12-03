@@ -6,7 +6,7 @@ import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.utils.EarningsCacheManager;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
@@ -19,7 +19,7 @@ import java.util.Optional;
  * Validates critical application configurations at startup and before execution.
  * Surfaces configuration failures to the UI layer and enforces fail-fast behavior.
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ApplicationConfigValidator implements ApplicationRunner {

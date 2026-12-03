@@ -6,7 +6,7 @@ import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.services.ScreenerExecutionService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -20,7 +20,7 @@ import java.util.stream.IntStream;
  * screeners in batch mode, failing loudly if any ERROR-level alerts were emitted.
  */
 @Service
-@Log4j2
+@Slf4j
 @RequiredArgsConstructor
 public class ScreenerJobService {
 

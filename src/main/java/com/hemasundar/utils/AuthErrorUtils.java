@@ -1,12 +1,12 @@
 package com.hemasundar.utils;
 
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
  * Utility class to identify authentication-related errors from exception messages.
  */
-@Log4j2
+@Slf4j
 @Component
 public class AuthErrorUtils {
 

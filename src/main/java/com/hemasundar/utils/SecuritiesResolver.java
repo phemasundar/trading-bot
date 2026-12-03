@@ -3,7 +3,7 @@ package com.hemasundar.utils;
 import com.hemasundar.dto.SecuritiesGroupDto;
 import com.hemasundar.pojos.Securities;
 import com.hemasundar.technical.SecuritiesFilterConfig;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  * in the {@code securities/} classpath folder, resolves target symbol universes,
  * and loads filter whitelist configurations.
  */
-@Log4j2
+@Slf4j
 @Component
 public class SecuritiesResolver {
 

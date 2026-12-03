@@ -8,7 +8,7 @@ import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.pojos.QuotesResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.MapUtils;
 import org.springframework.stereotype.Component;
 
@@ -29,12 +29,12 @@ import java.util.stream.Stream;
  *
  * <p>Falls back to single-expiry blended IV when bracketing is unavailable.
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class IVDataCollector {
 
-    private final ThinkOrSwimAPIs ThinkOrSwimAPIs;
+    private final ThinkOrSwimAPIs thinkOrSwimAPIs;
 
     private static final int TARGET_DTE = 30;
     /** Minimum DTE to avoid gamma noise from ultra-short expiries. */
@@ -53,7 +53,7 @@ public class IVDataCollector {
         try {
             log.debug("[{}] Collecting IV data", symbol);
 
-            OptionChainResponse chain = ThinkOrSwimAPIs.getOptionChain(symbol);
+            OptionChainResponse chain = thinkOrSwimAPIs.getOptionChain(symbol);
             if (chain == null) {
                 log.warn("[{}] Invalid option chain response", symbol);
                 return null;
@@ -70,7 +70,7 @@ public class IVDataCollector {
             double underlyingPrice = chain.getUnderlyingPrice();
             if (underlyingPrice <= 0) {
                 try {
-                    QuotesResponse.QuoteData quote = ThinkOrSwimAPIs.getQuote(symbol);
+                    QuotesResponse.QuoteData quote = thinkOrSwimAPIs.getQuote(symbol);
                     if (quote != null && quote.getQuote() != null) {
                         underlyingPrice = quote.getQuote().getClosePrice() > 0
                                 ? quote.getQuote().getClosePrice()

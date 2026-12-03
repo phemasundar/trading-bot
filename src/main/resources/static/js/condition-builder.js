@@ -2,8 +2,8 @@
  * Trading Bot — Dynamic Mathematical Condition & Technical Filter Builder
  */
 
-import { registerModuleExports } from './utils.js';
-import './filter-panel.js';
+import { registerModuleExports, registerActions, INFO_ICON_SVG, hydrateFilterHelpButtons, showFilterHelp, autoAdjustSelectWidth } from './utils.js';
+import { appState } from './state.js';
 
 const CONDITION_OPERATORS = ['>=', '<=', '>', '<', '=='];
 
@@ -396,7 +396,8 @@ function addConditionRow(containerId, variables, prefill = null) {
     infoBtn.onclick = (e) => {
         const key = infoBtn.dataset.key || varSelect.value;
         const label = infoBtn.dataset.label || key;
-        showFilterHelp(e, key, label);
+        const helpFn = (typeof window !== 'undefined' && 'showFilterHelp' in window) ? window.showFilterHelp : showFilterHelp;
+        helpFn(e, key, label);
     };
 
     // Operator Select
@@ -554,8 +555,8 @@ function fillTechFiltersForm(techFilters) {
     });
 
     if (!techFilters) return;
-    if (typeof techFilters === 'string' && typeof window !== 'undefined' && window.appConfig && window.appConfig.technicalFilters) {
-        techFilters = window.appConfig.technicalFilters[techFilters] || {};
+    if (typeof techFilters === 'string' && appState.appConfig && appState.appConfig.technicalFilters) {
+        techFilters = appState.appConfig.technicalFilters[techFilters] || {};
     }
     if (typeof techFilters !== 'object') return;
 
@@ -677,6 +678,8 @@ const TECH_COND_SECTIONS = [
     { key: 'priceDropRules', title: 'Price Drop Conditions', containerId: 'priceDrop-conditions', varsExpr: 'PRICE_DROP_VARIABLES', id: 'sc-priceDropRules-group', controlsId: 'sc-lookbackDays-group', compactLabel: 'Lookback Days:', compactFilter: 'PRICE_DROP', compactField: 'lookbackDays', compactId: 'sc-lookbackDays', compactPlaceholder: '0', compactMin: '0' }
 ];
 
+const CONDITION_VARS_MAP = { MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES };
+
 /**
  * Populates declarative `[data-tech-filters]` cards with the shared Technical Filters UI.
  */
@@ -689,7 +692,7 @@ function renderTechnicalFiltersPanel(root = document) {
         const contentIdAttr = card.dataset.contentId ? ` id="${card.dataset.contentId}"` : '';
         const sectionsHtml = TECH_COND_SECTIONS.map(s => {
             const helpBtn = `<button type="button" class="info-btn" data-filter-help="${s.key}" data-help-label="${s.title}" aria-label="Help for ${s.title}"></button>`;
-            const addBtn = `<button type="button" class="btn btn-ghost btn-sm condition-add-btn" onclick="addConditionRow('${s.containerId}', ${s.varsExpr})">+ Add Condition</button>`;
+            const addBtn = `<button type="button" class="btn btn-ghost btn-sm condition-add-btn" data-action="add-tech-condition" data-container-id="${s.containerId}" data-vars-key="${s.varsExpr}">+ Add Condition</button>`;
             const rightHtml = s.compactField
                 ? `<div class="condition-section-controls"${s.controlsId ? ` id="${s.controlsId}"` : ''}>
                         <span class="form-label" style="margin: 0; font-size: 0.75rem; white-space: nowrap;">${s.compactLabel}</span>
@@ -703,14 +706,14 @@ function renderTechnicalFiltersPanel(root = document) {
             </div>`;
         }).join('');
         card.innerHTML = `
-            <div class="card-header" onclick="this.nextElementSibling.classList.toggle('open'); this.querySelector('.card-arrow').classList.toggle('open')">
+            <div class="card-header" data-action="toggle-card-accordion">
                 <h3 style="font-size:0.9rem; margin-bottom:0; color:var(--text-secondary)"><span class="card-arrow">▶</span> ${title} <button type="button" class="info-btn" data-filter-help="technicalFilters" data-help-label="${title}" aria-label="Help for ${title}"></button>${subtitle}</h3>
             </div>
             <div class="card-content" style="overflow-x: visible;"${contentIdAttr}>
                 <div class="form-grid">
                     <div class="form-group" style="grid-column: span 2">
                         <label class="form-label" for="execute-rsiCondition">RSI Condition <button type="button" class="info-btn" data-tech-filter-help="RSI" aria-label="Help for RSI Condition"></button></label>
-                        <select id="execute-rsiCondition" class="form-select" data-tech-filter="RSI" data-tech-field="condition" onchange="document.getElementById('rsi-custom-range-inputs').style.display = this.value === 'CUSTOM_RANGE' ? 'flex' : 'none'">
+                        <select id="execute-rsiCondition" class="form-select" data-tech-filter="RSI" data-tech-field="condition" data-change-action="toggle-rsi-custom-range">
                             <option value="">— None —</option>
                             <option value="OVERSOLD">Oversold (&lt;30)</option>
                             <option value="BULLISH_CROSSOVER">Bullish Crossover (RSI crossed ↑30)</option>
@@ -747,6 +750,14 @@ function renderTechnicalFiltersPanel(root = document) {
 if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', () => renderTechnicalFiltersPanel(document));
 }
+
+registerActions({
+    'add-tech-condition': (el) => addConditionRow(el.dataset.containerId, CONDITION_VARS_MAP[el.dataset.varsKey] || []),
+    'toggle-rsi-custom-range': (el) => {
+        const inp = document.getElementById('rsi-custom-range-inputs');
+        if (inp) inp.style.display = el.value === 'CUSTOM_RANGE' ? 'flex' : 'none';
+    }
+});
 
 const CONDITION_BUILDER_EXPORTS = {
     CONDITION_OPERATORS, MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES,

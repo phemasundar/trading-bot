@@ -2,7 +2,7 @@ package com.hemasundar.options.models;
 
 import com.hemasundar.technical.MathExpression;
 import com.hemasundar.utils.MathExpressionParser;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Unit tests for {@link OptionFilterValueResolver}.
  */
-@Log4j2
+@Slf4j
 public class OptionFilterValueResolverTest {
 
     @Test

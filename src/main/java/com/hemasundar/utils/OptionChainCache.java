@@ -3,7 +3,7 @@ package com.hemasundar.utils;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.cache.AbstractApiCache;
 import com.hemasundar.options.models.OptionChainResponse;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +17,7 @@ import java.util.List;
  * {@code StrategyExecutionService}, which streams symbols in micro-batches and evicts
  * option chains immediately after all strategies subscribed to a batch finish evaluating.
  */
-@Log4j2
+@Slf4j
 public class OptionChainCache extends AbstractApiCache<OptionChainResponse> {
 
     public static final int DEFAULT_MAX_SIZE = 100;
@@ -53,7 +53,7 @@ public class OptionChainCache extends AbstractApiCache<OptionChainResponse> {
      */
     @Override
     public OptionChainResponse get(String symbol) {
-        OptionChainResponse cached = cache.get(symbol);
+        OptionChainResponse cached = symbol != null ? cache.getIfPresent(symbol) : null;
         if (cached != null) {
             hits.incrementAndGet();
             return cached;
@@ -104,6 +104,6 @@ public class OptionChainCache extends AbstractApiCache<OptionChainResponse> {
      */
     @Override
     public void printStats() {
-        log.debug("Cache Stats - Total API calls: {} | Cached symbols: {}", apiCallCounter.get(), cache.size());
+        log.debug("Cache Stats - Total API calls: {} | Cached symbols: {}", apiCallCounter.get(), size());
     }
 }

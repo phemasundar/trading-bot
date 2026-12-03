@@ -6,7 +6,7 @@ import com.hemasundar.utils.ApiErrorHandler;
 import com.hemasundar.utils.BaseURLs;
 import com.hemasundar.utils.EarningsCacheManager;
 import com.hemasundar.utils.JavaUtils;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatusCode;
@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * Spring-managed client for the FinnHub Earnings Calendar API backed by Spring {@link RestClient}.
  */
-@Log4j2
+@Slf4j
 @Component
 public class FinnHubAPIs {
 

@@ -113,7 +113,8 @@ describe('Dashboard & Table Rendering Tests', () => {
         expect(card.innerHTML).not.toContain('>Load Filters</button>');
         expect(card.innerHTML).not.toContain('>⬆ Load Filters</button>');
         expect(card.innerHTML).toContain('>▶ Execute</button>');
-        expect(card.innerHTML).toContain('reexecuteCustomStrategy(this, \'123\')');
+        expect(card.innerHTML).toContain('data-action="reexecute-custom-strategy"');
+        expect(card.innerHTML).toContain('data-result-id="123"');
         expect(card.innerHTML).toContain('🗑 Delete');
     });
 
@@ -128,12 +129,13 @@ describe('Dashboard & Table Rendering Tests', () => {
 
         const card = buildScreenerCard(mockResult, true);
         expect(card.innerHTML).toContain('>⬆ Load</button>');
-        expect(card.innerHTML).toContain('loadScreenerFiltersFromResult(this)');
+        expect(card.innerHTML).toContain('data-action="load-screener-filters-from-result"');
         expect(card.innerHTML).not.toContain('>⬆ Load Filters</button>');
         expect(card.innerHTML).toContain('>▶ Execute</button>');
-        expect(card.innerHTML).toContain('reexecuteCustomScreener(this, \'456\')');
+        expect(card.innerHTML).toContain('data-action="reexecute-custom-screener"');
         expect(card.innerHTML).toContain('🗑 Delete');
-        expect(card.innerHTML).toContain('confirmDeleteCustomScreenerResult(\'456\', this.closest(\'.card\'))');
+        expect(card.innerHTML).toContain('data-action="confirm-delete-custom-screener"');
+        expect(card.innerHTML).toContain('data-result-id="456"');
     });
 
     test('renderCardActionButtons should handle margin assignment and attribute escaping', () => {
@@ -811,6 +813,15 @@ describe('Dashboard & Table Rendering Tests', () => {
                 { filterConfig: { minDTE: 0, maxDTE: 1 } }
             ];
             expect(computeTermDteRange(results)).toBe('0 - 1');
+        });
+
+        test('computeTermDteRange parses DTE bounds from unified conditions array', () => {
+            expect(computeTermDteRange([
+                { filterConfig: { conditions: ['DTE >= 25', 'DTE <= 50', 'MAX_LOSS <= 1000'] } }
+            ])).toBe('25 - 50');
+            expect(computeTermDteRange([
+                { filterConfig: { conditions: ['DTE == 30'] } }
+            ])).toBe('30');
         });
 
         test('renderTermGroups renders term DTE range in header', () => {

@@ -43,7 +43,7 @@ public class PriceDropScreenerTest {
             return res;
         });
         priceDropScreener = new PriceDropScreener(ThinkOrSwimAPIs, schwabApiExecutor);
-        PriceHistoryCache.getInstance().clear();
+        priceDropScreener.getPriceHistoryCache().clear();
     }
 
     @Test

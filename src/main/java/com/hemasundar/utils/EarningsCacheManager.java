@@ -5,7 +5,7 @@ import com.hemasundar.pojos.EarningsCalendarResponse;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.UtilityClass;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
@@ -25,7 +25,7 @@ import java.util.List;
  * Manages caching of earnings calendar data to minimize API calls.
  * Uses a runtime JSON file to persist data safely without modifying the compiled classpath resource.
  */
-@Log4j2
+@Slf4j
 @UtilityClass
 public class EarningsCacheManager {
 

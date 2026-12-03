@@ -18,8 +18,9 @@ import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.utils.AuthErrorUtils;
 import com.hemasundar.utils.EarningsCacheManager;
 import com.hemasundar.utils.SecuritiesResolver;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -54,7 +55,7 @@ import java.util.stream.IntStream;
  * REST controller for options strategy execution, custom execution history,
  * market status, live quotes, IV Rank queries, and earnings calendar refreshes.
  */
-@Log4j2
+@Slf4j
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -161,7 +162,7 @@ public class StrategyExecutionController {
      * @return execution initiation status
      */
     @PostMapping("/execute")
-    public ResponseEntity<Map<String, String>> executeStrategies(@RequestBody ExecuteRequest request) {
+    public ResponseEntity<Map<String, String>> executeStrategies(@Valid @RequestBody ExecuteRequest request) {
         ensureNotRunning();
 
         Set<Integer> indices = new HashSet<>(request.getStrategyIndices());
@@ -205,7 +206,7 @@ public class StrategyExecutionController {
      */
     @PostMapping("/execute/custom")
     public ResponseEntity<Map<String, String>> executeCustomStrategy(
-            @RequestBody CustomExecuteRequest request) throws IOException {
+            @Valid @RequestBody CustomExecuteRequest request) throws IOException {
         ensureNotRunning();
 
         OptionsConfig config = executionRequestMapper.buildOptionsConfig(request);
@@ -239,7 +240,7 @@ public class StrategyExecutionController {
      */
     @PostMapping("/execute/custom/batch")
     public ResponseEntity<Map<String, String>> executeCustomBatch(
-            @RequestBody(required = false) List<CustomExecuteRequest> requests) throws IOException {
+            @RequestBody(required = false) List<@Valid CustomExecuteRequest> requests) throws IOException {
         ensureNotRunning();
 
         List<CustomExecuteRequest> executionRequests = CollectionUtils.isNotEmpty(requests)

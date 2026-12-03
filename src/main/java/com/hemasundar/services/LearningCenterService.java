@@ -2,7 +2,7 @@ package com.hemasundar.services;
 
 import com.hemasundar.dto.OptionGreekDto;
 import com.hemasundar.dto.StrategyDescriptionDto;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -26,7 +26,7 @@ import java.util.stream.Stream;
 /**
  * Service for loading, parsing, and caching strategy guides for the Learning Center.
  */
-@Log4j2
+@Slf4j
 @Service
 public class LearningCenterService {
 

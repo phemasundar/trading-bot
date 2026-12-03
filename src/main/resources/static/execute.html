@@ -16,14 +16,14 @@
     <script src="/theme.js"></script>
 </head>
 
-<body>
+<body data-page="execute">
     <div class="app-layout">
         <!-- Mobile menu toggle -->
-        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="toggleSidebar()">☰</button>
+        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" data-action="toggle-sidebar">☰</button>
 
         <!-- Sidebar -->
         <nav class="sidebar" data-sidebar></nav>
-        <div class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+        <div class="sidebar-backdrop" data-action="toggle-sidebar"></div>
 
         <!-- Main Content -->
         <main class="main-content">
@@ -66,7 +66,7 @@
 
             <!-- Common Filters -->
             <div class="card">
-                <div class="card-header" onclick="this.nextElementSibling.classList.toggle('open'); this.querySelector('.card-arrow').classList.toggle('open')">
+                <div class="card-header" data-action="toggle-card-accordion">
                     <h3 style="font-size:0.9rem; margin-bottom:0; color:var(--text-secondary)"><span class="card-arrow">▶</span> Filters</h3>
                 </div>
                 <div class="card-content" style="overflow-x: visible;">
@@ -89,7 +89,7 @@
                     </div>
                     <div class="form-group" style="grid-column: span 2">
                         <label class="form-label" for="earnings-preset-select">Earnings Filter <button type="button" class="info-btn" data-filter-help="earningsFilters" data-help-label="Earnings Filter" aria-label="Help for Earnings Filter"></button></label>
-                        <select id="earnings-preset-select" class="form-select" onchange="onEarningsPresetChange(this)">
+                        <select id="earnings-preset-select" class="form-select" data-change-action="earnings-preset-change">
                             <option value="">— None (Ignore Earnings) —</option>
                             <option value="DAYS_TO_NEXT_EARNINGS >= DTE">No Earnings Before Expiration</option>
                             <option value="EARNINGS_NEAREST_TO_DTE <= DTE - 10">Safe Close (&le; DTE - 10)</option>
@@ -103,14 +103,14 @@
                         <label class="form-label" for="earnings-conditions-input">Earnings Conditions <span style="font-size:0.75rem; color:var(--text-muted);">(comma-separated rules)</span></label>
                         <input type="text" class="form-input" id="earnings-conditions-input" data-filter="earningsFilters.conditions"
                             placeholder="DAYS_TO_NEXT_EARNINGS >= DTE, EARNINGS_NEAREST_TO_DTE <= DTE - 10"
-                            oninput="syncEarningsPresetFromInput()">
+                            data-input-action="sync-earnings-preset">
                     </div>
                     <!-- Trade-level Conditions -->
                     <div class="condition-section">
                         <div class="condition-section-header">
                             <label class="condition-section-title">Trade Conditions <button type="button" class="info-btn" data-filter-help="tradeConditions" data-help-label="Trade Conditions" aria-label="Help for Trade Conditions"></button></label>
                             <button type="button" class="btn btn-ghost btn-sm condition-add-btn"
-                                onclick="addConditionRow('trade-conditions', TRADE_VARIABLES)">+ Add Condition</button>
+                                data-action="add-trade-condition">+ Add Condition</button>
                         </div>
                         <div id="trade-conditions" class="conditions-list"></div>
                     </div>
@@ -125,7 +125,7 @@
 
             <!-- Execute Button -->
             <div class="flex gap-sm items-center mb-md">
-                <button class="btn btn-primary" onclick="executeCustom()">
+                <button class="btn btn-primary" data-action="execute-custom">
                     ▶ Execute Custom Strategy
                 </button>
             </div>
@@ -145,7 +145,7 @@
                     <span class="card-badge" id="custom-results-count-badge" style="display: none; background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border);"></span>
                 </div>
                 <div class="flex items-center gap-xs">
-                    <button type="button" class="btn btn-primary btn-sm execute-all-btn" id="execute-all-custom-btn" data-admin-only style="display: none;" onclick="reexecuteAllCustomStrategies()">
+                    <button type="button" class="btn btn-primary btn-sm execute-all-btn" id="execute-all-custom-btn" data-admin-only style="display: none;" data-action="reexecute-all-custom">
                         ▶ Execute All
                     </button>
                 </div>
@@ -166,15 +166,7 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" integrity="sha384-H+hy9ULve6xfxRkWIh/YOtvDdpXgV2fmAGQkIDTxIgZwNoaoBal14Di2YTMR6MzR" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked-katex-extension@5.1.2/lib/index.umd.js" integrity="sha384-XxGEZv9F7hWupeJBnhRjriQyXeFcyOlXo3zlrowvdAwLwShaBaRBTAOUaFCxfO7J" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script type="module">
-        import { initExecutePage } from '/js/custom-execute.js';
-        const run = () => initExecutePage();
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', run);
-        } else {
-            run();
-        }
-    </script>
+    <script type="module" src="/js/page-bootstrap.js"></script>
 </body>
 
 </html>

@@ -263,7 +263,7 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         renderTechnicalFiltersPanel(document);
         const rsiSel = document.getElementById('execute-rsiCondition');
         rsiSel.value = 'CUSTOM_RANGE';
-        rsiSel.onchange();
+        rsiSel.dispatchEvent(new Event('change', { bubbles: true }));
         expect(document.getElementById('rsi-custom-range-inputs').style.display).toBe('flex');
 
         const savedSP2 = window.startPolling;

@@ -26,17 +26,10 @@ import java.util.stream.Collectors;
 public class FilterParser {
 
     private static final Set<String> INT_FIELDS = Set.of(
-            "targetDTE", "minDTE", "maxDTE", "minReturnOnRisk", "minReturnOnRiskCAGR",
-            "topTradesCount", "minOpenInterest", "minVolume");
+            "targetDTE", "topTradesCount");
 
     private static final Set<String> DOUBLE_FIELDS = Set.of(
-            "maxLossLimit", "maxBreakEvenPercentage", "maxUpperBreakevenDelta",
-            "maxNetExtrinsicValueToPricePercentage", "minNetExtrinsicValueToPricePercentage",
-            "maxTotalDebit", "maxTotalCredit", "minTotalCredit", "priceVsMaxDebitRatio",
-            "maxCAGRForBreakEven", "maxOptionPricePercent", "marginInterestRate",
-            "savingsInterestRate", "minIVRank", "maxIVRank", "minIVPercentile", "maxIVPercentile",
-            "minCostSavingsPercent", "minDelta", "maxDelta", "minPremium", "maxPremium",
-            "minVolatility", "maxVolatility");
+            "priceVsMaxDebitRatio", "marginInterestRate", "savingsInterestRate");
 
     private static final Set<String> STRING_LIST_FIELDS = Set.of(
             "conditions", "includeOnly", "excludeIf", "relaxationPriority", "sortPriority");
