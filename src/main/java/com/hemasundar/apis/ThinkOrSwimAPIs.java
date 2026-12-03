@@ -10,7 +10,7 @@ import com.hemasundar.utils.BaseURLs;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.TokenProvider;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -29,7 +29,7 @@ import java.util.Map;
 /**
  * Spring-managed client for the Schwab Market Data API using Spring {@link RestClient}.
  */
-@Log4j2
+@Slf4j
 @Component
 public class ThinkOrSwimAPIs {
 

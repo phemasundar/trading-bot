@@ -33,9 +33,9 @@ public class TechnicalIndicatorPreCalculationServiceTest {
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-        com.hemasundar.cache.TechnicalIndicatorCache.getInstance().clear();
         preCalculationService = new TechnicalIndicatorPreCalculationService(
                 technicalScreener, strategiesConfigLoader, securitiesResolver);
+        preCalculationService.getTechnicalIndicatorCache().clear();
     }
 
     @Test

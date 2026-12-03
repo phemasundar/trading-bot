@@ -1,5 +1,8 @@
 package com.hemasundar.dto;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
@@ -14,6 +17,9 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ExecuteRequest {
-    private List<Integer> strategyIndices;
-    private List<Integer> screenerIndices;
+    @Size(max = 100, message = "strategyIndices must not exceed 100 entries")
+    private List<@NotNull(message = "Strategy index must not be null") @PositiveOrZero(message = "Strategy index must be >= 0") Integer> strategyIndices;
+
+    @Size(max = 100, message = "screenerIndices must not exceed 100 entries")
+    private List<@NotNull(message = "Screener index must not be null") @PositiveOrZero(message = "Screener index must be >= 0") Integer> screenerIndices;
 }

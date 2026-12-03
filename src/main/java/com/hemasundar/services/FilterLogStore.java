@@ -1,40 +1,29 @@
 package com.hemasundar.services;
 
 import com.hemasundar.dto.ExecutionLogEntry;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
- * Thread-safe singleton store for filter-stage execution log entries.
- * Strategy classes write entries directly here during execution.
- * The store is cleared at the start of each execution and pushes change notifications
+ * Thread-safe Spring store for filter-stage execution log entries.
+ * Cleared at the start of each execution and pushes change notifications
  * to registered listeners for real-time Server-Sent Events (SSE) updates.
  * <p>
  * Backed by a bounded synchronized {@link ArrayList} (instead of {@code CopyOnWriteArrayList})
  * to avoid O(N^2) array-copy heap churn across tens of thousands of filter stage logs.
  */
-@Log4j2
+@Slf4j
+@Component
 public class FilterLogStore {
 
     public static final int MAX_ENTRIES = 50_000;
-    private static final FilterLogStore INSTANCE = new FilterLogStore();
 
     private final List<ExecutionLogEntry> entries = new ArrayList<>();
     private volatile IntConsumer changeListener;
-
-    private FilterLogStore() {}
-
-    /**
-     * Returns the singleton {@link FilterLogStore} instance.
-     *
-     * @return global {@link FilterLogStore} singleton
-     */
-    public static FilterLogStore getInstance() {
-        return INSTANCE;
-    }
 
     /**
      * Registers a listener invoked whenever log entries are added or cleared.

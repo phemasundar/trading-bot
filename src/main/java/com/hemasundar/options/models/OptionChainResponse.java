@@ -9,7 +9,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
@@ -29,7 +29,7 @@ import java.util.stream.Stream;
  * If a field is needed in the future, simply remove its {@code @JsonIgnore} annotation.
  */
 @Data
-@Log4j2
+@Slf4j
 @NoArgsConstructor
 @ToString(of = {"symbol", "underlyingPrice"})
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -176,35 +176,6 @@ public class OptionChainResponse {
         }
         return dateMap.values().stream()
                 .anyMatch(strikeMap -> strikeMap != null && !strikeMap.isEmpty());
-    }
-
-    /**
-     * Returns all expiry dates where DTE falls within the specified range
-     * (inclusive).
-     *
-     * @param minDTE Minimum days to expiration
-     * @param maxDTE Maximum days to expiration
-     * @return List of expiry date strings (YYYY-MM-DD format)
-     */
-    public List<String> getExpiryDatesInRange(int targetDays, int minDTE, int maxDTE) {
-        if (targetDays > 0) {
-            return List.of(this.getExpiryDateBasedOnDTE(targetDays));
-        } else {
-            Map<ExpirationDateKey, Map<String, List<OptionData>>> callMap = this.getCallExpDateMap();
-            Map<ExpirationDateKey, Map<String, List<OptionData>>> putMap = this.getPutExpDateMap();
-
-            List<String> expiryDates = Stream.of(putMap, callMap)
-                    .filter(m -> m != null && !m.isEmpty())
-                    .flatMap(m -> m.keySet().stream())
-                    .distinct()
-                    .filter(key -> key.getDaysToExpiry() >= minDTE && key.getDaysToExpiry() <= maxDTE)
-                    .sorted(Comparator.comparingInt(ExpirationDateKey::getDaysToExpiry))
-                    .map(ExpirationDateKey::getDate)
-                    .toList();
-            log.debug("[{}] Found {} expiry dates in range [{}-{}]: {}",
-                    this.symbol, expiryDates.size(), minDTE, maxDTE, expiryDates);
-            return expiryDates;
-        }
     }
 
     /**

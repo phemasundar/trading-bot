@@ -16,14 +16,14 @@
     <script src="/theme.js"></script>
 </head>
 
-<body>
+<body data-page="config">
     <div class="app-layout">
         <!-- Mobile menu toggle -->
-        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="toggleSidebar()">☰</button>
+        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" data-action="toggle-sidebar">☰</button>
 
         <!-- Sidebar -->
         <nav class="sidebar" data-sidebar></nav>
-        <div class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+        <div class="sidebar-backdrop" data-action="toggle-sidebar"></div>
 
         <!-- Main Content -->
         <main class="main-content">
@@ -43,15 +43,7 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" integrity="sha384-H+hy9ULve6xfxRkWIh/YOtvDdpXgV2fmAGQkIDTxIgZwNoaoBal14Di2YTMR6MzR" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked-katex-extension@5.1.2/lib/index.umd.js" integrity="sha384-XxGEZv9F7hWupeJBnhRjriQyXeFcyOlXo3zlrowvdAwLwShaBaRBTAOUaFCxfO7J" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script type="module">
-        import { initConfigPage } from '/js/config-page.js';
-        const run = () => initConfigPage();
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', run);
-        } else {
-            run();
-        }
-    </script>
+    <script type="module" src="/js/page-bootstrap.js"></script>
 </body>
 
 </html>

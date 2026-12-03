@@ -1,5 +1,6 @@
 module.exports = {
   testEnvironment: 'jsdom',
+  setupFilesAfterEnv: ['<rootDir>/src/test/javascript/jest.setup.js'],
   testMatch: ['**/src/test/javascript/**/*.test.js'],
   collectCoverage: true,
   coverageDirectory: 'target/site/jest-coverage',

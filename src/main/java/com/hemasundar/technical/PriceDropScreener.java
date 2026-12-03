@@ -8,9 +8,10 @@ import com.hemasundar.pojos.PriceHistoryResponse;
 import com.hemasundar.pojos.QuotesResponse;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.utils.SchwabApiExecutor;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -22,13 +23,41 @@ import java.util.function.BiConsumer;
  * Technical screener detecting intraday, multi-day, and 52-week high price drops
  * matching configured mathematical percentage thresholds.
  */
-@Log4j2
+@Slf4j
 @Component
-@RequiredArgsConstructor
 public class PriceDropScreener {
 
     private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final SchwabApiExecutor schwabApiExecutor;
+    @Getter
+    private final PriceHistoryCache priceHistoryCache;
+    @Getter
+    private final QuotesCache quotesCache;
+    @Getter
+    private final TechnicalIndicatorCache technicalIndicatorCache;
+    @Getter
+    private final FilterLogStore filterLogStore;
+
+    @Autowired
+    public PriceDropScreener(
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            SchwabApiExecutor schwabApiExecutor,
+            PriceHistoryCache priceHistoryCache,
+            QuotesCache quotesCache,
+            TechnicalIndicatorCache technicalIndicatorCache,
+            FilterLogStore filterLogStore) {
+        this.thinkOrSwimAPIs = thinkOrSwimAPIs;
+        this.schwabApiExecutor = schwabApiExecutor;
+        this.priceHistoryCache = priceHistoryCache != null ? priceHistoryCache : new PriceHistoryCache();
+        this.quotesCache = quotesCache != null ? quotesCache : new QuotesCache();
+        this.technicalIndicatorCache = technicalIndicatorCache != null ? technicalIndicatorCache : new TechnicalIndicatorCache();
+        this.filterLogStore = filterLogStore != null ? filterLogStore : new FilterLogStore();
+    }
+
+    public PriceDropScreener(ThinkOrSwimAPIs thinkOrSwimAPIs, SchwabApiExecutor schwabApiExecutor) {
+        this(thinkOrSwimAPIs, schwabApiExecutor,
+                new PriceHistoryCache(), new QuotesCache(), new TechnicalIndicatorCache(), new FilterLogStore());
+    }
 
     /**
      * Screens stocks for price drops over a given number of trading days.
@@ -85,7 +114,7 @@ public class PriceDropScreener {
 
                     if (quoteData == null || quoteData.getQuote() == null) {
                         if (screenerName != null) {
-                            FilterLogStore.getInstance().logFilter(screenerName, symbol, "Quote Data Missing", 1, 0);
+                            filterLogStore.logFilter(screenerName, symbol, "Quote Data Missing", 1, 0);
                         }
                         continue;
                     }
@@ -96,7 +125,7 @@ public class PriceDropScreener {
 
                     if (high52w <= 0 || currentPrice <= 0) {
                         if (screenerName != null) {
-                            FilterLogStore.getInstance().logFilter(screenerName, symbol, "Price/52W High Invalid", 1, 0);
+                            filterLogStore.logFilter(screenerName, symbol, "Price/52W High Invalid", 1, 0);
                         }
                         continue;
                     }
@@ -152,7 +181,7 @@ public class PriceDropScreener {
 
                     if (quoteData == null || quoteData.getQuote() == null) {
                         if (screenerName != null) {
-                            FilterLogStore.getInstance().logFilter(screenerName, symbol, "Quote Data Missing", 1, 0);
+                            filterLogStore.logFilter(screenerName, symbol, "Quote Data Missing", 1, 0);
                         }
                         continue;
                     }
@@ -201,13 +230,13 @@ public class PriceDropScreener {
         // ── Parallel execution (Track B) ──
         List<TechnicalScreener.ScreeningResult> parallelResults = schwabApiExecutor.executeParallel(
                 symbols, symbol -> {
-                    PriceHistoryCache.HistoricalData cachedData = PriceHistoryCache.getInstance().getHistoricalData(symbol, thinkOrSwimAPIs);
+                    PriceHistoryCache.HistoricalData cachedData = priceHistoryCache.getHistoricalData(symbol, thinkOrSwimAPIs);
                     PriceHistoryResponse history = cachedData != null ? cachedData.getPriceHistory() : null;
 
                     if (history == null || history.getCandles() == null
                             || history.getCandles().isEmpty()) {
                         if (screenerName != null) {
-                            FilterLogStore.getInstance().logFilter(screenerName, symbol, "Price History Missing", 1, 0);
+                            filterLogStore.logFilter(screenerName, symbol, "Price History Missing", 1, 0);
                         }
                         return null;
                     }
@@ -219,7 +248,7 @@ public class PriceDropScreener {
                         log.debug("[{}] Not enough price history ({} bars, need {})",
                                 symbol, totalBars, lookbackDays + 1);
                         if (screenerName != null) {
-                            FilterLogStore.getInstance().logFilter(screenerName, symbol, "Insufficient Bars (< " + (lookbackDays + 1) + ")", 1, 0);
+                            filterLogStore.logFilter(screenerName, symbol, "Insufficient Bars (< " + (lookbackDays + 1) + ")", 1, 0);
                         }
                         return null;
                     }
@@ -233,7 +262,7 @@ public class PriceDropScreener {
 
                     if (referencePrice <= 0) {
                         if (screenerName != null) {
-                            FilterLogStore.getInstance().logFilter(screenerName, symbol, "Reference Price Invalid", 1, 0);
+                            filterLogStore.logFilter(screenerName, symbol, "Reference Price Invalid", 1, 0);
                         }
                         return null;
                     }
@@ -287,7 +316,7 @@ public class PriceDropScreener {
         for (MathExpression expr : dropRules) {
             boolean passes = expr.evaluate(result::getIndicatorValue);
             if (screenerName != null) {
-                FilterLogStore.getInstance().logFilter(screenerName, result.getSymbol(), "Technical: " + expr, 1, passes ? 1 : 0);
+                filterLogStore.logFilter(screenerName, result.getSymbol(), "Technical: " + expr, 1, passes ? 1 : 0);
             }
             if (!passes) {
                 passesAll = false;
@@ -309,7 +338,7 @@ public class PriceDropScreener {
             String symbol, double currentPrice, long volume,
             double dropPercent, double referencePrice, String dropType) {
 
-        TechnicalScreener.ScreeningResult cachedResult = TechnicalIndicatorCache.getInstance().get(symbol);
+        TechnicalScreener.ScreeningResult cachedResult = technicalIndicatorCache.get(symbol);
         TechnicalScreener.ScreeningResult.ScreeningResultBuilder builder;
         
         if (cachedResult != null) {
@@ -326,7 +355,7 @@ public class PriceDropScreener {
                 .dropType(dropType);
 
         // Fetch Market Cap and Company Name from QuotesCache (populated during prewarm)
-        QuotesResponse.QuoteData quoteData = QuotesCache.getInstance().get(symbol);
+        QuotesResponse.QuoteData quoteData = quotesCache.get(symbol);
         if (quoteData != null) {
             builder.marketCapB(quoteData.getMarketCapB());
             if (quoteData.getReference() != null) {

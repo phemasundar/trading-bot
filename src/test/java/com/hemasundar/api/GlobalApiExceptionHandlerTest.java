@@ -5,11 +5,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
+import org.springframework.core.MethodParameter;
 import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -80,6 +86,25 @@ public class GlobalApiExceptionHandlerTest {
                 HttpStatus.INTERNAL_SERVER_ERROR);
         assertEquals(handler.handleGenericException(new RuntimeException("boom")).getStatusCode(),
                 HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
+    public void testHandleValidationExceptionsReturn400() throws Exception {
+        BeanPropertyBindingResult binding = new BeanPropertyBindingResult(new Object(), "req");
+        binding.addError(new FieldError("req", "strategyType", "strategyType is required"));
+        MethodParameter param = new MethodParameter(Object.class.getMethod("toString"), -1);
+        ResponseEntity<Map<String, String>> argRes =
+                handler.handleMethodArgumentNotValid(new MethodArgumentNotValidException(param, binding));
+        assertEquals(argRes.getStatusCode(), HttpStatus.BAD_REQUEST);
+        assertTrue(argRes.getBody().get("error").contains("strategyType is required"));
+
+        HandlerMethodValidationException hmEx = org.mockito.Mockito.mock(HandlerMethodValidationException.class);
+        DefaultMessageSourceResolvable errMsg =
+                new DefaultMessageSourceResolvable(new String[]{"NotBlank"}, null, "screenerType is required");
+        org.mockito.Mockito.doReturn(java.util.List.of(errMsg)).when(hmEx).getAllErrors();
+        ResponseEntity<Map<String, String>> hmRes = handler.handleHandlerMethodValidation(hmEx);
+        assertEquals(hmRes.getStatusCode(), HttpStatus.BAD_REQUEST);
+        assertEquals(hmRes.getBody().get("error"), "screenerType is required");
     }
 
     @Test

@@ -4,7 +4,7 @@ import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.technical.ScreenerType;
 import com.hemasundar.utils.JavaUtils;
 import lombok.Data;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,7 +39,7 @@ import java.util.Map;
  * </pre>
  */
 @Data
-@Log4j2
+@Slf4j
 public class RuntimeConfig {
 
     /**

@@ -16,14 +16,14 @@
     <script src="/theme.js"></script>
 </head>
 
-<body>
+<body data-page="option-greeks">
     <div class="app-layout">
         <!-- Mobile menu toggle -->
-        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="toggleSidebar()">☰</button>
+        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" data-action="toggle-sidebar">☰</button>
 
         <!-- Sidebar -->
         <nav class="sidebar" data-sidebar></nav>
-        <div class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+        <div class="sidebar-backdrop" data-action="toggle-sidebar"></div>
 
         <!-- Main Content -->
         <main class="main-content">
@@ -45,9 +45,9 @@
 
             <!-- Filter Chips Bar -->
             <div class="strategy-filter-chips" id="greek-filter-chips">
-                <button type="button" class="strategy-chip active" data-order="ALL" onclick="setGreekOrderFilter('ALL', this)">All Greeks</button>
-                <button type="button" class="strategy-chip" data-order="First-Order" onclick="setGreekOrderFilter('First-Order', this)">First-Order (Δ, Θ, V, ρ)</button>
-                <button type="button" class="strategy-chip" data-order="Second-Order" onclick="setGreekOrderFilter('Second-Order', this)">Second-Order (Γ, Vanna, Charm, Volga)</button>
+                <button type="button" class="strategy-chip active" data-order="ALL" data-action="set-greek-order-filter">All Greeks</button>
+                <button type="button" class="strategy-chip" data-order="First-Order" data-action="set-greek-order-filter">First-Order (Δ, Θ, V, ρ)</button>
+                <button type="button" class="strategy-chip" data-order="Second-Order" data-action="set-greek-order-filter">Second-Order (Γ, Vanna, Charm, Volga)</button>
             </div>
 
             <!-- Greek Search Toolbar -->
@@ -56,8 +56,8 @@
                     <span class="search-icon">🔍</span>
                     <input type="text" id="greek-search-input" class="form-input search-input"
                            placeholder="Filter Greeks by symbol (Δ, Γ, Θ, V), derivative (∂V/∂S), or name..."
-                           oninput="handleGreekSearch(this.value)">
-                    <button id="clear-greek-search" class="btn-clear" onclick="clearGreekSearch()" style="display:none;">✕</button>
+                           data-input-action="handle-greek-search">
+                    <button id="clear-greek-search" class="btn-clear" data-action="clearGreekSearch" style="display:none;">✕</button>
                 </div>
             </div>
 
@@ -75,15 +75,6 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" integrity="sha384-H+hy9ULve6xfxRkWIh/YOtvDdpXgV2fmAGQkIDTxIgZwNoaoBal14Di2YTMR6MzR" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked-katex-extension@5.1.2/lib/index.umd.js" integrity="sha384-XxGEZv9F7hWupeJBnhRjriQyXeFcyOlXo3zlrowvdAwLwShaBaRBTAOUaFCxfO7J" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script type="module">
-        import { initAuth } from '/js/auth-api.js';
-        import { initOptionGreeksPage } from '/js/learning-center.js';
-        const run = async () => { await initAuth(); await initOptionGreeksPage(); };
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', run);
-        } else {
-            run();
-        }
-    </script>
+    <script type="module" src="/js/page-bootstrap.js"></script>
 </body>
 </html>

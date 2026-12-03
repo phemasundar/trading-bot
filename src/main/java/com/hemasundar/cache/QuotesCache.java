@@ -1,28 +1,35 @@
 package com.hemasundar.cache;
 
 import com.hemasundar.pojos.QuotesResponse;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
 
 /**
- * Thread-safe bounded singleton cache for Schwab quote + fundamental data.
- *
- * <p>
- * Stores {@link QuotesResponse.QuoteData} keyed by symbol. Populated in bulk
- * during screener pre-warming via {@link AbstractApiCache#prewarm(java.util.List, com.hemasundar.utils.SchwabApiExecutor, java.util.function.Function, java.util.function.BiConsumer)}
- * before any per-symbol analysis begins, keeping the per-symbol hot-path
- * entirely cache-based.
+ * Thread-safe bounded Spring cache for Schwab quote and fundamental data with TTL eviction.
  */
-@Log4j2
+@Slf4j
+@Component
 public class QuotesCache extends AbstractApiCache<QuotesResponse.QuoteData> {
 
     public static final int DEFAULT_MAX_SIZE = 750;
-    private static final QuotesCache INSTANCE = new QuotesCache();
+    public static final Duration DEFAULT_TTL = Duration.ofMinutes(30);
 
-    private QuotesCache() {
-        super(DEFAULT_MAX_SIZE);
+    /**
+     * Creates a quotes cache using default size and TTL bounds.
+     */
+    public QuotesCache() {
+        super(DEFAULT_MAX_SIZE, DEFAULT_TTL);
     }
 
-    public static QuotesCache getInstance() {
-        return INSTANCE;
+    /**
+     * Creates a quotes cache with explicit maximum size and TTL bounds.
+     *
+     * @param maxSize maximum cached symbols
+     * @param ttl     expiration duration after write
+     */
+    public QuotesCache(int maxSize, Duration ttl) {
+        super(maxSize, ttl);
     }
 }

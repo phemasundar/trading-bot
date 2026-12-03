@@ -8,8 +8,8 @@ import com.hemasundar.technical.*;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.SecuritiesResolver;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -23,46 +23,52 @@ import java.util.stream.Collectors;
  * per symbol, and upserts snapshots into {@code latest_security_indicators}.
  */
 @Service
-@Log4j2
+@Slf4j
 public class TechnicalIndicatorPreCalculationService {
 
     private final TechnicalScreener technicalScreener;
     private final StrategiesConfigLoader strategiesConfigLoader;
     private final SecuritiesResolver securitiesResolver;
     private final Optional<SupabaseService> supabaseService;
+    @Getter
+    private final TechnicalIndicatorCache technicalIndicatorCache;
 
     /**
      * Full Spring-injected constructor.
-     *
-     * @param technicalScreener      technical indicator calculation engine
-     * @param strategiesConfigLoader loader providing strategy/screener filter configs
-     * @param securitiesResolver     whitelist loader for {@code securities-filters.yml}
-     * @param supabaseService        optional Supabase service for indicator persistence
      */
     @Autowired
     public TechnicalIndicatorPreCalculationService(
             TechnicalScreener technicalScreener,
             StrategiesConfigLoader strategiesConfigLoader,
             SecuritiesResolver securitiesResolver,
-            Optional<SupabaseService> supabaseService) {
+            Optional<SupabaseService> supabaseService,
+            TechnicalIndicatorCache technicalIndicatorCache) {
         this.technicalScreener = technicalScreener;
         this.strategiesConfigLoader = strategiesConfigLoader;
         this.securitiesResolver = securitiesResolver;
         this.supabaseService = supabaseService;
+        this.technicalIndicatorCache = technicalIndicatorCache != null ? technicalIndicatorCache : new TechnicalIndicatorCache();
+    }
+
+    /**
+     * Four-argument constructor defaulting {@link TechnicalIndicatorCache}.
+     */
+    public TechnicalIndicatorPreCalculationService(
+            TechnicalScreener technicalScreener,
+            StrategiesConfigLoader strategiesConfigLoader,
+            SecuritiesResolver securitiesResolver,
+            Optional<SupabaseService> supabaseService) {
+        this(technicalScreener, strategiesConfigLoader, securitiesResolver, supabaseService, new TechnicalIndicatorCache());
     }
 
     /**
      * Convenience constructor when Supabase persistence is disabled.
-     *
-     * @param technicalScreener      technical indicator calculation engine
-     * @param strategiesConfigLoader loader providing strategy/screener filter configs
-     * @param securitiesResolver     whitelist loader for {@code securities-filters.yml}
      */
     public TechnicalIndicatorPreCalculationService(
             TechnicalScreener technicalScreener,
             StrategiesConfigLoader strategiesConfigLoader,
             SecuritiesResolver securitiesResolver) {
-        this(technicalScreener, strategiesConfigLoader, securitiesResolver, Optional.empty());
+        this(technicalScreener, strategiesConfigLoader, securitiesResolver, Optional.empty(), new TechnicalIndicatorCache());
     }
 
     /**
@@ -237,7 +243,7 @@ public class TechnicalIndicatorPreCalculationService {
         // Fetch unique symbols that aren't already cached
         List<String> uncachedSymbols = symbols.stream()
                 .distinct()
-                .filter(symbol -> !TechnicalIndicatorCache.getInstance().isCached(symbol))
+                .filter(symbol -> !technicalIndicatorCache.isCached(symbol))
                 .collect(Collectors.toList());
 
         if (uncachedSymbols.isEmpty()) {
@@ -250,7 +256,7 @@ public class TechnicalIndicatorPreCalculationService {
             try {
                 ScreeningResult result = technicalScreener.analyzeStock(symbol, universalIndicators, universalConditions);
                 if (result != null) {
-                    TechnicalIndicatorCache.getInstance().put(symbol, result);
+                    technicalIndicatorCache.put(symbol, result);
                 }
             } catch (Exception e) {
                 log.warn("[TechnicalIndicatorPreCalculationService] Failed to calculate indicators for {}: {}", symbol, e.getMessage());
@@ -282,7 +288,7 @@ public class TechnicalIndicatorPreCalculationService {
         try {
             List<ScreeningResult> cached = symbols.stream()
                     .distinct()
-                    .map(s -> TechnicalIndicatorCache.getInstance().get(s))
+                    .map(technicalIndicatorCache::get)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());
             if (!cached.isEmpty()) {
@@ -300,7 +306,7 @@ public class TechnicalIndicatorPreCalculationService {
         }
         List<ScreeningResult> resultsToSave = symbols.stream()
                 .distinct()
-                .map(s -> TechnicalIndicatorCache.getInstance().get(s))
+                .map(technicalIndicatorCache::get)
                 .filter(Objects::nonNull)
                 .toList();
 

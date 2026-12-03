@@ -18,13 +18,13 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.net.URL;
+import java.net.URI;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Arrays;
@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
  * <p>Local dev bypass: when {@code supabase.url} is not set, all requests
  * pass through without authentication.
  */
-@Log4j2
+@Slf4j
 @Component
 @Order(1)
 public class BearerTokenFilter implements Filter {
@@ -85,7 +85,7 @@ public class BearerTokenFilter implements Filter {
             try {
                 String baseUrl  = supabaseUrl.endsWith("/") ? supabaseUrl.substring(0, supabaseUrl.length() - 1) : supabaseUrl;
                 String jwksUrl  = baseUrl + "/auth/v1/.well-known/jwks.json";
-                this.jwkProvider = new JwkProviderBuilder(new URL(jwksUrl))
+                this.jwkProvider = new JwkProviderBuilder(URI.create(jwksUrl).toURL())
                         .cached(10, 24, TimeUnit.HOURS)
                         .rateLimited(10, 1, TimeUnit.MINUTES)
                         .build();
@@ -102,6 +102,8 @@ public class BearerTokenFilter implements Filter {
 
         HttpServletRequest  request  = (HttpServletRequest)  servletRequest;
         HttpServletResponse response = (HttpServletResponse) servletResponse;
+        response.setHeader("Content-Security-Policy",
+                "script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
         String path = request.getRequestURI();
 
         // Non-API routes — static files, login page, etc.

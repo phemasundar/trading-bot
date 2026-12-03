@@ -17,9 +17,9 @@ import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
 import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -38,8 +38,7 @@ import java.util.stream.Collectors;
  * and Supabase result persistence.
  */
 @Service
-@Log4j2
-@RequiredArgsConstructor
+@Slf4j
 public class ScreenerExecutionService {
 
     private final SupabaseService supabaseService;
@@ -52,6 +51,53 @@ public class ScreenerExecutionService {
     private final StrategiesConfigLoader strategiesConfigLoader;
     private final SchwabApiExecutor schwabApiExecutor;
     private final TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService;
+    private final PriceHistoryCache priceHistoryCache;
+    private final QuotesCache quotesCache;
+
+    @Autowired
+    public ScreenerExecutionService(
+            SupabaseService supabaseService,
+            SecuritiesResolver securitiesResolver,
+            StrategyExecutionService strategyExecutionService,
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            TelegramUtils telegramUtils,
+            TechnicalScreener technicalScreener,
+            PriceDropScreener priceDropScreener,
+            StrategiesConfigLoader strategiesConfigLoader,
+            SchwabApiExecutor schwabApiExecutor,
+            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
+            PriceHistoryCache priceHistoryCache,
+            QuotesCache quotesCache) {
+        this.supabaseService = supabaseService;
+        this.securitiesResolver = securitiesResolver;
+        this.strategyExecutionService = strategyExecutionService;
+        this.thinkOrSwimAPIs = thinkOrSwimAPIs;
+        this.telegramUtils = telegramUtils;
+        this.technicalScreener = technicalScreener;
+        this.priceDropScreener = priceDropScreener;
+        this.strategiesConfigLoader = strategiesConfigLoader;
+        this.schwabApiExecutor = schwabApiExecutor;
+        this.technicalIndicatorPreCalculationService = technicalIndicatorPreCalculationService;
+        this.priceHistoryCache = priceHistoryCache != null ? priceHistoryCache : new PriceHistoryCache();
+        this.quotesCache = quotesCache != null ? quotesCache : new QuotesCache();
+    }
+
+    public ScreenerExecutionService(
+            SupabaseService supabaseService,
+            SecuritiesResolver securitiesResolver,
+            StrategyExecutionService strategyExecutionService,
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            TelegramUtils telegramUtils,
+            TechnicalScreener technicalScreener,
+            PriceDropScreener priceDropScreener,
+            StrategiesConfigLoader strategiesConfigLoader,
+            SchwabApiExecutor schwabApiExecutor,
+            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService) {
+        this(supabaseService, securitiesResolver, strategyExecutionService, thinkOrSwimAPIs,
+                telegramUtils, technicalScreener, priceDropScreener, strategiesConfigLoader,
+                schwabApiExecutor, technicalIndicatorPreCalculationService,
+                new PriceHistoryCache(), new QuotesCache());
+    }
 
     /**
      * Loads all enabled technical screeners from strategies-config.json
@@ -214,12 +260,12 @@ public class ScreenerExecutionService {
                 strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "Prewarm: " + sourceContext, errorMsg);
             }
         };
-        PriceHistoryCache.getInstance().prewarm(allSymbolsToPrewarm, schwabApiExecutor,
-                symbol -> PriceHistoryCache.getInstance().getHistoricalData(symbol, thinkOrSwimAPIs),
+        priceHistoryCache.prewarm(allSymbolsToPrewarm, schwabApiExecutor,
+                symbol -> priceHistoryCache.getHistoricalData(symbol, thinkOrSwimAPIs),
                 prewarmAlertCallback);
 
         log.debug("[Prewarm] Starting QuotesCache prewarm for {} symbols", allSymbolsToPrewarm.size());
-        QuotesCache.getInstance().prewarm(allSymbolsToPrewarm, schwabApiExecutor,
+        quotesCache.prewarm(allSymbolsToPrewarm, schwabApiExecutor,
                 symbol -> thinkOrSwimAPIs.getQuote(symbol, null),
                 prewarmAlertCallback);
 

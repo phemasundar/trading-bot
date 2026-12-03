@@ -1,6 +1,6 @@
 package com.hemasundar.services;
 
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -14,7 +14,7 @@ import java.util.function.Supplier;
  * Manages Server-Sent Events ({@link SseEmitter}) subscribers and broadcasts
  * real-time execution lifecycle status and throttled filter-log change events.
  */
-@Log4j2
+@Slf4j
 @Component
 public class ExecutionEventBroadcaster {
 

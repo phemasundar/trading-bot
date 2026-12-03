@@ -11,7 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.ta4j.core.BarSeries;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -20,10 +20,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.hemasundar.cache.TechnicalIndicatorCache;
 import com.hemasundar.options.strategies.FilterStage;
 import com.hemasundar.services.FilterLogStore;
-import lombok.RequiredArgsConstructor;
+import lombok.Getter;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.ta4j.core.indicators.SMAIndicator;
 import org.ta4j.core.indicators.helpers.HighestValueIndicator;
@@ -44,14 +45,47 @@ import org.ta4j.core.indicators.helpers.HighPriceIndicator;
  * Technical stock screener that filters stocks based on technical criteria
  * and prints all indicator values for matching stocks.
  */
-@Log4j2
+@Slf4j
 @Component
-@RequiredArgsConstructor
 public class TechnicalScreener {
 
-    private final ThinkOrSwimAPIs ThinkOrSwimAPIs;
+    private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final SchwabApiExecutor schwabApiExecutor;
     private final VolatilityCalculator volatilityCalculator;
+    @Getter
+    private final PriceHistoryCache priceHistoryCache;
+    @Getter
+    private final QuotesCache quotesCache;
+    @Getter
+    private final TechnicalIndicatorCache technicalIndicatorCache;
+    @Getter
+    private final FilterLogStore filterLogStore;
+
+    @Autowired
+    public TechnicalScreener(
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            SchwabApiExecutor schwabApiExecutor,
+            VolatilityCalculator volatilityCalculator,
+            PriceHistoryCache priceHistoryCache,
+            QuotesCache quotesCache,
+            TechnicalIndicatorCache technicalIndicatorCache,
+            FilterLogStore filterLogStore) {
+        this.thinkOrSwimAPIs = thinkOrSwimAPIs;
+        this.schwabApiExecutor = schwabApiExecutor;
+        this.volatilityCalculator = volatilityCalculator;
+        this.priceHistoryCache = priceHistoryCache != null ? priceHistoryCache : new PriceHistoryCache();
+        this.quotesCache = quotesCache != null ? quotesCache : new QuotesCache();
+        this.technicalIndicatorCache = technicalIndicatorCache != null ? technicalIndicatorCache : new TechnicalIndicatorCache();
+        this.filterLogStore = filterLogStore != null ? filterLogStore : new FilterLogStore();
+    }
+
+    public TechnicalScreener(
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            SchwabApiExecutor schwabApiExecutor,
+            VolatilityCalculator volatilityCalculator) {
+        this(thinkOrSwimAPIs, schwabApiExecutor, volatilityCalculator,
+                new PriceHistoryCache(), new QuotesCache(), new TechnicalIndicatorCache(), new FilterLogStore());
+    }
 
     /**
      * Result object containing stock symbol and all technical values.
@@ -431,7 +465,7 @@ public class TechnicalScreener {
 
             if (result == null) {
                 if (strategyName != null) {
-                    FilterLogStore.getInstance().logFilter(strategyName, symbol, "Technical Data Error", 1, 0);
+                    filterLogStore.logFilter(strategyName, symbol, "Technical Data Error", 1, 0);
                 }
                 continue;
             }
@@ -442,7 +476,7 @@ public class TechnicalScreener {
                     boolean passes = expr.evaluate(result::getIndicatorValue);
                     if (strategyName != null) {
                         String details = formatIndicatorExpressionDetails(expr, result);
-                        FilterLogStore.getInstance().logSymbolFilter(strategyName, symbol, "Technical: " + expr, details, 1, passes ? 1 : 0);
+                        filterLogStore.logSymbolFilter(strategyName, symbol, "Technical: " + expr, details, 1, passes ? 1 : 0);
                     }
                     if (!passes) {
                         passesAll = false;
@@ -456,7 +490,7 @@ public class TechnicalScreener {
                     boolean passes = expr.evaluate(result::getIndicatorValue);
                     if (strategyName != null) {
                         String details = formatIndicatorExpressionDetails(expr, result);
-                        FilterLogStore.getInstance().logSymbolFilter(strategyName, symbol, "Fundamental: " + expr, details, 1, passes ? 1 : 0);
+                        filterLogStore.logSymbolFilter(strategyName, symbol, "Fundamental: " + expr, details, 1, passes ? 1 : 0);
                     }
                     if (!passes) {
                         passesAll = false;
@@ -467,7 +501,7 @@ public class TechnicalScreener {
 
             if (passesAll && CollectionUtils.isEmpty(expressions) && CollectionUtils.isEmpty(fundamentalExpressions)) {
                 if (strategyName != null) {
-                    FilterLogStore.getInstance().logFilter(strategyName, symbol, FilterStage.TECHNICAL_FILTER.displayName(), 1, 1);
+                    filterLogStore.logFilter(strategyName, symbol, FilterStage.TECHNICAL_FILTER.displayName(), 1, 1);
                 }
             }
 
@@ -533,7 +567,7 @@ public class TechnicalScreener {
      */
     public ScreeningResult analyzeStock(String symbol, TechnicalIndicators indicators, TechFilterConditions conditions) {
         // If a fully populated result is already in cache, use it immediately
-        ScreeningResult cachedResult = TechnicalIndicatorCache.getInstance().get(symbol);
+        ScreeningResult cachedResult = technicalIndicatorCache.get(symbol);
         if (cachedResult != null) {
             ScreeningResult.ScreeningResultBuilder builder = cachedResult.toBuilder();
             builder.allTechnicalIndicatorsSummary(cachedResult.getFormattedSummary());
@@ -580,7 +614,7 @@ public class TechnicalScreener {
         }
 
         Integer hvPeriod = conditions != null ? conditions.getHvPeriod() : 20;
-        PriceHistoryCache.HistoricalData cachedData = PriceHistoryCache.getInstance().getHistoricalData(symbol, ThinkOrSwimAPIs);
+        PriceHistoryCache.HistoricalData cachedData = priceHistoryCache.getHistoricalData(symbol, thinkOrSwimAPIs);
         PriceHistoryResponse priceHistory = cachedData != null ? cachedData.getPriceHistory() : null;
         
         if (priceHistory == null) {
@@ -706,13 +740,13 @@ public class TechnicalScreener {
         }
 
         // Market Cap
-        QuotesResponse.QuoteData quoteData = QuotesCache.getInstance().get(symbol);
-        if (quoteData == null && ThinkOrSwimAPIs != null) {
+        QuotesResponse.QuoteData quoteData = quotesCache.get(symbol);
+        if (quoteData == null && thinkOrSwimAPIs != null) {
             try {
                 log.debug("Symbol {}: quoteData missing in cache, fetching on-demand", symbol);
-                quoteData = ThinkOrSwimAPIs.getQuote(symbol, null);
+                quoteData = thinkOrSwimAPIs.getQuote(symbol, null);
                 if (quoteData != null) {
-                    QuotesCache.getInstance().put(symbol, quoteData);
+                    quotesCache.put(symbol, quoteData);
                 }
             } catch (Exception e) {
                 log.warn("Symbol {}: On-demand quote fetch failed: {}", symbol, e.getMessage());

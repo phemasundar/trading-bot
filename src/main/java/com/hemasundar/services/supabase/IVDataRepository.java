@@ -4,12 +4,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.ListUtils;
@@ -18,6 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -26,13 +29,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
  * Repository for handling IV data operations with Supabase.
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class IVDataRepository {
@@ -42,7 +44,10 @@ public class IVDataRepository {
     private static final int BATCH_SIZE = 500;
 
     private final SupabaseClient client;
-    private final Map<String, Map<String, Object>> ivStatsCache = new ConcurrentHashMap<>();
+    private final Cache<String, Map<String, Object>> ivStatsCache = Caffeine.newBuilder()
+            .maximumSize(2_000)
+            .expireAfterWrite(Duration.ofHours(6))
+            .build();
 
     @Getter
     @Setter
@@ -118,7 +123,7 @@ public class IVDataRepository {
                 if (statusCode == 200 || statusCode == 201) {
                     for (IVDataPoint dp : batch) {
                         if (dp != null && dp.getSymbol() != null) {
-                            ivStatsCache.remove(dp.getSymbol().toUpperCase());
+                            ivStatsCache.invalidate(dp.getSymbol().toUpperCase());
                         }
                     }
                     log.debug("Successfully upserted {} IV records to Supabase", batch.size());
@@ -211,7 +216,7 @@ public class IVDataRepository {
         }
         String symUpper = symbol.trim().toUpperCase();
 
-        Map<String, Object> cached = ivStatsCache.get(symUpper);
+        Map<String, Object> cached = ivStatsCache.getIfPresent(symUpper);
         if (cached != null) {
             return cached;
         }
@@ -224,7 +229,8 @@ public class IVDataRepository {
      * Clears the in-memory IV stats cache.
      */
     public void clearIVStatsCache() {
-        ivStatsCache.clear();
+        ivStatsCache.invalidateAll();
+        ivStatsCache.cleanUp();
         log.debug("IV stats cache cleared");
     }
 
@@ -256,7 +262,7 @@ public class IVDataRepository {
                 .filter(StringUtils::isNotBlank)
                 .map(String::toUpperCase)
                 .distinct()
-                .filter(sym -> !ivStatsCache.containsKey(sym))
+                .filter(sym -> ivStatsCache.getIfPresent(sym) == null)
                 .collect(Collectors.toList());
 
         if (!uncached.isEmpty()) {
@@ -269,7 +275,7 @@ public class IVDataRepository {
         for (String sym : symbols) {
             if (StringUtils.isNotBlank(sym)) {
                 String upper = sym.trim().toUpperCase();
-                Map<String, Object> stats = ivStatsCache.get(upper);
+                Map<String, Object> stats = ivStatsCache.getIfPresent(upper);
                 if (stats != null && !stats.isEmpty()) {
                     results.put(upper, stats);
                 }
@@ -309,7 +315,7 @@ public class IVDataRepository {
                     }
                     // Negative caching: mark requested symbols that have < 20 records (absent from RPC response)
                     for (String sym : symbols) {
-                        ivStatsCache.putIfAbsent(sym, Collections.emptyMap());
+                        ivStatsCache.asMap().putIfAbsent(sym, Collections.emptyMap());
                     }
                     log.debug("Successfully retrieved bulk IV stats for {} symbols via RPC", arrayNode.size());
                 }

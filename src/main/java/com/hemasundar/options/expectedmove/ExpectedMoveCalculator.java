@@ -6,7 +6,7 @@ import com.hemasundar.options.models.OptionChainResponse.OptionData;
 import com.hemasundar.options.models.OptionType;
 import com.hemasundar.pojos.QuotesResponse.Quote;
 import com.hemasundar.pojos.QuotesResponse.QuoteData;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -37,7 +37,7 @@ import java.util.stream.Stream;
  *   <li><b>Terminal Circuit Breaker</b>: Returns an invalid {@link ExpectedMoveResult} when all tiers fail.</li>
  * </ol>
  */
-@Log4j2
+@Slf4j
 public class ExpectedMoveCalculator {
 
     public static final double MINUTES_PER_DAY = 1_440.0;

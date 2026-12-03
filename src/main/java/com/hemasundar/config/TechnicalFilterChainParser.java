@@ -27,7 +27,7 @@ import com.hemasundar.technical.TechnicalIndicators;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.MathExpressionParser;
 import com.hemasundar.utils.SecuritiesResolver;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -45,7 +45,7 @@ import java.util.Map;
  * chains and validates indicator periods against the master whitelist in
  * {@code securities-filters.yml}.
  */
-@Log4j2
+@Slf4j
 @Component
 public class TechnicalFilterChainParser {
 

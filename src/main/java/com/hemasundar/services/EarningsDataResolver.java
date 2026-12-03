@@ -3,7 +3,7 @@ package com.hemasundar.services;
 import com.hemasundar.apis.FinnHubAPIs;
 import com.hemasundar.pojos.EarningsCalendarResponse;
 import lombok.experimental.UtilityClass;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 
 import java.time.LocalDate;
@@ -17,7 +17,7 @@ import java.util.List;
  * {@code DAYS_TO_NEXT_EARNINGS}, and {@code EARNINGS_NEAREST_TO_DTE}) for mathematical
  * earnings-filter expression evaluation.
  */
-@Log4j2
+@Slf4j
 @UtilityClass
 public class EarningsDataResolver {
 

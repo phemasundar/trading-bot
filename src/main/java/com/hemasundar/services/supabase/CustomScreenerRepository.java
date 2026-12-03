@@ -9,7 +9,7 @@ import com.hemasundar.dto.ScreenerExecutionResult;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
@@ -25,7 +25,7 @@ import java.util.Map;
  * Repository for storing, updating, retrieving, and deleting custom manual
  * technical screener executions in Supabase ({@code custom_screener_results}).
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class CustomScreenerRepository {

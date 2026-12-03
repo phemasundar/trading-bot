@@ -21,7 +21,7 @@ import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
@@ -35,15 +35,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
  * Base template implementation for all {@link TradingStrategy} evaluators, handling
- * upfront earnings fetches, parallel IV Rank/Percentile fail-open checks, DTE/expiration
+ * upfront earnings fetches, parallel IV/HV volatility expression checks, DTE/expiration
  * filtering, Expected Move waterfall memoization, and unified math-expression evaluation.
  */
-@Log4j2
+@Slf4j
 @RequiredArgsConstructor
 public abstract class AbstractTradingStrategy implements TradingStrategy {
 
@@ -51,11 +50,10 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     private final StrategyType strategyType;
 
     protected final FinnHubAPIs finnHubAPIs;
-    protected final ThinkOrSwimAPIs ThinkOrSwimAPIs;
+    protected final ThinkOrSwimAPIs thinkOrSwimAPIs;
 
     /**
-     * Optional Supabase service for IV Rank lookups.
-     * Absent when Supabase is disabled — IV Rank filter is skipped (fail-open).
+     * Optional Supabase service for IV Rank and IV Percentile lookups (absent when Supabase is disabled).
      */
     protected final Optional<SupabaseService> supabaseService;
 
@@ -63,12 +61,24 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     @Setter
     private ExpectedMoveCalculator expectedMoveCalculator = new ExpectedMoveCalculator();
 
+    @Getter
+    @Setter
+    protected QuotesCache quotesCache = new QuotesCache();
+
+    @Getter
+    @Setter
+    protected TechnicalIndicatorCache technicalIndicatorCache = new TechnicalIndicatorCache();
+
+    @Getter
+    @Setter
+    protected FilterLogStore filterLogStore = new FilterLogStore();
+
     @Override
     public List<TradeSetup> findTrades(OptionChainResponse chain, OptionsStrategyFilter filter) {
         String strategyName = getStrategyName(filter);
         String symbol = chain.getSymbol();
 
-        // ── Upfront Earnings Pull (before any filter stage, irrespective of earningsFilters) ──
+        // Upfront earnings pull before any filter stage
         if (finnHubAPIs != null && StringUtils.isNotBlank(symbol)) {
             try {
                 finnHubAPIs.getEarningsByTicker(symbol, LocalDate.now().plusYears(1));
@@ -77,63 +87,32 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
             }
         }
 
-        // ── Track C: Fire IV Rank + IV Percentile in parallel ──
-        CompletableFuture<Double> ivRankFuture = CompletableFuture
-                .supplyAsync(() -> resolveIVRank(symbol));
-        CompletableFuture<Double> ivPercentileFuture = CompletableFuture
-                .supplyAsync(() -> resolveIVPercentile(symbol));
-
-        // ── IV Rank Filter ──
-        Double ivRank = ivRankFuture.join();
-        String ivRankDetails = ivRank != null
-                ? String.format("IV Rank: %.1f%% [bounds: %s - %s]",
-                        ivRank,
-                        filter.getMinIVRank() != null ? String.format("%.1f", filter.getMinIVRank()) : "none",
-                        filter.getMaxIVRank() != null ? String.format("%.1f", filter.getMaxIVRank()) : "none")
-                : "IV Rank unavailable (fail-open)";
-        if (!filter.passesIVRank(ivRank)) {
-            log.debug("[{}] IV Rank {:.1f}% outside configured bounds [min={}, max={}], skipping symbol",
-                    symbol, ivRank, filter.getMinIVRank(), filter.getMaxIVRank());
-            FilterLogStore.getInstance().logSymbolFilter(strategyName, symbol, FilterStage.IV_RANK_FILTER.displayName(), ivRankDetails, 1, 0);
-            return Collections.emptyList();
-        }
-        if (filter.getMinIVRank() != null || filter.getMaxIVRank() != null) {
-            FilterLogStore.getInstance().logSymbolFilter(strategyName, symbol, FilterStage.IV_RANK_FILTER.displayName(), ivRankDetails, 1, 1);
-        }
-
-        // ── IV Percentile Filter ──
-        Double ivPercentile = ivPercentileFuture.join();
-        String ivPercDetails = ivPercentile != null
-                ? String.format("IV Percentile: %.1f%% [bounds: %s - %s]",
-                        ivPercentile,
-                        filter.getMinIVPercentile() != null ? String.format("%.1f", filter.getMinIVPercentile()) : "none",
-                        filter.getMaxIVPercentile() != null ? String.format("%.1f", filter.getMaxIVPercentile()) : "none")
-                : "IV Percentile unavailable (fail-open)";
-        if (!filter.passesIVPercentile(ivPercentile)) {
-            log.debug("[{}] IV Percentile {:.1f}% outside configured bounds [min={}, max={}], skipping symbol",
-                    symbol, ivPercentile, filter.getMinIVPercentile(), filter.getMaxIVPercentile());
-            FilterLogStore.getInstance().logSymbolFilter(strategyName, symbol, FilterStage.IV_PERCENTILE_FILTER.displayName(), ivPercDetails, 1, 0);
-            return Collections.emptyList();
-        }
-        if (filter.getMinIVPercentile() != null || filter.getMaxIVPercentile() != null) {
-            FilterLogStore.getInstance().logSymbolFilter(strategyName, symbol, FilterStage.IV_PERCENTILE_FILTER.displayName(), ivPercDetails, 1, 1);
-        }
-
-        // ── IV Math Expressions ──
-        List<MathExpression> ivExpressions = filter.getIvExpressions();
+        // Symbol-level IV/HV volatility math expressions (parallel fetch when configured)
+        List<MathExpression> ivExpressions = filter != null ? filter.getIvExpressions() : Collections.emptyList();
         if (CollectionUtils.isNotEmpty(ivExpressions)) {
-            Map<String, Double> ivVars = new HashMap<>();
-            if (ivRank != null) ivVars.put("IV_RANK", ivRank);
-            if (ivPercentile != null) ivVars.put("IV_PERCENTILE", ivPercentile);
+            CompletableFuture<Double> ivRankFuture = CompletableFuture.supplyAsync(() -> resolveIVRank(symbol));
+            CompletableFuture<Double> ivPercentileFuture = CompletableFuture.supplyAsync(() -> resolveIVPercentile(symbol));
+            Double ivRank = ivRankFuture.join();
+            Double ivPercentile = ivPercentileFuture.join();
 
-            // Inject HV_RANK and CURRENT_IV from cached tech indicators for cross-volatility expressions
-            ScreeningResult cached = TechnicalIndicatorCache.getInstance().get(symbol);
-            if (cached != null) {
-                if (cached.getHistoricalVolatilityRank() != null) ivVars.put("HV_RANK", cached.getHistoricalVolatilityRank());
-                if (cached.getCurrentIV() != null) ivVars.put("CURRENT_IV", cached.getCurrentIV());
+            Map<String, Double> ivVars = new HashMap<>();
+            if (ivRank != null) {
+                ivVars.put("IV_RANK", ivRank);
+            }
+            if (ivPercentile != null) {
+                ivVars.put("IV_PERCENTILE", ivPercentile);
             }
 
-            boolean passesIVExpressions = true;
+            ScreeningResult cached = technicalIndicatorCache != null ? technicalIndicatorCache.get(symbol) : null;
+            if (cached != null) {
+                if (cached.getHistoricalVolatilityRank() != null) {
+                    ivVars.put("HV_RANK", cached.getHistoricalVolatilityRank());
+                }
+                if (cached.getCurrentIV() != null) {
+                    ivVars.put("CURRENT_IV", cached.getCurrentIV());
+                }
+            }
+
             for (MathExpression expr : ivExpressions) {
                 Double val = ivVars.get(expr.getLeftVariable().toUpperCase());
                 boolean isRightMissing = false;
@@ -145,26 +124,25 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
                 String exprDetails = formatVolatilityExpressionDetails(expr, val, ivVars);
                 // Fail-open if historical data is unavailable on either side
                 if (val != null && !isRightMissing && !expr.evaluate(ivVars::get)) {
-                    passesIVExpressions = false;
                     log.debug("[{}] IV condition failed: {} (details: {}), skipping symbol", symbol, expr, exprDetails);
-                    FilterLogStore.getInstance().logSymbolFilter(strategyName, symbol, expr.toString(), exprDetails, 1, 0);
-                    break;
+                    filterLogStore.logSymbolFilter(strategyName, symbol, expr.toString(), exprDetails, 1, 0);
+                    return Collections.emptyList();
                 } else if (val != null && !isRightMissing) {
-                    FilterLogStore.getInstance().logSymbolFilter(strategyName, symbol, expr.toString(), exprDetails, 1, 1);
+                    filterLogStore.logSymbolFilter(strategyName, symbol, expr.toString(), exprDetails, 1, 1);
                 }
-            }
-            if (!passesIVExpressions) {
-                return Collections.emptyList();
             }
         }
 
-        int targetDTE = filter.getTargetDTE() != null ? filter.getTargetDTE() : 0;
-        List<String> expiryDates;
-        List<MathExpression> dteExpressions = filter.getDteExpressions();
+        int targetDTE = filter != null && filter.getTargetDTE() != null ? filter.getTargetDTE() : 0;
+        List<MathExpression> dteExpressions = filter != null ? filter.getDteExpressions() : Collections.emptyList();
         int totalExpiries = 0;
-        if (chain.getCallExpDateMap() != null) totalExpiries = chain.getCallExpDateMap().size();
-        else if (chain.getPutExpDateMap() != null) totalExpiries = chain.getPutExpDateMap().size();
+        if (chain.getCallExpDateMap() != null) {
+            totalExpiries = chain.getCallExpDateMap().size();
+        } else if (chain.getPutExpDateMap() != null) {
+            totalExpiries = chain.getPutExpDateMap().size();
+        }
 
+        List<String> expiryDates;
         if (CollectionUtils.isNotEmpty(dteExpressions)) {
             List<ExpirationDateKey> currentKeys = Stream.of(chain.getPutExpDateMap(), chain.getCallExpDateMap())
                     .filter(m -> m != null && !m.isEmpty())
@@ -173,35 +151,29 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
                     .toList();
             for (MathExpression expr : dteExpressions) {
                 List<ExpirationDateKey> nextKeys = currentKeys.stream()
-                        .filter(key -> {
-                            Map<String, Double> vars = Map.of(
-                                    "DTE", (double) key.getDaysToExpiry());
-                            return expr.evaluate(vars::get);
-                        })
+                        .filter(key -> expr.evaluate(Map.of("DTE", (double) key.getDaysToExpiry())::get))
                         .toList();
-                FilterLogStore.getInstance().logFilter(strategyName, symbol, expr.toString(), currentKeys.size(), nextKeys.size());
+                filterLogStore.logFilter(strategyName, symbol, expr.toString(), currentKeys.size(), nextKeys.size());
                 currentKeys = nextKeys;
             }
             if (targetDTE > 0) {
-                expiryDates = List.of(chain.getExpiryDateBasedOnDTE(targetDTE));
-                FilterLogStore.getInstance().logFilter(strategyName, symbol, "targetDTE = " + targetDTE, currentKeys.size(), expiryDates.size());
+                String nearest = chain.getExpiryDateBasedOnDTE(targetDTE);
+                expiryDates = nearest != null ? List.of(nearest) : Collections.emptyList();
+                filterLogStore.logFilter(strategyName, symbol, "targetDTE = " + targetDTE, currentKeys.size(), expiryDates.size());
             } else {
                 expiryDates = currentKeys.stream()
                         .sorted(Comparator.comparingInt(ExpirationDateKey::getDaysToExpiry))
                         .map(ExpirationDateKey::getDate)
                         .toList();
             }
-        } else if (targetDTE > 0 || filter.getMinDTE() != null || filter.getMaxDTE() != null) {
-            int minDTE = filter.getMinDTE() != null ? filter.getMinDTE() : 0;
-            int maxDTE = filter.getMaxDTE() != null ? filter.getMaxDTE() : Integer.MAX_VALUE;
-            expiryDates = chain.getExpiryDatesInRange(targetDTE, minDTE, maxDTE);
-            String dteLabel = targetDTE > 0 ? "targetDTE = " + targetDTE : ("DTE [" + minDTE + " - " + (maxDTE == Integer.MAX_VALUE ? "inf" : maxDTE) + "]");
-            FilterLogStore.getInstance().logFilter(strategyName, symbol, dteLabel, totalExpiries, expiryDates.size());
+        } else if (targetDTE > 0) {
+            expiryDates = chain.getExpiryDatesMatching(targetDTE, Collections.emptyList());
+            filterLogStore.logFilter(strategyName, symbol, "targetDTE = " + targetDTE, totalExpiries, expiryDates.size());
         } else {
-            expiryDates = chain.getExpiryDatesInRange(0, 0, Integer.MAX_VALUE);
+            expiryDates = chain.getExpiryDatesMatching(0, Collections.emptyList());
         }
 
-        if (expiryDates.isEmpty()) {
+        if (CollectionUtils.isEmpty(expiryDates)) {
             log.debug("[{}] No expiry dates found for targetDTE={} or expressions={}",
                     symbol, targetDTE, dteExpressions);
             return new ArrayList<>();
@@ -210,15 +182,13 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         log.debug("[{}] Processing {} expiry dates: {}", symbol, expiryDates.size(), expiryDates);
 
         List<TradeSetup> allTrades = new ArrayList<>();
-
         for (String expiryDate : expiryDates) {
-            // Apply new Earnings Filters
-            if (CollectionUtils.isNotEmpty(filter.getEarningsFilterExpressions())) {
+            if (filter != null && CollectionUtils.isNotEmpty(filter.getEarningsFilterExpressions())) {
                 Map<String, Double> earningsVariables = EarningsDataResolver.resolve(symbol, expiryDate, finnHubAPIs);
                 boolean passesEarnings = true;
                 for (MathExpression expr : filter.getEarningsFilterExpressions()) {
                     boolean passesThis = expr.evaluate(earningsVariables::get);
-                    FilterLogStore.getInstance().logFilter(strategyName, symbol, expiryDate, expr.toString(), 1, passesThis ? 1 : 0);
+                    filterLogStore.logFilter(strategyName, symbol, expiryDate, expr.toString(), 1, passesThis ? 1 : 0);
                     if (!passesThis) {
                         passesEarnings = false;
                         break;
@@ -230,7 +200,6 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
                 }
             }
 
-            // Find trades for this expiry
             List<TradeSetup> trades = findValidTrades(chain, expiryDate, filter);
             if (CollectionUtils.isNotEmpty(trades)) {
                 ExpectedMoveResult emResult = resolveExpectedMove(chain, expiryDate);
@@ -252,8 +221,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
             OptionsStrategyFilter filter);
 
     /**
-     * Returns the display name for this strategy.
-     * Uses the unique strategyId if available in the filter, otherwise falls back to StrategyType display name.
+     * Returns the display name for this strategy (prefers {@code filter.strategyId} when set).
      */
     public String getStrategyName(OptionsStrategyFilter filter) {
         if (filter != null && StringUtils.isNotBlank(filter.getStrategyId())) {
@@ -263,131 +231,14 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     }
 
     /**
-     * Returns the generic display name for this strategy (based on StrategyType).
-     * Used as a fallback and by external callers that don't have the filter context.
+     * Returns the generic display name for this strategy based on {@link StrategyType}.
      */
     public String getStrategyName() {
         return strategyType.getDisplayName();
     }
 
-    // ========== COMMON FILTER HELPERS ==========
-
     /**
-     * Common filter for maxLossLimit.
-     * Returns a predicate that checks if maxLoss <= maxLossLimit (if configured).
-     * 
-     * @param filter           The strategy filter containing maxLossLimit
-     *                         configuration
-     * @param maxLossExtractor Function to extract maxLoss from candidate
-     * @return Predicate that validates maxLoss against configured limit
-     */
-    protected <T> Predicate<T> commonMaxLossFilter(
-            OptionsStrategyFilter filter,
-            Function<T, Double> maxLossExtractor) {
-        return candidate -> {
-            double maxLoss = maxLossExtractor.apply(candidate);
-            return filter.passesMaxLoss(maxLoss);
-        };
-    }
-
-    /**
-     * Common filter for minReturnOnRisk (typically for credit strategies).
-     * Returns a predicate that checks if return on risk meets minimum threshold.
-     * 
-     * @param filter           The strategy filter containing minReturnOnRisk
-     *                         configuration
-     * @param profitExtractor  Function to extract profit/credit from candidate
-     * @param maxLossExtractor Function to extract maxLoss from candidate
-     * @return Predicate that validates return on risk against configured minimum
-     */
-    protected <T> Predicate<T> commonMinReturnOnRiskFilter(
-            OptionsStrategyFilter filter,
-            Function<T, Double> profitExtractor,
-            Function<T, Double> maxLossExtractor) {
-        return candidate -> {
-            double profit = profitExtractor.apply(candidate);
-            double maxLoss = maxLossExtractor.apply(candidate);
-            return filter.passesMinReturnOnRisk(profit, maxLoss);
-        };
-    }
-
-    /**
-     * Common filter for minReturnOnRiskCAGR (annualized Return-on-Risk).
-     * Returns a predicate that checks if the annualized RoR meets the minimum
-     * CAGR threshold configured in the filter.
-     *
-     * <p>CAGR formula: {@code ((profit / maxLoss + 1)^(365.0 / dte) - 1) * 100}
-     *
-     * @param filter           The strategy filter containing minReturnOnRiskCAGR
-     * @param profitExtractor  Function to extract net profit/credit from candidate
-     * @param maxLossExtractor Function to extract maxLoss from candidate
-     * @param dteExtractor     Function to extract days-to-expiration from candidate
-     * @return Predicate that validates annualized RoR against configured minimum
-     */
-    protected <T> Predicate<T> commonMinReturnOnRiskCAGRFilter(
-            OptionsStrategyFilter filter,
-            Function<T, Double> profitExtractor,
-            Function<T, Double> maxLossExtractor,
-            Function<T, Integer> dteExtractor) {
-        return candidate -> {
-            double profit = profitExtractor.apply(candidate);
-            double maxLoss = maxLossExtractor.apply(candidate);
-            int dte = dteExtractor.apply(candidate);
-            return filter.passesMinReturnOnRiskCAGR(profit, maxLoss, dte);
-        };
-    }
-
-    /**
-     * Common filter for maxNetExtrinsicValueToPricePercentage.
-     * Returns a predicate that checks if the net extrinsic value relative to the
-     * stock price is within the max limit.
-     */
-    protected Predicate<TradeSetup> commonMaxNetExtrinsicValueToPricePercentageFilter(
-            OptionsStrategyFilter filter) {
-        return tradeSetup -> filter.passesMaxNetExtrinsicValueToPricePercentage(
-                tradeSetup.getAnnualizedNetExtrinsicValueToCapitalPercentage());
-    }
-
-    /**
-     * Common filter for minNetExtrinsicValueToPricePercentage.
-     * Returns a predicate that checks if the net extrinsic value relative to the
-     * stock price is at least the min limit.
-     */
-    protected Predicate<TradeSetup> commonMinNetExtrinsicValueToPricePercentageFilter(
-            OptionsStrategyFilter filter) {
-        return tradeSetup -> filter.passesMinNetExtrinsicValueToPricePercentage(
-                tradeSetup.getAnnualizedNetExtrinsicValueToCapitalPercentage());
-    }
-
-    /**
-     * Common filter for maxTotalDebit.
-     */
-    protected <T> Predicate<T> commonMaxTotalDebitFilter(
-            OptionsStrategyFilter filter,
-            Function<T, Double> debitExtractor) {
-        return candidate -> filter.passesDebitLimit(debitExtractor.apply(candidate));
-    }
-
-    /**
-     * Common filter for maxTotalCredit.
-     */
-    protected <T> Predicate<T> commonMaxTotalCreditFilter(
-            OptionsStrategyFilter filter,
-            Function<T, Double> creditExtractor) {
-        return candidate -> filter.passesCreditLimit(creditExtractor.apply(candidate));
-    }
-
-    /**
-     * Common filter for minTotalCredit.
-     */
-    protected <T> Predicate<T> commonMinTotalCreditFilter(
-            OptionsStrategyFilter filter,
-            Function<T, Double> creditExtractor) {
-        return candidate -> filter.passesMinCredit(creditExtractor.apply(candidate));
-    }
-
-    /**
-     * Applies math filter expressions configured in the filter to the TradeSetup pipeline.
+     * Applies math filter expressions configured in the filter to the {@link TradeSetup} pipeline.
      */
     protected FilterPipeline<TradeSetup> applyTradeMathFilterExpressions(
             FilterPipeline<TradeSetup> pipeline,
@@ -417,7 +268,6 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
                         || isNumericLiteral(right)
                         || OptionFilterValueResolver.isSupportedLegVariable(right));
 
-            // Skip symbol/expiry level expressions (already evaluated in execute) and pure leg expressions (evaluated in candidate pipeline)
             if (left.equals("DTE")
                     || left.equals("IV_RANK") || left.equals("IV_PERCENTILE")
                     || left.equals("HV_RANK") || left.equals("CURRENT_IV")
@@ -446,8 +296,8 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         }
         return chain.computeIfAbsentExpectedMove(expiryDate, cleanExpiry -> {
             String symbol = chain.getSymbol();
-            QuoteData quoteData = StringUtils.isNotBlank(symbol)
-                    ? QuotesCache.getInstance().get(symbol)
+            QuoteData quoteData = (StringUtils.isNotBlank(symbol) && quotesCache != null)
+                    ? quotesCache.get(symbol)
                     : null;
             Double savedCurrentIv = resolveCurrentIV(symbol);
             Double daysToNextEarnings = null;
@@ -500,8 +350,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     }
 
     /**
-     * Applies leg-level math filter expressions to the candidate FilterPipeline.
-     * Each expression is logged with the actual expression prefixed by the leg name (e.g. "shortLeg.DELTA <= 0.2").
+     * Applies leg-level math filter expressions to the candidate {@link FilterPipeline}.
      */
     protected <C> FilterPipeline<C> applyLegFilterExpressions(
             FilterPipeline<C> pipeline,
@@ -532,54 +381,8 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         return pipeline;
     }
 
-    protected boolean hasLegacyDelta(LegFilter... filters) {
-        if (filters == null) return false;
-        for (LegFilter f : filters) {
-            if (f != null && (f.getMinDelta() != null || f.getMaxDelta() != null)) return true;
-        }
-        return false;
-    }
-
-    protected boolean hasLegacyPremium(LegFilter... filters) {
-        if (filters == null) return false;
-        for (LegFilter f : filters) {
-            if (f != null && (f.getMinPremium() != null || f.getMaxPremium() != null)) return true;
-        }
-        return false;
-    }
-
-    protected boolean hasLegacyVolume(LegFilter... filters) {
-        if (filters == null) return false;
-        for (LegFilter f : filters) {
-            if (f != null && f.getMinVolume() != null) return true;
-        }
-        return false;
-    }
-
-    protected boolean hasLegacyOpenInterest(LegFilter... filters) {
-        if (filters == null) return false;
-        for (LegFilter f : filters) {
-            if (f != null && f.getMinOpenInterest() != null) return true;
-        }
-        return false;
-    }
-
-    protected boolean hasLegacyVolatility(LegFilter... filters) {
-        if (filters == null) return false;
-        for (LegFilter f : filters) {
-            if (f != null && (f.getMinVolatility() != null || f.getMaxVolatility() != null)) return true;
-        }
-        return false;
-    }
-
-
     /**
-     * Resolves the IV Rank for a symbol using Supabase and its internal cache.
-     *
-     * <p>If Supabase is disabled, or if an error occurs, {@code null} is returned (fail-open).
-     *
-     * @param symbol stock ticker
-     * @return IV Rank in [0, 100], or {@code null} if unavailable
+     * Resolves the IV Rank for a symbol using Supabase (fail-open on runtime failure).
      */
     protected Double resolveIVRank(String symbol) {
         if (supabaseService.isEmpty()) {
@@ -588,7 +391,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         try {
             Double rank = supabaseService.get().getIVRank(symbol);
             if (rank != null) {
-                log.debug("[{}] Fetched IV Rank: {:.1f}%", symbol, rank);
+                log.debug("[{}] Fetched IV Rank: {}%", symbol, String.format("%.1f", rank));
             } else {
                 log.debug("[{}] IV Rank unavailable (insufficient data)", symbol);
             }
@@ -603,12 +406,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     }
 
     /**
-     * Resolves the IV Percentile for a symbol using Supabase and its internal cache.
-     *
-     * <p>If Supabase is disabled, or if an error occurs, {@code null} is returned (fail-open).
-     *
-     * @param symbol stock ticker
-     * @return IV Percentile in [0, 100], or {@code null} if unavailable
+     * Resolves the IV Percentile for a symbol using Supabase (fail-open on runtime failure).
      */
     protected Double resolveIVPercentile(String symbol) {
         if (supabaseService.isEmpty()) {
@@ -617,7 +415,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         try {
             Double percentile = supabaseService.get().getIVPercentile(symbol);
             if (percentile != null) {
-                log.debug("[{}] Fetched IV Percentile: {:.1f}%", symbol, percentile);
+                log.debug("[{}] Fetched IV Percentile: {}%", symbol, String.format("%.1f", percentile));
             } else {
                 log.debug("[{}] IV Percentile unavailable (insufficient data)", symbol);
             }
@@ -632,7 +430,9 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     }
 
     private String formatVolatilityExpressionDetails(MathExpression expr, Double leftVal, Map<String, Double> ivVars) {
-        if (expr == null) return null;
+        if (expr == null) {
+            return null;
+        }
         String leftVar = expr.getLeftVariable().toUpperCase();
         String leftStr = leftVal != null ? String.format("%s: %.1f%%", leftVar, leftVal) : leftVar + ": N/A";
         String rightVar = expr.getRightVariable().trim().toUpperCase();

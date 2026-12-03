@@ -2,9 +2,10 @@
  * Trading Bot — Learning Center Option Strategies & Greeks Catalogs
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
-import './learning-core.js';
+import { registerModuleExports, registerActions, escapeAttr } from './utils.js';
+import { isReadOnly, API } from './auth-api.js';
+import { fetchLearningCatalog, updateActiveChipState, renderFilteredCatalogGrid, renderGuideLoadingState, renderGuideErrorState, renderMarkdownIntoElement, fetchFirstAvailableMarkdown } from './learning-core.js';
+import { appState } from './state.js';
 
 // Fallback catalog of option strategies if API is unreachable
 const DEFAULT_OPTION_STRATEGIES = [
@@ -180,8 +181,8 @@ function filterStrategies(strategies, query, bias = 'ALL') {
 }
 
 function getActiveStrategies() {
-    if (typeof window !== 'undefined' && Array.isArray(window._learningStrategies) && window._learningStrategies.length > 0) {
-        return window._learningStrategies;
+    if (Array.isArray(appState.learningStrategies) && appState.learningStrategies.length > 0) {
+        return appState.learningStrategies;
     }
     if (_learningStrategies && _learningStrategies.length > 0) {
         return _learningStrategies;
@@ -253,9 +254,7 @@ async function initOptionStrategiesPage() {
         'Failed to fetch learning strategies from API, using default catalog:'
     );
 
-    if (typeof window !== 'undefined') {
-        window._learningStrategies = _learningStrategies;
-    }
+    appState.learningStrategies = _learningStrategies;
 
     if (countBadge) {
         countBadge.textContent = `${_learningStrategies.length} Strategies`;
@@ -297,7 +296,7 @@ async function initStrategyDetailPage() {
     // Wire Execute Strategy CTA button
     if (execBtn) {
         const readOnly = (typeof isReadOnly === 'function' && isReadOnly()) ||
-                         (typeof window !== 'undefined' && window._userRole === 'READONLY') ||
+                         appState.userRole === 'READONLY' ||
                          (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('userRole') === 'READONLY');
         if (readOnly) {
             execBtn.style.display = 'none';
@@ -534,8 +533,8 @@ function filterGreeks(greeks, query, order = 'ALL') {
 }
 
 function getActiveGreeks() {
-    if (typeof window !== 'undefined' && Array.isArray(window._learningGreeks) && window._learningGreeks.length > 0) {
-        return window._learningGreeks;
+    if (Array.isArray(appState.learningGreeks) && appState.learningGreeks.length > 0) {
+        return appState.learningGreeks;
     }
     if (_learningGreeks && _learningGreeks.length > 0) {
         return _learningGreeks;
@@ -607,9 +606,7 @@ async function initOptionGreeksPage() {
         'Failed to fetch option Greeks from API, using default catalog:'
     );
 
-    if (typeof window !== 'undefined') {
-        window._learningGreeks = _learningGreeks;
-    }
+    appState.learningGreeks = _learningGreeks;
 
     if (countBadge) {
         countBadge.textContent = `${_learningGreeks.length} Greeks`;
@@ -695,6 +692,15 @@ async function initGreekDetailPage() {
         );
     }
 }
+
+registerActions({
+    'set-bias-filter': (el) => setBiasFilter(el.dataset.bias, el),
+    'handle-strategy-search': (el) => handleStrategySearch(el.value),
+    clearStrategySearch: () => clearStrategySearch(),
+    'set-greek-order-filter': (el) => setGreekOrderFilter(el.dataset.order, el),
+    'handle-greek-search': (el) => handleGreekSearch(el.value),
+    clearGreekSearch: () => clearGreekSearch()
+});
 
 const LEARNING_CENTER_EXPORTS = {
     DEFAULT_OPTION_STRATEGIES,

@@ -1,14 +1,19 @@
 package com.hemasundar.options.strategies;
 
+import com.hemasundar.apis.FinnHubAPIs;
+import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.options.models.CreditSpreadFilter;
 import com.hemasundar.options.models.IronCondor;
 import com.hemasundar.options.models.IronCondorFilter;
 import com.hemasundar.options.models.LegFilter;
 import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.OptionType;
+import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.TradeSetup;
+import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.MathExpression;
 import com.hemasundar.technical.RelationalOperator;
+import com.hemasundar.utils.MathExpressionParser;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.annotations.BeforeMethod;
@@ -17,26 +22,27 @@ import org.testng.annotations.Test;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
-import static org.testng.Assert.*;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
 
 public class IronCondorStrategyTest {
 
     private IronCondorStrategy strategy;
     @Mock
-    private com.hemasundar.apis.FinnHubAPIs finnHubAPIs;
+    private FinnHubAPIs finnHubAPIs;
     @Mock
-    private com.hemasundar.apis.ThinkOrSwimAPIs ThinkOrSwimAPIs;
-    @Mock
-    private com.hemasundar.utils.VolatilityCalculator volatilityCalculator;
+    private ThinkOrSwimAPIs thinkOrSwimAPIs;
 
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-        PutCreditSpreadStrategy putStrategy = new PutCreditSpreadStrategy(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, ThinkOrSwimAPIs, java.util.Optional.empty());
-        CallCreditSpreadStrategy callStrategy = new CallCreditSpreadStrategy(StrategyType.CALL_CREDIT_SPREAD, finnHubAPIs, ThinkOrSwimAPIs, java.util.Optional.empty());
+        PutCreditSpreadStrategy putStrategy = new PutCreditSpreadStrategy(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, Optional.empty());
+        CallCreditSpreadStrategy callStrategy = new CallCreditSpreadStrategy(StrategyType.CALL_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, Optional.empty());
 
-        strategy = new TestableIronCondorStrategy(finnHubAPIs, ThinkOrSwimAPIs, java.util.Optional.empty(), putStrategy, callStrategy);
+        strategy = new TestableIronCondorStrategy(finnHubAPIs, thinkOrSwimAPIs, Optional.empty(), putStrategy, callStrategy);
     }
 
     @Test
@@ -45,27 +51,17 @@ public class IronCondorStrategyTest {
 
         IronCondorFilter filter = new IronCondorFilter();
         filter.setTargetDTE(30);
-        filter.setMaxLossLimit(1000.0);
-        filter.setMinReturnOnRisk(0);
-        filter.setMaxBreakEvenPercentage(null);
-        filter.setMaxNetExtrinsicValueToPricePercentage(null);
-        filter.setMinNetExtrinsicValueToPricePercentage(null);
-        filter.setMaxTotalCredit(null);
-        filter.setMinTotalCredit(0.1);
-
-        LegFilter shortPutFilter = new LegFilter();
-        shortPutFilter.setMaxDelta(0.4);
-        shortPutFilter.setMinDelta(0.1);
-        filter.setPutShortLeg(shortPutFilter);
-
-        LegFilter shortCallFilter = new LegFilter();
-        shortCallFilter.setMaxDelta(0.4);
-        shortCallFilter.setMinDelta(0.1);
-        filter.setCallShortLeg(shortCallFilter);
+        filter.setFilterExpressions(MathExpressionParser.parseRules(List.of("MAX_LOSS <= 1000", "NET_CREDIT >= 0.1")));
+        filter.setPutShortLeg(LegFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA >= 0.1", "DELTA <= 0.4")))
+                .build());
+        filter.setCallShortLeg(LegFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA >= 0.1", "DELTA <= 0.4")))
+                .build());
 
         List<TradeSetup> trades = strategy.findValidTrades(chain, "2024-04-19", filter);
         assertNotNull(trades);
-        assertFalse(trades.isEmpty(), "Should find valid Iron Condors");
+        assertFalse(trades.isEmpty());
 
         for (TradeSetup trade : trades) {
             assertTrue(trade instanceof IronCondor);
@@ -88,20 +84,16 @@ public class IronCondorStrategyTest {
                         .operator(RelationalOperator.LESS_THAN_OR_EQUAL)
                         .rightVariable("450")
                         .build()));
-
-        LegFilter shortPutFilter = new LegFilter();
-        shortPutFilter.setMaxDelta(0.4);
-        shortPutFilter.setMinDelta(0.1);
-        filter.setPutShortLeg(shortPutFilter);
-
-        LegFilter shortCallFilter = new LegFilter();
-        shortCallFilter.setMaxDelta(0.4);
-        shortCallFilter.setMinDelta(0.1);
-        filter.setCallShortLeg(shortCallFilter);
+        filter.setPutShortLeg(LegFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA >= 0.1", "DELTA <= 0.4")))
+                .build());
+        filter.setCallShortLeg(LegFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA >= 0.1", "DELTA <= 0.4")))
+                .build());
 
         List<TradeSetup> trades = strategy.findValidTrades(chain, "2024-04-19", filter);
         assertNotNull(trades);
-        assertFalse(trades.isEmpty(), "Should find narrow Iron Condors within 450 max loss");
+        assertFalse(trades.isEmpty());
         for (TradeSetup trade : trades) {
             assertTrue(trade.getMaxLoss() <= 450.0);
         }
@@ -116,7 +108,7 @@ public class IronCondorStrategyTest {
         List<TradeSetup> trades = strategy.findValidTrades(chain, "2024-04-19", filter);
 
         assertNotNull(trades);
-        assertTrue(trades.isEmpty(), "Should find zero trades when one leg is empty");
+        assertTrue(trades.isEmpty());
     }
 
     @Test
@@ -125,23 +117,14 @@ public class IronCondorStrategyTest {
 
         CreditSpreadFilter filter = new CreditSpreadFilter();
         filter.setTargetDTE(30);
-        filter.setMaxLossLimit(1000.0);
-        filter.setMinReturnOnRisk(0);
-        filter.setMaxBreakEvenPercentage(null);
-        filter.setMaxNetExtrinsicValueToPricePercentage(null);
-        filter.setMinNetExtrinsicValueToPricePercentage(null);
-        filter.setMaxTotalCredit(null);
-        filter.setMinTotalCredit(0.1);
-
-        LegFilter shortLegFilter = new LegFilter();
-        shortLegFilter.setMaxDelta(0.4);
-        shortLegFilter.setMinDelta(0.1);
-        filter.setShortLeg(shortLegFilter);
+        filter.setFilterExpressions(MathExpressionParser.parseRules(List.of("MAX_LOSS <= 1000", "NET_CREDIT >= 0.1")));
+        filter.setShortLeg(LegFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA >= 0.1", "DELTA <= 0.4")))
+                .build());
 
         List<TradeSetup> trades = strategy.findValidTrades(chain, "2024-04-19", filter);
-
         assertNotNull(trades);
-        assertFalse(trades.isEmpty(), "Should find valid Iron Condors using CreditSpreadFilter");
+        assertFalse(trades.isEmpty());
     }
 
     @Test
@@ -150,17 +133,15 @@ public class IronCondorStrategyTest {
 
         IronCondorFilter filter = new IronCondorFilter();
         filter.setTargetDTE(30);
-        LegFilter putLeg = new LegFilter();
-        putLeg.setMinDelta(0.8);
-        filter.setPutShortLeg(putLeg);
-
-        LegFilter callLeg = new LegFilter();
-        callLeg.setMinDelta(0.8);
-        filter.setCallShortLeg(callLeg);
+        filter.setPutShortLeg(LegFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA >= 0.8")))
+                .build());
+        filter.setCallShortLeg(LegFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA >= 0.8")))
+                .build());
 
         List<TradeSetup> trades = strategy.findValidTrades(chain, "2024-04-19", filter);
-
-        assertTrue(trades.isEmpty(), "Should filter out overlapping wings");
+        assertTrue(trades.isEmpty());
     }
 
     private OptionChainResponse createOptionChain(double price) {
@@ -182,12 +163,11 @@ public class IronCondorStrategyTest {
 
         response.setPutExpDateMap(new HashMap<>(Map.of(key, puts)));
         response.setCallExpDateMap(new HashMap<>(Map.of(key, calls)));
-
         return response;
     }
 
     private OptionChainResponse.OptionData createOption(OptionType type, double strike, double delta, double mark,
-            boolean isPut) {
+                                                        boolean isPut) {
         OptionChainResponse.OptionData data = new OptionChainResponse.OptionData();
         data.setStrikePrice(strike);
         data.setDelta(isPut ? -delta : delta);
@@ -205,17 +185,17 @@ public class IronCondorStrategyTest {
     }
 
     private static class TestableIronCondorStrategy extends IronCondorStrategy {
-        public TestableIronCondorStrategy(com.hemasundar.apis.FinnHubAPIs finnHubAPIs,
-                                         com.hemasundar.apis.ThinkOrSwimAPIs ThinkOrSwimAPIs,
-                                         java.util.Optional<com.hemasundar.services.SupabaseService> supabaseService,
-                                         PutCreditSpreadStrategy putCreditSpreadStrategy,
-                                         CallCreditSpreadStrategy callCreditSpreadStrategy) {
-            super(StrategyType.IRON_CONDOR, finnHubAPIs, ThinkOrSwimAPIs, supabaseService, putCreditSpreadStrategy, callCreditSpreadStrategy);
+        TestableIronCondorStrategy(FinnHubAPIs finnHubAPIs,
+                                   ThinkOrSwimAPIs thinkOrSwimAPIs,
+                                   Optional<SupabaseService> supabaseService,
+                                   PutCreditSpreadStrategy putCreditSpreadStrategy,
+                                   CallCreditSpreadStrategy callCreditSpreadStrategy) {
+            super(StrategyType.IRON_CONDOR, finnHubAPIs, thinkOrSwimAPIs, supabaseService, putCreditSpreadStrategy, callCreditSpreadStrategy);
         }
 
         @Override
         public List<TradeSetup> findValidTrades(OptionChainResponse chain, String expiryDate,
-                                                    com.hemasundar.options.models.OptionsStrategyFilter filter) {
+                                                OptionsStrategyFilter filter) {
             return super.findValidTrades(chain, expiryDate, filter);
         }
     }

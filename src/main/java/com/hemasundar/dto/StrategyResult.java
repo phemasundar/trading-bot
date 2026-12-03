@@ -7,12 +7,13 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Represents the result of executing a single trading strategy.
@@ -21,7 +22,7 @@ import java.util.Map;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Log4j2
+@Slf4j
 public class StrategyResult {
 
     /**
@@ -89,13 +90,37 @@ public class StrategyResult {
             long executionTimeMs,
             OptionsStrategyFilter filter,
             String descriptionFile) {
+        return fromTrades(strategyId, strategyName, allTrades, executionTimeMs, filter, descriptionFile, s -> null);
+    }
+
+    /**
+     * Builds a StrategyResult from a trades map with an optional company name resolver per symbol.
+     *
+     * @param strategyId          unique identifier
+     * @param strategyName        display name of the strategy
+     * @param allTrades           map of {@code "SYMBOL_expiryDate"} to {@link TradeSetup} list
+     * @param executionTimeMs     time taken to execute the strategy
+     * @param filter              the filter config used
+     * @param descriptionFile     markdown description filename
+     * @param companyNameResolver function resolving optional company descriptions from symbol
+     * @return StrategyResult ready for Supabase persistence
+     */
+    public static StrategyResult fromTrades(String strategyId,
+            String strategyName,
+            Map<String, List<TradeSetup>> allTrades,
+            long executionTimeMs,
+            OptionsStrategyFilter filter,
+            String descriptionFile,
+            Function<String, String> companyNameResolver) {
         String stratType = filter != null ? filter.getStrategyType() : null;
+        Function<String, String> resolver = companyNameResolver != null ? companyNameResolver : s -> null;
         List<Trade> tradeDTOs = new ArrayList<>();
         for (Map.Entry<String, List<TradeSetup>> entry : allTrades.entrySet()) {
             String key = entry.getKey();
             String symbol = key.contains("_") ? key.substring(0, key.indexOf("_")) : key;
+            String companyName = resolver.apply(symbol);
             for (TradeSetup setup : entry.getValue()) {
-                Trade trade = Trade.fromTradeSetup(setup, symbol);
+                Trade trade = Trade.fromTradeSetup(setup, symbol, companyName);
                 if (trade.getStrategyType() == null && stratType != null) {
                     trade.setStrategyType(stratType);
                 }

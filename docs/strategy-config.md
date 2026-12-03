@@ -59,7 +59,7 @@ Do not filter based on earnings at all (Equivalent to the legacy `"ignoreEarning
 
 ## Options Strategy Math Filters (`conditions`)
 
-Options strategies support declarative, mathematical formula-like filter conditions directly inside the `filter:` block under `conditions: [...]`. This unifies options filtering with Technical Indicators and screeners, reuses `MathExpression` and `MathExpressionParser`, and provides granular logging in `FilterPipeline` and `FilterLogStore`.
+Options strategies and option legs exclusively use declarative mathematical filter conditions inside the `filter:` block (and leg blocks) under `conditions: [...]` — legacy scalar filter properties (`minDTE`, `maxDTE`, `maxLossLimit`, `minDelta`, `minReturnOnRisk`, etc.) have been retired. Two-leg vertical/back-ratio spreads (`PutCreditSpreadStrategy`, `CallCreditSpreadStrategy`, `ZebraStrategy`) share `AbstractTwoLegSpreadStrategy`, unifying options filtering with Technical Indicators and screeners via `MathExpression`, `MathExpressionParser`, `FilterPipeline`, and Spring-managed `FilterLogStore`.
 
 ### Syntax
 

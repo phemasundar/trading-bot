@@ -474,6 +474,7 @@ optionsStrategies:
         conditions:
           - "DAYS_TO_NEXT_EARNINGS >= DTE"
     securitiesFile: "portfolio, tracking, 2026"
+    securities: "AAPL"
   - alias: "Short Put"
     enabled: true
     termType: "Medium Term"

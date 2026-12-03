@@ -1,5 +1,8 @@
 package com.hemasundar.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
@@ -18,9 +21,12 @@ import java.util.Map;
 public class CustomScreenerRequest {
 
     /** The screener type enum name, e.g. "RSI_BB_BULLISH_CROSSOVER". */
+    @NotBlank(message = "screenerType is required")
+    @Size(max = 64, message = "screenerType must not exceed 64 characters")
     String screenerType;
 
     /** Optional friendly label for the result card. */
+    @Size(max = 100, message = "alias must not exceed 100 characters")
     String alias;
 
     /** Named securities file(s), comma-separated, e.g. "portfolio, top100". */
@@ -40,6 +46,7 @@ public class CustomScreenerRequest {
     /**
      * Optional database ID of existing custom screener result to re-execute in place.
      */
+    @Positive(message = "customResultId must be positive")
     Long customResultId;
 }
 

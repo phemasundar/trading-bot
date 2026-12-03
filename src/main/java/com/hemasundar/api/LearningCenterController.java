@@ -4,7 +4,7 @@ import com.hemasundar.dto.OptionGreekDto;
 import com.hemasundar.dto.StrategyDescriptionDto;
 import com.hemasundar.services.LearningCenterService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * REST controller for Learning Center strategy guides, descriptions, and Option Greeks.
  */
-@Log4j2
+@Slf4j
 @RestController
 @RequestMapping("/api/learning")
 @RequiredArgsConstructor

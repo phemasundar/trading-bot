@@ -6,6 +6,7 @@
             <package name="com.hemasundar" />
             <package name="com.hemasundar.apis" />
             <package name="com.hemasundar.api" />
+            <package name="com.hemasundar.cache" />
             <package name="com.hemasundar.config" />
             <package name="com.hemasundar.dto" />
             <package name="com.hemasundar.events" />

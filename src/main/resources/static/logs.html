@@ -12,14 +12,14 @@
     <link rel="stylesheet" href="/style.css">
   <script src="/theme.js"></script>
 </head>
-<body>
+<body data-page="logs">
   <div class="app-layout">
     <!-- Mobile menu toggle -->
-    <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="toggleSidebar()">☰</button>
+    <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" data-action="toggle-sidebar">☰</button>
 
     <!-- Sidebar -->
     <nav class="sidebar" data-sidebar></nav>
-    <div class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+    <div class="sidebar-backdrop" data-action="toggle-sidebar"></div>
 
     <!-- Main Content -->
     <main class="main-content">
@@ -39,8 +39,8 @@
             <span class="pulse-dot"></span>
             <span id="badgeLabel">Running…</span>
           </div>
-          <button class="btn btn-secondary" onclick="loadLogs()">↺ Refresh</button>
-          <button class="btn btn-secondary" onclick="clearLogs()" data-admin-only>🗑 Clear</button>
+          <button class="btn btn-secondary" data-action="load-logs">↺ Refresh</button>
+          <button class="btn btn-secondary" data-action="clear-logs" data-admin-only>🗑 Clear</button>
         </div>
       </div>
 
@@ -57,15 +57,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script type="module">
-        import { initAuth } from '/js/auth-api.js';
-        import { initLogsPage } from '/js/logs-page.js';
-        const run = async () => { await initAuth(); initLogsPage(); };
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', run);
-        } else {
-            run();
-        }
-    </script>
+    <script type="module" src="/js/page-bootstrap.js"></script>
 </body>
 </html>

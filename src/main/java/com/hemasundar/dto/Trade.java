@@ -1,11 +1,9 @@
 package com.hemasundar.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.hemasundar.cache.QuotesCache;
 import com.hemasundar.options.expectedmove.ExpectedMoveResult;
 import com.hemasundar.options.models.LongCallLeap;
 import com.hemasundar.options.models.TradeSetup;
-import com.hemasundar.pojos.QuotesResponse.QuoteData;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -180,14 +178,25 @@ public class Trade {
     private String techIndicators;
 
     /**
-     * Converts a TradeSetup (strategy output) to a Trade DTO.
-     * Shared by StrategyExecutionService and SampleTestNG (TestNG).
+     * Converts a {@link TradeSetup} to a {@link Trade} DTO without an external company name lookup.
      *
-     * @param setup  the TradeSetup from strategy execution
+     * @param setup  the {@link TradeSetup} from strategy execution
      * @param symbol stock symbol to assign
-     * @return Trade DTO ready for persistence/display
+     * @return {@link Trade} DTO ready for persistence/display
      */
     public static Trade fromTradeSetup(TradeSetup setup, String symbol) {
+        return fromTradeSetup(setup, symbol, null);
+    }
+
+    /**
+     * Converts a {@link TradeSetup} to a {@link Trade} DTO with an optional resolved company name.
+     *
+     * @param setup       the {@link TradeSetup} from strategy execution
+     * @param symbol      stock symbol to assign
+     * @param companyName optional company description (nullable)
+     * @return {@link Trade} DTO ready for persistence/display
+     */
+    public static Trade fromTradeSetup(TradeSetup setup, String symbol, String companyName) {
         List<TradeLegDTO> legDTOs = setup.getLegs().stream()
                 .map(leg -> TradeLegDTO.builder()
                         .action(leg.getAction())
@@ -304,11 +313,8 @@ public class Trade {
                     .append("%)");
         }
 
-        QuoteData quoteData = QuotesCache.getInstance().get(symbol);
-        String compName = (quoteData != null && quoteData.getReference() != null) ? quoteData.getReference().getDescription() : null;
-
         return Trade.builder()
-                .companyName(compName)
+                .companyName(companyName)
                 .symbol(symbol)
                 .strategyType(strategyType)
                 .costSavingsPercent(costSavings)

@@ -8,8 +8,9 @@ import com.hemasundar.services.ScreenerExecutionService;
 import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.ScreenerConfig;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,7 +33,7 @@ import java.util.stream.IntStream;
 /**
  * REST controller for technical screeners and screener results.
  */
-@Log4j2
+@Slf4j
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -118,7 +119,7 @@ public class ScreenerController {
      */
     @PostMapping("/execute/custom-screener")
     public ResponseEntity<Map<String, String>> executeCustomScreener(
-            @RequestBody CustomScreenerRequest request) throws IOException {
+            @Valid @RequestBody CustomScreenerRequest request) throws IOException {
         ensureNotRunning();
 
         ScreenerConfig screenerConfig = executionRequestMapper.buildScreenerConfig(request);
@@ -156,7 +157,7 @@ public class ScreenerController {
      */
     @PostMapping("/execute/custom-screener/batch")
     public ResponseEntity<Map<String, String>> executeCustomScreenerBatch(
-            @RequestBody(required = false) List<CustomScreenerRequest> requests) throws IOException {
+            @RequestBody(required = false) List<@Valid CustomScreenerRequest> requests) throws IOException {
         ensureNotRunning();
 
         List<CustomScreenerRequest> executionRequests = CollectionUtils.isNotEmpty(requests)

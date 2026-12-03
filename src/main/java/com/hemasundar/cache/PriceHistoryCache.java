@@ -2,40 +2,47 @@ package com.hemasundar.cache;
 
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.pojos.PriceHistoryResponse;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
 
 /**
- * Thread-safe bounded singleton cache for price history and calculated historical
- * volatility.
+ * Thread-safe bounded Spring cache for 1-year daily price history responses with TTL eviction.
  */
-@Log4j2
+@Slf4j
+@Component
 public class PriceHistoryCache extends AbstractApiCache<PriceHistoryCache.HistoricalData> {
 
     public static final int DEFAULT_MAX_SIZE = 750;
-    private static final PriceHistoryCache INSTANCE = new PriceHistoryCache();
+    public static final Duration DEFAULT_TTL = Duration.ofHours(6);
 
-    private PriceHistoryCache() {
-        super(DEFAULT_MAX_SIZE);
+    /**
+     * Creates a price history cache using default size and TTL bounds.
+     */
+    public PriceHistoryCache() {
+        super(DEFAULT_MAX_SIZE, DEFAULT_TTL);
     }
 
     /**
-     * Returns the singleton {@link PriceHistoryCache} instance.
+     * Creates a price history cache with explicit maximum size and TTL bounds.
      *
-     * @return global price history cache singleton
+     * @param maxSize maximum cached symbols
+     * @param ttl     expiration duration after write
      */
-    public static PriceHistoryCache getInstance() {
-        return INSTANCE;
+    public PriceHistoryCache(int maxSize, Duration ttl) {
+        super(maxSize, ttl);
     }
 
     /**
      * Retrieves cached historical data for a symbol.
      *
-     * @param symbol Stock symbol
-     * @return HistoricalData if cached, null otherwise
+     * @param symbol stock ticker
+     * @return cached {@link HistoricalData}, or {@code null} on miss
      */
     @Override
     public HistoricalData get(String symbol) {
-        HistoricalData data = cache.get(symbol);
+        HistoricalData data = symbol != null ? cache.getIfPresent(symbol) : null;
         if (data != null) {
             hits.incrementAndGet();
             log.debug("[PriceHistoryCache] HIT for {}", symbol);
@@ -47,7 +54,11 @@ public class PriceHistoryCache extends AbstractApiCache<PriceHistoryCache.Histor
     }
 
     /**
-     * Gets the HistoricalData for a symbol. If not cached, fetches 1-year daily history.
+     * Returns cached 1-year daily history for {@code symbol}, fetching from Schwab API on miss.
+     *
+     * @param symbol    stock ticker
+     * @param schwabApi Schwab market data client
+     * @return populated {@link HistoricalData} wrapper
      */
     public HistoricalData getHistoricalData(String symbol, ThinkOrSwimAPIs schwabApi) {
         HistoricalData data = get(symbol);
@@ -67,8 +78,8 @@ public class PriceHistoryCache extends AbstractApiCache<PriceHistoryCache.Histor
     /**
      * Caches historical data for a symbol.
      *
-     * @param symbol Stock symbol
-     * @param data   Historical data to cache
+     * @param symbol stock ticker
+     * @param data   historical data wrapper
      */
     @Override
     public void put(String symbol, HistoricalData data) {
@@ -77,7 +88,7 @@ public class PriceHistoryCache extends AbstractApiCache<PriceHistoryCache.Histor
     }
 
     /**
-     * POJO containing price history and calculated volatility.
+     * Wrapper holding a symbol's 1-year {@link PriceHistoryResponse}.
      */
     public static class HistoricalData {
         private final PriceHistoryResponse priceHistory;

@@ -162,11 +162,16 @@ function renderAppSidebar(targetEl, currentPathname) {
         </div>${sectionsHtml}
         <div style="flex: 1;"></div>
         <div class="sidebar-section" style="border:none; margin-bottom: 0;">
-            <button id="theme-toggle" class="btn btn-ghost" style="width:100%; justify-content:center; gap: 8px;" onclick="toggleTheme()">
+            <button id="theme-toggle" class="btn btn-ghost" data-action="toggle-theme" style="width:100%; justify-content:center; gap: 8px;">
                 <span id="theme-icon">☀️</span>
                 <span id="theme-text">Light Mode</span>
             </button>
         </div>`;
+
+    const themeToggleBtn = sidebar.querySelector('#theme-toggle');
+    if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', toggleTheme);
+    }
 
     if (document.documentElement) {
         updateThemeIcon(document.documentElement.getAttribute('data-theme') || 'dark');
@@ -188,7 +193,7 @@ const THEME_EXPORTS = {
     applyEarlyRbac
 };
 
-if (typeof window !== 'undefined') {
+if (typeof process !== 'undefined' && process.versions && process.versions.node && typeof window !== 'undefined') {
     Object.assign(window, THEME_EXPORTS);
 }
 if (typeof module !== 'undefined' && module.exports) {

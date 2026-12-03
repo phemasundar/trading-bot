@@ -1,26 +1,30 @@
 package com.hemasundar.api;
 
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Centralized exception handler translating controller and service exceptions
  * into consistent JSON error responses across all REST endpoints.
  */
-@Log4j2
+@Slf4j
 @RestControllerAdvice
 public class GlobalApiExceptionHandler {
 
@@ -52,6 +56,43 @@ public class GlobalApiExceptionHandler {
         log.warn("Malformed REST request: {}", e.getMessage());
         return ResponseEntity.badRequest()
                 .body(Map.of("error", "Invalid request: " + StringUtils.defaultString(e.getMessage())));
+    }
+
+    /**
+     * Handles Jakarta Bean Validation failures on single DTO bodies.
+     *
+     * @param e the raised {@link MethodArgumentNotValidException}
+     * @return HTTP 400 Bad Request with a concise {@code error} field
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, String>> handleMethodArgumentNotValid(MethodArgumentNotValidException e) {
+        String message = e.getBindingResult().getFieldErrors().stream()
+                .map(err -> err.getField() + ": " + StringUtils.defaultString(err.getDefaultMessage()))
+                .collect(Collectors.joining("; "));
+        if (StringUtils.isBlank(message)) {
+            message = "Validation failed";
+        }
+        log.warn("Request validation failed: {}", message);
+        return ResponseEntity.badRequest().body(Map.of("error", message));
+    }
+
+    /**
+     * Handles Jakarta Bean Validation failures on container/method parameters (e.g., {@code List<@Valid ...>}).
+     *
+     * @param e the raised {@link HandlerMethodValidationException}
+     * @return HTTP 400 Bad Request with a concise {@code error} field
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<Map<String, String>> handleHandlerMethodValidation(HandlerMethodValidationException e) {
+        String message = e.getAllErrors().stream()
+                .map(err -> err.getDefaultMessage())
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining("; "));
+        if (StringUtils.isBlank(message)) {
+            message = "Validation failed";
+        }
+        log.warn("Method validation failed: {}", message);
+        return ResponseEntity.badRequest().body(Map.of("error", message));
     }
 
     /**

@@ -130,5 +130,14 @@ public class SecuritiesControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
     }
+
+    @Test
+    public void testGetSecuritiesData_BlankSymbolReturns400() throws Exception {
+        mockMvc.perform(post("/api/securities/data")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"symbols\": [\"\"]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Symbol must not be blank")));
+    }
 }
 

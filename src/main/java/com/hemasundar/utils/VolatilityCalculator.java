@@ -3,7 +3,7 @@ package com.hemasundar.utils;
 import com.hemasundar.pojos.PriceHistoryResponse;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * Component for calculating historical volatility from price data.
  * Uses log returns method for better statistical properties.
  */
-@Log4j2
+@Slf4j
 @Component
 public class VolatilityCalculator {
 

@@ -1,49 +1,46 @@
 package com.hemasundar;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hemasundar.options.models.*;
-import java.util.*;
-
+import com.hemasundar.options.models.IronCondorFilter;
+import com.hemasundar.options.models.LongCallLeapFilter;
+import com.hemasundar.options.strategies.StrategyType;
+import com.hemasundar.utils.FilterParser;
 import org.testng.annotations.Test;
-import static org.testng.Assert.*;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
 
 public class VerifyMappingTest {
-    @Test
-    public void testStrategyMapping() throws Exception {
-        ObjectMapper mapper = new ObjectMapper();
 
-        // Sample request map from UI for Long Call LEAP
+    @Test
+    public void testStrategyMapping() {
         Map<String, Object> filterMap = new HashMap<>();
         filterMap.put("targetDTE", 45);
-        filterMap.put("maxCAGRForBreakEven", 12.5);
-        filterMap.put("minCostSavingsPercent", 15.0);
+        filterMap.put("conditions", List.of("BREAKEVEN_CAGR <= 12.5", "COST_SAVINGS_PCT >= 15.0"));
+        filterMap.put("longCall", Map.of("conditions", List.of("DELTA >= 0.70", "DELTA <= 0.85")));
 
-        Map<String, Object> longCall = new HashMap<>();
-        longCall.put("minDelta", 0.70);
-        longCall.put("maxDelta", 0.85);
-        filterMap.put("longCall", longCall);
-
-        List<String> relaxation = Arrays.asList("maxCAGRForBreakEven", "maxOptionPricePercent");
+        List<String> relaxation = Arrays.asList("BREAKEVEN_CAGR", "OPTION_PRICE_PCT");
         filterMap.put("relaxationPriority", relaxation);
 
-        // Convert to LongCallLeapFilter
-        LongCallLeapFilter filter = mapper.convertValue(filterMap, LongCallLeapFilter.class);
+        LongCallLeapFilter filter = (LongCallLeapFilter) FilterParser.buildFilter(StrategyType.LONG_CALL_LEAP, filterMap);
 
-        assertEquals(filter.getTargetDTE(), 45);
-        assertEquals(filter.getMaxCAGRForBreakEven(), 12.5);
-        assertEquals(filter.getMinCostSavingsPercent(), 15.0);
-        assertEquals(filter.getLongCall().getMinDelta(), 0.70);
+        assertEquals(filter.getTargetDTE(), Integer.valueOf(45));
+        assertEquals(filter.getFilterExpressions().size(), 2);
+        assertNotNull(filter.getLongCall());
+        assertEquals(filter.getLongCall().getFilterExpressions().size(), 2);
         assertEquals(filter.getRelaxationPriority(), relaxation);
 
-        // Sample for Iron Condor
         Map<String, Object> icMap = new HashMap<>();
-        icMap.put("minTotalCredit", 150.0);
-        Map<String, Object> putShort = new HashMap<>();
-        putShort.put("maxDelta", 0.30);
-        icMap.put("putShortLeg", putShort);
+        icMap.put("conditions", List.of("NET_CREDIT >= 150.0", "MAX_LOSS <= 1000.0"));
+        icMap.put("putShortLeg", Map.of("conditions", List.of("DELTA <= 0.30")));
 
-        IronCondorFilter icFilter = mapper.convertValue(icMap, IronCondorFilter.class);
-        assertEquals(icFilter.getMinTotalCredit(), 150.0);
-        assertEquals(icFilter.getPutShortLeg().getMaxDelta(), 0.30);
+        IronCondorFilter icFilter = (IronCondorFilter) FilterParser.buildFilter(StrategyType.IRON_CONDOR, icMap);
+        assertEquals(icFilter.getEffectiveMaxLossLimit(), 1000.0);
+        assertNotNull(icFilter.getPutShortLeg());
+        assertEquals(icFilter.getPutShortLeg().getFilterExpressions().size(), 1);
     }
 }

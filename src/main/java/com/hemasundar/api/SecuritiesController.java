@@ -6,8 +6,9 @@ import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.SecuritiesFilterConfig;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
 import com.hemasundar.utils.SecuritiesResolver;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +27,7 @@ import java.util.Map;
  * REST controller for securities map lookups, securities group blocks,
  * filter configurations, and precalculated indicator data from Supabase.
  */
-@Log4j2
+@Slf4j
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
@@ -98,7 +99,7 @@ public class SecuritiesController {
      */
     @PostMapping("/securities/data")
     public ResponseEntity<Map<String, ScreeningResult>> getSecuritiesData(
-            @RequestBody(required = false) SecuritiesDataRequest request) throws IOException {
+            @Valid @RequestBody(required = false) SecuritiesDataRequest request) throws IOException {
         if (request == null || CollectionUtils.isEmpty(request.getSymbols())) {
             return ResponseEntity.ok(Collections.emptyMap());
         }

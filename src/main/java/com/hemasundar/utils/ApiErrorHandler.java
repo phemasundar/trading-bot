@@ -1,14 +1,14 @@
 package com.hemasundar.utils;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
  * Centralized handler for API errors.
  * For 400 errors: logs warning and sends Telegram notification.
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ApiErrorHandler {

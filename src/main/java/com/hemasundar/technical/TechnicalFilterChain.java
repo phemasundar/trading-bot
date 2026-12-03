@@ -1,7 +1,7 @@
 package com.hemasundar.technical;
 
 import lombok.Getter;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ import java.util.Map;
  * TechnicalFilterChain filterChain = TechnicalFilterChain.of(indicators, oversoldConditions);
  * </pre>
  */
-@Log4j2
+@Slf4j
 @Getter
 public class TechnicalFilterChain {
     private final TechnicalIndicators indicators;

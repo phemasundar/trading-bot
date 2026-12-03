@@ -15,14 +15,14 @@
     <script src="/theme.js"></script>
 </head>
 
-<body>
+<body data-page="securities">
     <div class="app-layout">
         <!-- Mobile menu toggle -->
-        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="toggleSidebar()">☰</button>
+        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" data-action="toggle-sidebar">☰</button>
 
         <!-- Sidebar -->
         <nav class="sidebar" data-sidebar></nav>
-        <div class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+        <div class="sidebar-backdrop" data-action="toggle-sidebar"></div>
 
         <!-- Main Content -->
         <main class="main-content">
@@ -35,7 +35,7 @@
                     <span class="badge badge-success" id="db-status-badge">
                         <span class="status-dot"></span> Supabase Sync
                     </span>
-                    <button class="btn btn-ghost" id="btn-toggle-all-blocks" onclick="toggleAllBlocks()">
+                    <button class="btn btn-ghost" id="btn-toggle-all-blocks" data-action="toggle-all-security-blocks">
                         <span id="toggle-all-text">Expand All</span>
                     </button>
                 </div>
@@ -47,8 +47,8 @@
                     <span class="search-icon">🔍</span>
                     <input type="text" id="securities-global-search" class="form-input search-input"
                            placeholder="Filter by symbol (e.g. NVDA, NBIS) or company name..."
-                           oninput="handleGlobalSearch(this.value)">
-                    <button id="clear-search-btn" class="btn-clear" onclick="clearSearch()" style="display:none;">✕</button>
+                           data-input-action="securities-global-search">
+                    <button id="clear-search-btn" class="btn-clear" data-action="clear-securities-search" style="display:none;">✕</button>
                 </div>
                 <div class="filter-badges-bar" id="filter-config-summary">
                     <span class="filter-summary-label">Active Indicators Config:</span>
@@ -72,16 +72,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script type="module">
-        import { initAuth } from '/js/auth-api.js';
-        import { initSecuritiesPage } from '/js/securities.js';
-        const run = async () => { const authed = await initAuth(); if (authed) initSecuritiesPage(); };
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', run);
-        } else {
-            run();
-        }
-    </script>
+    <script type="module" src="/js/page-bootstrap.js"></script>
 </body>
 
 </html>

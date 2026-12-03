@@ -3,8 +3,8 @@
  * Shared catalog fetchers, filter chips, Markdown/Mermaid renderers, Volatility and Expected Move pages.
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
+import { registerModuleExports, escapeAttr, initMarkedMath, renderMarkdown } from './utils.js';
+import { API } from './auth-api.js';
 
 /**
  * Shared helpers for Learning Center catalog fetching, filtering, and Markdown guide rendering.
@@ -78,7 +78,7 @@ function renderFilteredCatalogGrid({
                 <div class="empty-state-icon text-muted">🔍</div>
                 <h3>${emptyHeading}</h3>
                 <p class="text-muted">${emptySubtext}</p>
-                <button class="btn btn-ghost btn-sm" onclick="${clearFnName}()" style="margin-top: 8px;">Clear Filters</button>
+                <button class="btn btn-ghost btn-sm" data-action="${escapeAttr(clearFnName)}" style="margin-top: 8px;">Clear Filters</button>
             </div>
         `;
         return filtered;
@@ -112,8 +112,9 @@ function renderGuideErrorState(contentEl, heading, message, backHref, backLabel)
 
 function renderMarkdownIntoElement(contentEl, markdownText) {
     if (!contentEl) return;
-    if (typeof renderMarkdown === 'function') {
-        contentEl.innerHTML = renderMarkdown(markdownText);
+    const mdFn = (typeof globalThis !== 'undefined' && 'renderMarkdown' in globalThis) ? globalThis.renderMarkdown : renderMarkdown;
+    if (typeof mdFn === 'function') {
+        contentEl.innerHTML = mdFn(markdownText);
     } else if (typeof marked !== 'undefined') {
         if (typeof initMarkedMath === 'function') initMarkedMath();
         contentEl.innerHTML = marked.parse(markdownText);

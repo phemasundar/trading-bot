@@ -18,7 +18,7 @@ import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import jakarta.annotation.PostConstruct;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
@@ -40,7 +40,7 @@ import java.util.Map;
  * and whitelist validation to {@link TechnicalFilterChainParser} and symbol resolution to
  * {@link SecuritiesResolver}.
  */
-@Log4j2
+@Slf4j
 @Component
 public class StrategiesConfigLoader {
 

@@ -4,7 +4,7 @@ import com.hemasundar.dto.Trade;
 import com.hemasundar.services.supabase.TradeHistoryRepository;
 import com.hemasundar.utils.TradeHashUtil;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 /**
  * Service for managing trade history lookups and executing dynamic similarity matching.
  */
-@Log4j2
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TradeHistoryService {

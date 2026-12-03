@@ -3,11 +3,15 @@
  * Dashboard initialization, strategy list, term-grouped results, execution & cancellation.
  */
 
-import { registerModuleExports } from './utils.js';
-import './auth-api.js';
-import './filter-panel.js';
-import './trade-table.js';
-import './custom-cards.js';
+import { registerModuleExports, registerActions, escapeAttr, renderDocInfoBtn, showToast, timeAgo, formatDuration, renderGreeksPills, toggleCard, setDashboardBusy, loadFilterDescriptions, updateToggleAllTermsButtonState } from './utils.js';
+import { initAuth, fetchAndRenderMarketStatus, cancelExecution, API, startTimer, showErrorPanel, startPolling } from './auth-api.js';
+import { renderFilterDetailsSection, attachFilterDetailsToggle, showDashboardFilterBar, hideDashboardFilterBar, resetDashboardFilter } from './filter-panel.js';
+import { CardStore, loadStrategyColumnsConfig, buildTradeTable, fetchAndInjectTodayPerformance } from './trade-table.js';
+import { renderCardActionButtons, confirmDeleteCustomResult } from './custom-cards.js';
+import { buildScreenerCard } from './screeners-dashboard.js';
+import { appState, uiHooks } from './state.js';
+
+const getWinOrLocal = (name, fn) => (typeof window !== 'undefined' && name in window) ? window[name] : fn;
 
 // ── Card Builder ──
 
@@ -43,11 +47,11 @@ function buildResultCard(result, badgeText = 'Standard') {
 
     const actionButtons = renderCardActionButtons({
         hasLoad: hasLoadBtn,
-        loadFn: 'loadFiltersFromResult(this)',
+        loadAction: 'load-filters-from-result',
         hasExecute: hasExecuteBtn,
-        executeFn: `reexecuteCustomStrategy(this, '${escapeAttr(result.strategyId)}')`,
+        executeAction: 'reexecute-custom-strategy',
         hasDelete: hasDeleteBtn,
-        deleteFn: `confirmDeleteCustomResult('${escapeAttr(result.strategyId)}', this.closest('.card'))`,
+        deleteAction: 'confirm-delete-custom-result',
         dataAttrs: {
             'data-result-id': result.strategyId,
             'data-filter-config': typeof result.filterConfig === 'string' ? result.filterConfig : JSON.stringify(result.filterConfig),
@@ -106,36 +110,6 @@ function buildResultCard(result, badgeText = 'Standard') {
     return card;
 }
 
-function updateToggleAllTermsButtonState(container) {
-    const btn = document.getElementById('toggle-all-terms-btn');
-    const bar = document.getElementById('term-actions-bar');
-    if (!btn) return;
-
-    const targetContainer = container || document.getElementById('results-container') || document;
-    const termBodies = targetContainer.querySelectorAll('.term-group-body');
-
-    if (termBodies.length === 0) {
-        btn.style.display = 'none';
-        if (bar) bar.style.display = 'none';
-        return;
-    }
-
-    btn.style.display = 'inline-flex';
-    if (bar) bar.style.display = 'flex';
-
-    const allExpanded = Array.from(termBodies).every(body => !body.classList.contains('hidden'));
-    const arrowEl = document.getElementById('arrow-toggle-all-terms');
-    const textEl = document.getElementById('text-toggle-all-terms');
-
-    if (allExpanded) {
-        if (arrowEl) arrowEl.classList.add('open');
-        if (textEl) textEl.textContent = 'Collapse All';
-    } else {
-        if (arrowEl) arrowEl.classList.remove('open');
-        if (textEl) textEl.textContent = 'Expand All';
-    }
-}
-
 function toggleAllTermGroups(forceExpand, container) {
     const targetContainer = container || document.getElementById('results-container') || document;
     const termBodies = targetContainer.querySelectorAll('.term-group-body');
@@ -173,9 +147,22 @@ function computeTermDteRange(termResults) {
             const cfg = typeof r.filterConfig === 'string' ? JSON.parse(r.filterConfig) : r.filterConfig;
             if (!cfg) continue;
 
-            const minDTE = (cfg.minDTE !== undefined && cfg.minDTE !== null && cfg.minDTE !== '') ? Number(cfg.minDTE) : null;
-            const maxDTE = (cfg.maxDTE !== undefined && cfg.maxDTE !== null && cfg.maxDTE !== '') ? Number(cfg.maxDTE) : null;
+            let minDTE = (cfg.minDTE !== undefined && cfg.minDTE !== null && cfg.minDTE !== '') ? Number(cfg.minDTE) : null;
+            let maxDTE = (cfg.maxDTE !== undefined && cfg.maxDTE !== null && cfg.maxDTE !== '') ? Number(cfg.maxDTE) : null;
             const targetDTE = (cfg.targetDTE !== undefined && cfg.targetDTE !== null && cfg.targetDTE !== '') ? Number(cfg.targetDTE) : null;
+
+            if (Array.isArray(cfg.conditions)) {
+                for (const cond of cfg.conditions) {
+                    if (typeof cond !== 'string') continue;
+                    const m = cond.trim().match(/^DTE\s*(>=|>|<=|<|==|=)\s*(\d+(?:\.\d+)?)$/i);
+                    if (!m) continue;
+                    const op = m[1];
+                    const num = Number(m[2]);
+                    if (op === '>=' || op === '>') minDTE = minDTE !== null ? Math.max(minDTE, num) : num;
+                    else if (op === '<=' || op === '<') maxDTE = maxDTE !== null ? Math.min(maxDTE, num) : num;
+                    else if (op === '==' || op === '=') { minDTE = num; maxDTE = num; }
+                }
+            }
 
             if (minDTE !== null && !isNaN(minDTE)) {
                 globalMin = Math.min(globalMin, minDTE);
@@ -355,7 +342,7 @@ async function loadOptionsResults() {
     const optionsContainer = document.getElementById('results-container');
     if (!optionsContainer) return;
 
-    resetDashboardFilter('options');
+    getWinOrLocal('resetDashboardFilter', resetDashboardFilter)('options');
 
     try {
         const optionResults = await API.get('/api/results');
@@ -363,16 +350,16 @@ async function loadOptionsResults() {
         optionsContainer.replaceChildren();
         if (!optionResults || optionResults.length === 0) {
             optionsContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📊</div>No option strategy results yet. Execute a strategy to see results.</div>';
-            hideDashboardFilterBar('options');
+            getWinOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)('options');
             updateToggleAllTermsButtonState(optionsContainer);
         } else {
             renderTermGroups(optionsContainer, optionResults);
-            fetchAndInjectTodayPerformance(optionsContainer);
-            showDashboardFilterBar('options');
+            getWinOrLocal('fetchAndInjectTodayPerformance', fetchAndInjectTodayPerformance)(optionsContainer);
+            getWinOrLocal('showDashboardFilterBar', showDashboardFilterBar)('options');
         }
     } catch (e) {
         optionsContainer.innerHTML = `<div class="empty-state text-danger">Failed to load results: ${e.message}</div>`;
-        hideDashboardFilterBar('options');
+        getWinOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)('options');
         updateToggleAllTermsButtonState(optionsContainer);
         if (typeof checkExecutionStatus === 'function') {
             checkExecutionStatus();
@@ -399,7 +386,7 @@ async function loadResults() {
                 updateToggleAllTermsButtonState(optionsContainer);
             } else {
                 renderTermGroups(optionsContainer, optionResults);
-                fetchAndInjectTodayPerformance(optionsContainer);
+                getWinOrLocal('fetchAndInjectTodayPerformance', fetchAndInjectTodayPerformance)(optionsContainer);
             }
         }
 
@@ -432,10 +419,10 @@ async function checkExecutionStatus() {
             showErrorPanel(status.alerts);
         }
         if (status.running) {
-            window.currentExecutionTaskName = status.currentTask || "";
+            appState.currentExecutionTaskName = status.currentTask || "";
             setDashboardBusy(true);
             startTimer(status.startTimeMs);
-            startPolling(() => {
+            getWinOrLocal('startPolling', startPolling)(() => {
                 setDashboardBusy(false);
                 loadResults();
                 showToast('Execution completed!');
@@ -458,7 +445,7 @@ async function executeSelected() {
         const res = await API.post('/api/execute', { strategyIndices, screenerIndices });
         showToast(res.message);
         startTimer(Date.now());
-        startPolling(() => {
+        getWinOrLocal('startPolling', startPolling)(() => {
             setDashboardBusy(false);
             loadResults();
             showToast('Execution completed!');
@@ -468,6 +455,13 @@ async function executeSelected() {
         showToast(e.message, 'error');
     }
 }
+
+uiHooks.checkExecutionStatus = checkExecutionStatus;
+registerActions({
+    'confirm-delete-custom-result': (el) => confirmDeleteCustomResult(el.dataset.resultId, el.closest('.card')),
+    'execute-selected': () => executeSelected(),
+    'toggle-all-terms': () => toggleAllTermGroups()
+});
 
 const DASHBOARD_EXPORTS = {
     buildResultCard,

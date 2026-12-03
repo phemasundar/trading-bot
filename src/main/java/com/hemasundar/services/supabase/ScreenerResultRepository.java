@@ -7,7 +7,7 @@ import com.hemasundar.dto.ScreenerExecutionResult;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +21,7 @@ import java.util.List;
  * Repository for persisting and retrieving latest technical screener results
  * in Supabase ({@code latest_screener_results}).
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ScreenerResultRepository {

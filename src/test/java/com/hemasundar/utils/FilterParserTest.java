@@ -1,6 +1,12 @@
 package com.hemasundar.utils;
 
-import com.hemasundar.options.models.*;
+import com.hemasundar.options.models.BrokenWingButterflyFilter;
+import com.hemasundar.options.models.CreditSpreadFilter;
+import com.hemasundar.options.models.FilterType;
+import com.hemasundar.options.models.IronCondorFilter;
+import com.hemasundar.options.models.LongCallLeapFilter;
+import com.hemasundar.options.models.OptionsStrategyFilter;
+import com.hemasundar.options.models.ZebraFilter;
 import com.hemasundar.options.strategies.StrategyType;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -14,71 +20,45 @@ public class FilterParserTest {
     @Test
     public void testBuildFilter_CommonFields() {
         Map<String, Object> filterMap = new HashMap<>();
-        filterMap.put("targetDTE", 45);
-        filterMap.put("minDTE", "30"); // Test string to int conversion
-        filterMap.put("maxDTE", 60.5); // Test number to int conversion
-        filterMap.put("maxLossLimit", 500);
-        filterMap.put("minReturnOnRisk", "15");
+        filterMap.put("targetDTE", "45");
         filterMap.put("earningsFilters", Map.of("conditions", List.of("DAYS_TO_NEXT_EARNINGS >= DTE")));
-        filterMap.put("maxTotalDebit", 2.5);
-        filterMap.put("maxTotalCredit", "3.0");
-        filterMap.put("minTotalCredit", 1.0);
-        filterMap.put("priceVsMaxDebitRatio", 0.5);
-        filterMap.put("maxCAGRForBreakEven", 20.0);
-        filterMap.put("maxOptionPricePercent", 5.0);
-        filterMap.put("marginInterestRate", 0.08);
-        filterMap.put("savingsInterestRate", 0.04);
-        filterMap.put("maxNetExtrinsicValueToPricePercentage", 2.0);
-        filterMap.put("minNetExtrinsicValueToPricePercentage", 1.0);
+        filterMap.put("priceVsMaxDebitRatio", "0.5");
+        filterMap.put("marginInterestRate", 6.0);
+        filterMap.put("savingsInterestRate", 10.0);
         filterMap.put("includeOnly", "AAPL,MSFT");
         filterMap.put("excludeIf", List.of("TSLA"));
-        filterMap.put("topTradesCount", 5);
+        filterMap.put("topTradesCount", 5.0);
 
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
 
-        Assert.assertEquals(filter.getTargetDTE(), 45);
-        Assert.assertEquals(filter.getMinDTE(), 30);
-        Assert.assertEquals(filter.getMaxDTE(), 60);
-        Assert.assertEquals(filter.getMaxLossLimit(), 500.0);
-        Assert.assertEquals(filter.getMinReturnOnRisk(), 15);
+        Assert.assertEquals(filter.getTargetDTE(), Integer.valueOf(45));
         Assert.assertNotNull(filter.getEarningsFilterExpressions());
         Assert.assertFalse(filter.getEarningsFilterExpressions().isEmpty());
         Assert.assertNotNull(filter.getEarningsFilters());
-        Assert.assertEquals(filter.getMaxTotalDebit(), 2.5);
-        Assert.assertEquals(filter.getMaxTotalCredit(), 3.0);
-        Assert.assertEquals(filter.getMinTotalCredit(), 1.0);
         Assert.assertEquals(filter.getPriceVsMaxDebitRatio(), 0.5);
-        Assert.assertEquals(filter.getMaxCAGRForBreakEven(), 20.0);
-        Assert.assertEquals(filter.getMaxOptionPricePercent(), 5.0);
-        Assert.assertEquals(filter.getMarginInterestRate(), 0.08);
-        Assert.assertEquals(filter.getSavingsInterestRate(), 0.04);
-        Assert.assertEquals(filter.getMaxNetExtrinsicValueToPricePercentage(), 2.0);
-        Assert.assertEquals(filter.getMinNetExtrinsicValueToPricePercentage(), 1.0);
+        Assert.assertEquals(filter.getMarginInterestRate(), 6.0);
+        Assert.assertEquals(filter.getSavingsInterestRate(), 10.0);
         Assert.assertEquals(filter.getIncludeOnly(), List.of("AAPL", "MSFT"));
         Assert.assertEquals(filter.getExcludeIf(), List.of("TSLA"));
-        Assert.assertEquals(filter.getTopTradesCount(), 5);
+        Assert.assertEquals(filter.getTopTradesCount(), Integer.valueOf(5));
     }
 
     @Test
     public void testBuildFilter_CreditSpread() {
         Map<String, Object> filterMap = new HashMap<>();
-        Map<String, Object> legMap = new HashMap<>();
-        legMap.put("minDelta", 0.2);
-        legMap.put("maxDelta", 0.4);
-        filterMap.put("shortLeg", legMap);
+        filterMap.put("shortLeg", Map.of("conditions", List.of("DELTA >= 0.2", "DELTA <= 0.4")));
 
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
         Assert.assertTrue(filter instanceof CreditSpreadFilter);
         CreditSpreadFilter csFilter = (CreditSpreadFilter) filter;
         Assert.assertNotNull(csFilter.getShortLeg());
-        Assert.assertEquals(csFilter.getShortLeg().getMinDelta(), 0.2);
+        Assert.assertEquals(csFilter.getShortLeg().getFilterExpressions().size(), 2);
     }
 
     @Test
     public void testBuildFilter_IronCondor() {
         Map<String, Object> filterMap = new HashMap<>();
-        Map<String, Object> legMap = new HashMap<>();
-        legMap.put("minDelta", 0.1);
+        Map<String, Object> legMap = Map.of("conditions", List.of("DELTA >= 0.1"));
         filterMap.put("putShortLeg", legMap);
         filterMap.put("callShortLeg", legMap);
 
@@ -92,44 +72,38 @@ public class FilterParserTest {
     @Test
     public void testBuildFilter_LongCallLeap() {
         Map<String, Object> filterMap = new HashMap<>();
-        filterMap.put("minCostSavingsPercent", 10.0);
-        filterMap.put("relaxationPriority", "delta,price");
-        filterMap.put("sortPriority", List.of("roi", "vol"));
+        filterMap.put("relaxationPriority", "BREAKEVEN_CAGR,OPTION_PRICE_PCT");
+        filterMap.put("sortPriority", List.of("daysToExpiration", "costSavingsPercent"));
 
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.LONG_CALL_LEAP, filterMap);
         Assert.assertTrue(filter instanceof LongCallLeapFilter);
         LongCallLeapFilter leapFilter = (LongCallLeapFilter) filter;
-        Assert.assertEquals(leapFilter.getMinCostSavingsPercent(), 10.0);
-        Assert.assertEquals(leapFilter.getRelaxationPriority(), List.of("delta", "price"));
-        Assert.assertEquals(leapFilter.getSortPriority(), List.of("roi", "vol"));
+        Assert.assertEquals(leapFilter.getRelaxationPriority(), List.of("BREAKEVEN_CAGR", "OPTION_PRICE_PCT"));
+        Assert.assertEquals(leapFilter.getSortPriority(), List.of("daysToExpiration", "costSavingsPercent"));
     }
 
     @Test
     public void testBuildFilter_BrokenWingButterfly() {
         Map<String, Object> filterMap = new HashMap<>();
-        Map<String, Object> legMap = new HashMap<>();
-        legMap.put("minVolatility", 0.3);
-        filterMap.put("leg1Long", legMap);
+        filterMap.put("leg1Long", Map.of("conditions", List.of("IV >= 30")));
 
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.BULLISH_BROKEN_WING_BUTTERFLY, filterMap);
         Assert.assertTrue(filter instanceof BrokenWingButterflyFilter);
         BrokenWingButterflyFilter bwbFilter = (BrokenWingButterflyFilter) filter;
         Assert.assertNotNull(bwbFilter.getLeg1Long());
-        Assert.assertEquals(bwbFilter.getLeg1Long().getMinVolatility(), 0.3);
+        Assert.assertEquals(bwbFilter.getLeg1Long().getFilterExpressions().size(), 1);
     }
 
     @Test
     public void testBuildFilter_Zebra() {
         Map<String, Object> filterMap = new HashMap<>();
-        Map<String, Object> legMap = new HashMap<>();
-        legMap.put("minVolume", 100);
-        filterMap.put("longCall", legMap);
+        filterMap.put("longCall", Map.of("conditions", List.of("VOLUME >= 100")));
 
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.BULLISH_ZEBRA, filterMap);
         Assert.assertTrue(filter instanceof ZebraFilter);
         ZebraFilter zebraFilter = (ZebraFilter) filter;
         Assert.assertNotNull(zebraFilter.getLongCall());
-        Assert.assertEquals(zebraFilter.getLongCall().getMinVolume(), 100);
+        Assert.assertEquals(zebraFilter.getLongCall().getFilterExpressions().size(), 1);
     }
 
     @Test
@@ -155,8 +129,8 @@ public class FilterParserTest {
     @Test(expectedExceptions = NumberFormatException.class)
     public void testToDouble_Invalid() {
         Map<String, Object> filterMap = new HashMap<>();
-        filterMap.put("maxLossLimit", "xyz");
-        FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
+        filterMap.put("priceVsMaxDebitRatio", "xyz");
+        FilterParser.buildFilter(StrategyType.BULLISH_BROKEN_WING_BUTTERFLY, filterMap);
     }
 
     @Test
@@ -171,10 +145,7 @@ public class FilterParserTest {
                 "SHORT_LEG.DELTA <= 0.2",
                 "DAYS_TO_NEXT_EARNINGS >= DTE"
         ));
-
-        Map<String, Object> legMap = new HashMap<>();
-        legMap.put("conditions", List.of("OPEN_INTEREST >= 500", "VOLUME >= 100"));
-        filterMap.put("shortLeg", legMap);
+        filterMap.put("shortLeg", Map.of("conditions", List.of("OPEN_INTEREST >= 500", "VOLUME >= 100")));
 
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
 
@@ -182,21 +153,13 @@ public class FilterParserTest {
         Assert.assertEquals(filter.getConditions().size(), 7);
         Assert.assertNotNull(filter.getFilterExpressions());
         Assert.assertEquals(filter.getFilterExpressions().size(), 7);
-
-        // Check DTE expressions
         Assert.assertEquals(filter.getDteExpressions().size(), 2);
         Assert.assertEquals(filter.getIvExpressions().size(), 1);
-
-        // Check auto-routed earnings expressions
         Assert.assertNotNull(filter.getEarningsFilterExpressions());
         Assert.assertFalse(filter.getEarningsFilterExpressions().isEmpty());
 
-        // Check leg filter and routed SHORT_LEG condition
-        Assert.assertTrue(filter instanceof CreditSpreadFilter);
         CreditSpreadFilter csFilter = (CreditSpreadFilter) filter;
         Assert.assertNotNull(csFilter.getShortLeg());
-        Assert.assertNotNull(csFilter.getShortLeg().getFilterExpressions());
-        // 2 from legMap conditions + 1 routed from SHORT_LEG.DELTA
         Assert.assertEquals(csFilter.getShortLeg().getFilterExpressions().size(), 3);
     }
 
@@ -213,16 +176,11 @@ public class FilterParserTest {
         ));
 
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.IRON_CONDOR, filterMap);
-        Assert.assertTrue(filter instanceof IronCondorFilter);
         IronCondorFilter icFilter = (IronCondorFilter) filter;
 
-        Assert.assertNotNull(icFilter.getPutShortLeg());
         Assert.assertEquals(icFilter.getPutShortLeg().getFilterExpressions().size(), 2);
-        Assert.assertNotNull(icFilter.getCallShortLeg());
         Assert.assertEquals(icFilter.getCallShortLeg().getFilterExpressions().size(), 2);
-        Assert.assertNotNull(icFilter.getPutLongLeg());
         Assert.assertEquals(icFilter.getPutLongLeg().getFilterExpressions().size(), 1);
-        Assert.assertNotNull(icFilter.getCallLongLeg());
         Assert.assertEquals(icFilter.getCallLongLeg().getFilterExpressions().size(), 1);
     }
 
@@ -236,14 +194,10 @@ public class FilterParserTest {
         ));
 
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.BULLISH_BROKEN_WING_BUTTERFLY, filterMap);
-        Assert.assertTrue(filter instanceof BrokenWingButterflyFilter);
         BrokenWingButterflyFilter bwbFilter = (BrokenWingButterflyFilter) filter;
 
-        Assert.assertNotNull(bwbFilter.getLeg1Long());
         Assert.assertEquals(bwbFilter.getLeg1Long().getFilterExpressions().size(), 1);
-        Assert.assertNotNull(bwbFilter.getLeg2Short());
         Assert.assertEquals(bwbFilter.getLeg2Short().getFilterExpressions().size(), 1);
-        Assert.assertNotNull(bwbFilter.getLeg3Long());
         Assert.assertEquals(bwbFilter.getLeg3Long().getFilterExpressions().size(), 1);
     }
 
@@ -251,18 +205,14 @@ public class FilterParserTest {
     public void testFilterType_ParseFilter_CreditSpread() {
         Map<String, Object> filterMap = new HashMap<>();
         filterMap.put("conditions", List.of("DTE >= 330", "MAX_LOSS <= 20000", "CAGR >= 18", "IV_PERCENTILE >= 30"));
-        Map<String, Object> shortLegMap = new HashMap<>();
-        shortLegMap.put("conditions", List.of("DELTA <= 0.2", "OPEN_INTEREST >= 1"));
-        filterMap.put("shortLeg", shortLegMap);
+        filterMap.put("shortLeg", Map.of("conditions", List.of("DELTA <= 0.2", "OPEN_INTEREST >= 1")));
 
         OptionsStrategyFilter filter = FilterType.CREDIT_SPREAD.parseFilter(filterMap);
-        Assert.assertTrue(filter instanceof CreditSpreadFilter);
         CreditSpreadFilter csFilter = (CreditSpreadFilter) filter;
 
         Assert.assertEquals(csFilter.getFilterExpressions().size(), 4);
         Assert.assertEquals(csFilter.getDteExpressions().size(), 1);
         Assert.assertEquals(csFilter.getIvExpressions().size(), 1);
-        Assert.assertNotNull(csFilter.getShortLeg());
         Assert.assertEquals(csFilter.getShortLeg().getFilterExpressions().size(), 2);
     }
 
@@ -275,21 +225,17 @@ public class FilterParserTest {
         filterMap.put("earningsFilters", Map.of("conditions", List.of("DAYS_TO_NEXT_EARNINGS >= DTE")));
 
         OptionsStrategyFilter filter = FilterType.IRON_CONDOR.parseFilter(filterMap);
-        Assert.assertTrue(filter instanceof IronCondorFilter);
         IronCondorFilter icFilter = (IronCondorFilter) filter;
 
         Assert.assertEquals(icFilter.getFilterExpressions().size(), 4);
         Assert.assertEquals(icFilter.getDteExpressions().size(), 2);
         Assert.assertEquals(icFilter.getEarningsFilterExpressions().size(), 1);
-        Assert.assertNotNull(icFilter.getPutShortLeg());
         Assert.assertEquals(icFilter.getPutShortLeg().getFilterExpressions().size(), 2);
-        Assert.assertNotNull(icFilter.getCallShortLeg());
         Assert.assertEquals(icFilter.getCallShortLeg().getFilterExpressions().size(), 2);
     }
 
     @Test
     public void testInitFilterExpressions_NullSafe() {
-        FilterParser.initFilterExpressions(null); // Should not throw
+        FilterParser.initFilterExpressions(null);
     }
 }
-

@@ -8,7 +8,7 @@ import com.hemasundar.dto.Trade;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.utils.TradeHashUtil;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
@@ -29,7 +29,7 @@ import java.util.Map;
  * Repository for persisting and retrieving historical strategy trade records
  * from Supabase ({@code historical_trades}).
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TradeHistoryRepository {

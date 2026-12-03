@@ -13,14 +13,14 @@
     <link rel="stylesheet" href="/style.css">
     <script src="/theme.js"></script>
 </head>
-<body>
+<body data-page="earnings-calendar">
     <div class="app-layout">
         <!-- Mobile menu toggle -->
-        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" onclick="toggleSidebar()">☰</button>
+        <button type="button" class="menu-toggle" aria-label="Toggle navigation menu" data-action="toggle-sidebar">☰</button>
 
         <!-- Sidebar -->
         <nav class="sidebar" data-sidebar></nav>
-        <div class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+        <div class="sidebar-backdrop" data-action="toggle-sidebar"></div>
 
         <!-- Main Content -->
         <main class="main-content">
@@ -40,7 +40,7 @@
                         <span class="status-dot"></span>
                         <span id="cal-last-pulled-text">Last Pulled: —</span>
                     </span>
-                    <button id="cal-refresh-btn" class="btn cal-refresh-btn" data-admin-only onclick="refreshAllEarnings()" title="Fetch latest earnings for all project stocks across all predefined YAML files">
+                    <button id="cal-refresh-btn" class="btn cal-refresh-btn" data-admin-only data-action="refresh-all-earnings" title="Fetch latest earnings for all project stocks across all predefined YAML files">
                         <span class="cal-refresh-icon" id="cal-refresh-icon">↻</span>
                         <span id="cal-refresh-text">Refresh Earnings</span>
                     </button>
@@ -49,10 +49,10 @@
 
             <!-- Calendar Navigation -->
             <div class="cal-nav">
-                <button class="btn btn-ghost btn-sm" id="cal-prev" onclick="calNavigate(-1)">‹ Prev</button>
+                <button class="btn btn-ghost btn-sm" id="cal-prev" data-action="cal-prev">‹ Prev</button>
                 <h2 class="cal-month-label" id="cal-month-label"></h2>
-                <button class="btn btn-ghost btn-sm" id="cal-next" onclick="calNavigate(1)">Next ›</button>
-                <button class="btn btn-ghost btn-sm cal-today-btn" id="cal-today" onclick="calGoToday()">Today</button>
+                <button class="btn btn-ghost btn-sm" id="cal-next" data-action="cal-next">Next ›</button>
+                <button class="btn btn-ghost btn-sm cal-today-btn" id="cal-today" data-action="cal-today">Today</button>
             </div>
 
             <!-- Calendar Grid -->
@@ -70,7 +70,7 @@
             <div class="cal-detail-panel card" id="cal-detail-panel" style="display:none;">
                 <div class="cal-detail-header">
                     <h3 id="cal-detail-date"></h3>
-                    <button class="btn btn-ghost btn-sm" onclick="closeDetailPanel()">✕</button>
+                    <button class="btn btn-ghost btn-sm" data-action="close-cal-detail">✕</button>
                 </div>
                 <div id="cal-detail-body"></div>
             </div>
@@ -78,15 +78,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script type="module">
-        import { initAuth } from '/js/auth-api.js';
-        import { initEarningsCalendar } from '/js/earnings-calendar.js';
-        const run = async () => { await initAuth(); initEarningsCalendar(); };
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', run);
-        } else {
-            run();
-        }
-    </script>
+    <script type="module" src="/js/page-bootstrap.js"></script>
 </body>
 </html>

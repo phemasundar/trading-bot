@@ -16,7 +16,7 @@ import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -33,7 +33,7 @@ import java.util.Map;
  * Translates custom strategy and custom screener API payloads (and stored Supabase execution records)
  * into executable {@link OptionsConfig} and {@link ScreenerConfig} domain models.
  */
-@Log4j2
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ExecutionRequestMapper {

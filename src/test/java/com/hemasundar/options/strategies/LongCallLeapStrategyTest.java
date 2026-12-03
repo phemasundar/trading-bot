@@ -1,19 +1,28 @@
 package com.hemasundar.options.strategies;
 
-import com.hemasundar.options.models.*;
+import com.hemasundar.apis.FinnHubAPIs;
+import com.hemasundar.apis.ThinkOrSwimAPIs;
+import com.hemasundar.options.models.LegFilter;
+import com.hemasundar.options.models.LongCallLeap;
+import com.hemasundar.options.models.LongCallLeapFilter;
+import com.hemasundar.options.models.OptionChainResponse;
+import com.hemasundar.options.models.TradeSetup;
+import com.hemasundar.utils.MathExpressionParser;
 import com.hemasundar.utils.StrategyTestUtils;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
-import static org.testng.Assert.*;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import com.hemasundar.apis.FinnHubAPIs;
-import com.hemasundar.apis.ThinkOrSwimAPIs;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
 
 public class LongCallLeapStrategyTest {
 
@@ -24,20 +33,15 @@ public class LongCallLeapStrategyTest {
     private FinnHubAPIs finnHubAPIs;
 
     @Mock
-    private ThinkOrSwimAPIs ThinkOrSwimAPIs;
-
-    @Mock
-    private com.hemasundar.utils.VolatilityCalculator volatilityCalculator;
+    private ThinkOrSwimAPIs thinkOrSwimAPIs;
 
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-        strategy = new LongCallLeapStrategy(StrategyType.LONG_CALL_LEAP, finnHubAPIs, ThinkOrSwimAPIs, java.util.Optional.empty());
+        strategy = new LongCallLeapStrategy(StrategyType.LONG_CALL_LEAP, finnHubAPIs, thinkOrSwimAPIs, Optional.empty());
         mockChain = StrategyTestUtils.createMockChain("AAPL", 150.0);
 
-        // ITM Call: 140 Strike, Ask 20.00
         StrategyTestUtils.addOption(mockChain, "2026-06-19", 400, 140.0, 19.50, 20.00, 0.70, false);
-        // ATM Call: 150 Strike, Ask 10.00
         StrategyTestUtils.addOption(mockChain, "2026-06-19", 400, 150.0, 9.50, 10.00, 0.50, false);
     }
 
@@ -45,58 +49,45 @@ public class LongCallLeapStrategyTest {
     public void testFindValidTrades_Success() {
         LongCallLeapFilter filter = new LongCallLeapFilter();
         filter.setTargetDTE(400);
-        filter.setMinDTE(365);
-        filter.setMaxDTE(730);
 
         List<TradeSetup> trades = strategy.findTrades(mockChain, filter);
-
-        // Found 2 trades (140, 150 ITM/ATM)
         assertEquals(trades.size(), 2);
         assertTrue(trades.get(0) instanceof LongCallLeap);
     }
 
     @Test
     public void testFindTrades_StrictLimit() {
-        // Find top 1 trade
         LongCallLeapFilter filter = LongCallLeapFilter.builder()
-                .minDTE(300)
-                .maxDTE(500)
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DTE >= 300", "DTE <= 500")))
                 .topTradesCount(1)
                 .build();
 
         List<TradeSetup> trades = strategy.findTrades(mockChain, filter);
         assertNotNull(trades);
         assertEquals(trades.size(), 1);
-        
-        // Sorting check: High DTE/Savings priority.
-        // With same expiry, it ranks by savings/price etc.
     }
 
     @Test
     public void testFindTrades_WithRelaxation() {
-        // High minCostSavings making strict return 0 (impossible target)
         LongCallLeapFilter filter = LongCallLeapFilter.builder()
-                .minDTE(300)
-                .maxDTE(500)
+                .filterExpressions(MathExpressionParser.parseRules(List.of(
+                        "DTE >= 300", "DTE <= 500", "COST_SAVINGS_PCT >= 99")))
                 .topTradesCount(2)
-                .minCostSavingsPercent(99.0) 
                 .relaxationPriority(Collections.singletonList("minCostSavingsPercent"))
                 .build();
 
         List<TradeSetup> trades = strategy.findTrades(mockChain, filter);
         assertNotNull(trades);
-        // Should find 2 trades after relaxing minCostSavings
         assertEquals(trades.size(), 2);
     }
 
     @Test
     public void testFindTrades_NoRelaxationConfigured() {
         LongCallLeapFilter filter = LongCallLeapFilter.builder()
-                .minDTE(300)
-                .maxDTE(500)
+                .filterExpressions(MathExpressionParser.parseRules(List.of(
+                        "DTE >= 300", "DTE <= 500", "COST_SAVINGS_PCT >= 99")))
                 .topTradesCount(2)
-                .minCostSavingsPercent(99.0)
-                .relaxationPriority(null) // No relaxation
+                .relaxationPriority(null)
                 .build();
 
         List<TradeSetup> trades = strategy.findTrades(mockChain, filter);
@@ -106,8 +97,7 @@ public class LongCallLeapStrategyTest {
     @Test
     public void testCustomSortPriority() {
         LongCallLeapFilter filter = LongCallLeapFilter.builder()
-                .minDTE(300)
-                .maxDTE(500)
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DTE >= 300", "DTE <= 500")))
                 .topTradesCount(10)
                 .sortPriority(Arrays.asList("optionPricePercent", "breakevenCAGR"))
                 .build();
@@ -119,17 +109,11 @@ public class LongCallLeapStrategyTest {
 
     @Test
     public void testOptionPricePctFilter_RejectsExpensiveOptions() {
-        // Mock chain has AAPL at $150.0:
-        // Strike 140: Ask 20.00 -> OptionPricePct = 20/150 * 100 = 13.33%
-        // Strike 150: Ask 10.00 -> OptionPricePct = 10/150 * 100 = 6.67%
-        // Add deep ITM strike 5 with ask 145.00 -> OptionPricePct = 145/150 * 100 = 96.67%
         StrategyTestUtils.addOption(mockChain, "2026-06-19", 400, 5.0, 144.50, 145.00, 1.00, false);
 
         LongCallLeapFilter filter = LongCallLeapFilter.builder()
-                .minDTE(300)
-                .maxDTE(500)
-                .filterExpressions(com.hemasundar.utils.MathExpressionParser.parseRules(
-                        List.of("OPTION_PRICE_PCT <= 50")))
+                .filterExpressions(MathExpressionParser.parseRules(List.of(
+                        "DTE >= 300", "DTE <= 500", "OPTION_PRICE_PCT <= 50")))
                 .build();
 
         List<TradeSetup> trades = strategy.findTrades(mockChain, filter);
@@ -144,12 +128,9 @@ public class LongCallLeapStrategyTest {
 
     @Test
     public void testOptionPricePctFilter_StrictThreshold() {
-        // Strike 140 is 13.33%, Strike 150 is 6.67%
         LongCallLeapFilter filter = LongCallLeapFilter.builder()
-                .minDTE(300)
-                .maxDTE(500)
-                .filterExpressions(com.hemasundar.utils.MathExpressionParser.parseRules(
-                        List.of("OPTION_PRICE_PCT <= 10.0")))
+                .filterExpressions(MathExpressionParser.parseRules(List.of(
+                        "DTE >= 300", "DTE <= 500", "OPTION_PRICE_PCT <= 10.0")))
                 .build();
 
         List<TradeSetup> trades = strategy.findTrades(mockChain, filter);
@@ -162,7 +143,7 @@ public class LongCallLeapStrategyTest {
     }
 
     @Test
-    public void testAllLegacyTradeFiltersRelaxationExpressionsAndSortBranches() {
+    public void testAllExpressionFiltersRelaxationAndSortBranches() {
         OptionChainResponse empty = StrategyTestUtils.createMockChain("AAPL", 150.0);
         assertTrue(strategy.findValidTrades(empty, "2026-06-19", new LongCallLeapFilter()).isEmpty());
 
@@ -172,26 +153,21 @@ public class LongCallLeapStrategyTest {
         })));
 
         LegFilter leg = LegFilter.builder()
-                .minDelta(0.1).maxDelta(0.95)
-                .minPremium(0.5).maxPremium(50.0)
-                .minVolume(1).minOpenInterest(1)
-                .minVolatility(1.0).maxVolatility(200.0)
+                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA >= 0.1", "OPEN_INTEREST >= 1")))
                 .build();
 
         LongCallLeapFilter allFilters = LongCallLeapFilter.builder()
-                .minDTE(300)
-                .maxDTE(500)
                 .longCall(leg)
                 .marginInterestRate(5.0)
                 .savingsInterestRate(4.0)
-                .maxOptionPricePercent(50.0)
-                .maxLossLimit(5000.0)
-                .maxCAGRForBreakEven(100.0)
-                .minCostSavingsPercent(-500.0)
-                .maxTotalDebit(5000.0)
-                .maxNetExtrinsicValueToPricePercentage(500.0)
-                .minNetExtrinsicValueToPricePercentage(-500.0)
-                .maxBreakEvenPercentage(50.0)
+                .filterExpressions(MathExpressionParser.parseRules(List.of(
+                        "DTE >= 300",
+                        "DTE <= 500",
+                        "OPTION_PRICE_PCT <= 50",
+                        "MAX_LOSS <= 5000",
+                        "BREAKEVEN_CAGR <= 100",
+                        "COST_SAVINGS_PCT >= -500",
+                        "BREAK_EVEN_PCT <= 50")))
                 .sortPriority(Arrays.asList("unknownField", "daysToExpiration", "costSavingsPercent"))
                 .build();
 
@@ -199,13 +175,13 @@ public class LongCallLeapStrategyTest {
         assertEquals(strict.size(), 2);
 
         LongCallLeapFilter impossibleExprRelax = LongCallLeapFilter.builder()
-                .minDTE(300)
-                .maxDTE(500)
                 .topTradesCount(2)
-                .maxCAGRForBreakEven(0.01)
-                .maxOptionPricePercent(0.01)
-                .filterExpressions(com.hemasundar.utils.MathExpressionParser.parseRules(
-                        List.of("BREAKEVEN_CAGR <= 0.01", "OPTION_PRICE_PCT <= 0.01", "COST_SAVINGS_PCT >= 999")))
+                .filterExpressions(MathExpressionParser.parseRules(List.of(
+                        "DTE >= 300",
+                        "DTE <= 500",
+                        "BREAKEVEN_CAGR <= 0.01",
+                        "OPTION_PRICE_PCT <= 0.01",
+                        "COST_SAVINGS_PCT >= 999")))
                 .relaxationPriority(Arrays.asList("BREAKEVEN_CAGR", "OPTION_PRICE_PCT", "COST_SAVINGS_PCT"))
                 .build();
         List<TradeSetup> relaxed = strategy.findTrades(mockChain, impossibleExprRelax);
