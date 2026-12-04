@@ -29,25 +29,33 @@ public class FinnHubAPIs {
 
     private final FinnHubConfig finnhubConfig;
     private final ApiErrorHandler apiErrorHandler;
+    private final EarningsCacheManager earningsCacheManager;
     private final RestClient restClient;
 
     /**
      * Initializes the FinnHub API client with default {@link JdkClientHttpRequestFactory} transport.
      *
-     * @param finnhubConfig   FinnHub API configuration
-     * @param apiErrorHandler shared client 4xx/error logger
+     * @param finnhubConfig        FinnHub API configuration
+     * @param apiErrorHandler      shared client 4xx/error logger
+     * @param earningsCacheManager disk-backed earnings cache manager
      */
     @Autowired
-    public FinnHubAPIs(FinnHubConfig finnhubConfig, ApiErrorHandler apiErrorHandler) {
-        this(finnhubConfig, apiErrorHandler, RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
+    public FinnHubAPIs(
+            FinnHubConfig finnhubConfig,
+            ApiErrorHandler apiErrorHandler,
+            EarningsCacheManager earningsCacheManager) {
+        this(finnhubConfig, apiErrorHandler, earningsCacheManager,
+                RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
     }
 
     FinnHubAPIs(
             FinnHubConfig finnhubConfig,
             ApiErrorHandler apiErrorHandler,
+            EarningsCacheManager earningsCacheManager,
             RestClient.Builder restClientBuilder) {
         this.finnhubConfig = finnhubConfig;
         this.apiErrorHandler = apiErrorHandler;
+        this.earningsCacheManager = earningsCacheManager;
         this.restClient = restClientBuilder
                 .defaultStatusHandler(HttpStatusCode::isError, (req, res) -> {})
                 .build();
@@ -74,7 +82,7 @@ public class FinnHubAPIs {
      */
     public EarningsCalendarResponse getEarningsByTicker(String ticker, LocalDate toDate, boolean forceRefresh) {
         if (!forceRefresh) {
-            List<EarningsCalendarResponse.EarningCalendar> cachedEarnings = EarningsCacheManager
+            List<EarningsCalendarResponse.EarningCalendar> cachedEarnings = earningsCacheManager
                     .getEarningsFromCache(ticker, toDate);
 
             if (cachedEarnings != null) {
@@ -139,7 +147,7 @@ public class FinnHubAPIs {
                     earning.setSymbol(ticker);
                 }
             }
-            EarningsCacheManager.updateCache(ticker, result.getEarningsCalendar());
+            earningsCacheManager.updateCache(ticker, result.getEarningsCalendar());
 
             List<EarningsCalendarResponse.EarningCalendar> filteredFresh = result.getEarningsCalendar().stream()
                     .filter(e -> e.getDate() != null && !e.getDate().isAfter(toDate))

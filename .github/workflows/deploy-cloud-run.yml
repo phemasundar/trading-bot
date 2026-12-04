@@ -80,6 +80,7 @@ jobs:
           add_var "SUPABASE_ANON_KEY" "${{ secrets.SUPABASE_ANON_KEY }}"
           add_var "SUPABASE_SERVICE_ROLE_KEY" "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}"
           add_var "ALLOWED_EMAILS" "${{ vars.ALLOWED_EMAILS }}"
+          add_var "READONLY_EMAILS" "${{ vars.READONLY_EMAILS }}"
           add_var "REFRESH_TOKEN" "${{ secrets.REFRESH_TOKEN }}"
           add_var "APP_KEY" "${{ secrets.APP_KEY }}"
           add_var "APP_SECRET" "${{ secrets.APP_SECRET }}"

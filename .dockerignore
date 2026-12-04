@@ -17,9 +17,13 @@ debug_log.txt
 run_log.txt
 maven_output.txt
 
-# OAuth tokens (never bake into image)
+# OAuth tokens & local secret overrides (never bake into image)
 tokens*/
 service-account.json
+application-local.properties
+application-secret.properties
+.env
+.env.*
 
 # Documentation (not needed at runtime)
 *.md

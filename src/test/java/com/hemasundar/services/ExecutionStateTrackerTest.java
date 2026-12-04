@@ -4,6 +4,15 @@ import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
 public class ExecutionStateTrackerTest {
 
     private ExecutionStateTracker tracker;
@@ -73,5 +82,44 @@ public class ExecutionStateTrackerTest {
         Assert.assertFalse(tracker.isExecutionRunning());
         Assert.assertFalse(tracker.isCancellationRequested());
         Assert.assertEquals(tracker.getCurrentExecutionTask(), "");
+    }
+
+    @Test
+    public void testTryStartGlobalExecution_SingleWinnerAndReset() throws Exception {
+        AtomicInteger callbackCount = new AtomicInteger(0);
+        int contenders = 8;
+        CountDownLatch ready = new CountDownLatch(contenders);
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor();
+        List<Future<Boolean>> futures = new ArrayList<>();
+
+        for (int i = 0; i < contenders; i++) {
+            final int id = i;
+            futures.add(pool.submit(() -> {
+                ready.countDown();
+                go.await(2, TimeUnit.SECONDS);
+                return tracker.tryStartGlobalExecution("Task-" + id, callbackCount::incrementAndGet);
+            }));
+        }
+
+        Assert.assertTrue(ready.await(2, TimeUnit.SECONDS));
+        go.countDown();
+
+        int winners = 0;
+        for (Future<Boolean> future : futures) {
+            if (Boolean.TRUE.equals(future.get(2, TimeUnit.SECONDS))) {
+                winners++;
+            }
+        }
+        pool.shutdown();
+
+        Assert.assertEquals(winners, 1);
+        Assert.assertEquals(callbackCount.get(), 1);
+        Assert.assertTrue(tracker.isExecutionRunning());
+        Assert.assertFalse(tracker.tryStartGlobalExecution("Blocked"));
+
+        tracker.finishGlobalExecution();
+        Assert.assertTrue(tracker.tryStartGlobalExecution("Next Run"));
+        Assert.assertEquals(tracker.getCurrentExecutionTask(), "Next Run");
     }
 }

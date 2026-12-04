@@ -11,21 +11,28 @@ import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.CustomExecuteRequest;
 import com.hemasundar.dto.CustomScreenerRequest;
 import com.hemasundar.services.supabase.IVDataRepository;
+import com.hemasundar.utils.EarningsCacheManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -82,19 +89,33 @@ public class StrategyExecutionControllerTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private ConfigValidationInterceptor interceptor;
+    private Path tempEarningsCacheDir;
+    private EarningsCacheManager earningsCacheManager;
+    private TaskExecutor taskExecutor;
 
     @BeforeMethod
-    public void setup() {
+    public void setup() throws IOException {
         MockitoAnnotations.openMocks(this);
         interceptor = new ConfigValidationInterceptor(configValidator, objectMapper);
         when(configValidator.validateConfig()).thenReturn(Collections.emptyList());
         when(configValidator.validateEarningsCache()).thenReturn(java.util.Optional.empty());
         when(configValidator.validateIVData()).thenReturn(java.util.Optional.empty());
-        com.hemasundar.utils.EarningsCacheManager.setCacheValidityDays(5);
+        doReturn(true).when(executionService).tryStartGlobalExecution(nullable(String.class));
+
+        tempEarningsCacheDir = Files.createTempDirectory("ctrl-earnings-cache");
+        earningsCacheManager = new EarningsCacheManager(
+                5, tempEarningsCacheDir.resolve("earnings_cache.json"), false);
+        SimpleAsyncTaskExecutor asyncExecutor = new SimpleAsyncTaskExecutor("test-exec-");
+        asyncExecutor.setVirtualThreads(true);
+        taskExecutor = asyncExecutor;
+
         executionRequestMapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher);
-        strategyController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.empty());
+        strategyController = new StrategyExecutionController(
+                executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs,
+                executionRequestMapper, authErrorUtils, earningsCacheManager, taskExecutor, java.util.Optional.empty());
         authConfigController = new AuthConfigController(supabaseConfig, rolesConfigLoader);
-        screenerController = new ScreenerController(screenerExecutionService, executionService, supabaseService, executionRequestMapper);
+        screenerController = new ScreenerController(
+                screenerExecutionService, executionService, supabaseService, executionRequestMapper, taskExecutor);
         securitiesController = new SecuritiesController(securitiesResolver);
         configController = new ConfigController();
         logController = new LogController(executionService);
@@ -103,6 +124,20 @@ public class StrategyExecutionControllerTest {
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)
                 .build();
+    }
+
+    @AfterMethod
+    public void cleanup() throws IOException {
+        if (tempEarningsCacheDir != null && Files.exists(tempEarningsCacheDir)) {
+            Files.walk(tempEarningsCacheDir)
+                    .sorted(java.util.Comparator.reverseOrder())
+                    .forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                        }
+                    });
+        }
     }
 
     @Test
@@ -725,7 +760,7 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVStats("AAPL")).thenReturn(Map.of("minIV", 18.4, "maxIV", 45.6, "currentIV", 34.1));
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, earningsCacheManager, taskExecutor, java.util.Optional.of(mockRepo));
         MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)
@@ -746,7 +781,7 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVRank("AAPL")).thenReturn(null);
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, earningsCacheManager, taskExecutor, java.util.Optional.of(mockRepo));
         MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)
@@ -762,7 +797,7 @@ public class StrategyExecutionControllerTest {
         when(mockRepo.getIVRank("AAPL")).thenThrow(new IOException("Connection reset"));
 
         when(mockRepo.getMinIVRecords()).thenReturn(20);
-        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, java.util.Optional.of(mockRepo));
+        StrategyExecutionController customController = new StrategyExecutionController(executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs, executionRequestMapper, authErrorUtils, earningsCacheManager, taskExecutor, java.util.Optional.of(mockRepo));
         MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)
@@ -822,8 +857,8 @@ public class StrategyExecutionControllerTest {
         earning2.setSymbol("GOOG");
         earning2.setHour("amc");
 
-        com.hemasundar.utils.EarningsCacheManager.updateCache("GOOG", java.util.List.of(earning1));
-        com.hemasundar.utils.EarningsCacheManager.updateCache("GOOGL", java.util.List.of(earning2));
+        earningsCacheManager.updateCache("GOOG", java.util.List.of(earning1));
+        earningsCacheManager.updateCache("GOOGL", java.util.List.of(earning2));
 
         mockMvc.perform(get("/api/earnings-calendar"))
                 .andExpect(status().isOk())
@@ -927,6 +962,44 @@ public class StrategyExecutionControllerTest {
         mockMvc.perform(get("/api/earnings-calendar"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(com.hemasundar.dto.AlertMessages.CONFIG_MISSING_EARNINGS_VALIDITY));
+    }
 
+    @Test
+    public void testExecuteStrategy_AtomicLockRaceRejected() throws Exception {
+        ExecuteRequest request = ExecuteRequest.builder()
+                .strategyIndices(List.of(0))
+                .build();
+        when(executionService.isExecutionRunning()).thenReturn(false);
+        doReturn(false).when(executionService).tryStartGlobalExecution(nullable(String.class));
+
+        mockMvc.perform(post("/api/execute")
+                .content(objectMapper.writeValueAsString(request))
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("An execution is already running"));
+    }
+
+    @Test
+    public void testSubmitExecution_TaskRejectedReleasesLock() throws Exception {
+        TaskExecutor rejectingExecutor = command -> {
+            throw new java.util.concurrent.RejectedExecutionException("Shutting down");
+        };
+        StrategyExecutionController customController = new StrategyExecutionController(
+                executionService, screenerExecutionService, securitiesResolver, thinkOrSwimAPIs,
+                executionRequestMapper, authErrorUtils, earningsCacheManager, rejectingExecutor, java.util.Optional.empty());
+        MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
+                .setControllerAdvice(new GlobalApiExceptionHandler())
+                .addInterceptors(interceptor)
+                .build();
+
+        when(executionService.isExecutionRunning()).thenReturn(false);
+        doReturn(true).when(executionService).tryStartGlobalExecution(nullable(String.class));
+
+        customMockMvc.perform(post("/api/execute")
+                .content(objectMapper.writeValueAsString(ExecuteRequest.builder().strategyIndices(List.of(0)).build()))
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isInternalServerError());
+
+        verify(executionService).finishGlobalExecution();
     }
 }
