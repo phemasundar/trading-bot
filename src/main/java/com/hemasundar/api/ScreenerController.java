@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,7 +28,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
 /**
@@ -43,6 +43,7 @@ public class ScreenerController {
     private final StrategyExecutionService executionService;
     private final SupabaseService supabaseService;
     private final ExecutionRequestMapper executionRequestMapper;
+    private final TaskExecutor applicationTaskExecutor;
 
     /**
      * Returns all enabled technical screeners with index, name, and type.
@@ -129,16 +130,13 @@ public class ScreenerController {
         Map<String, Object> requestParams = executionRequestMapper.buildScreenerRequestParams(request);
         Long customResultId = request.getCustomResultId();
 
-        CompletableFuture.runAsync(() -> {
-            executionService.startGlobalExecution("Custom Screener: " + screenerConfig.getName());
+        submitExecution("Custom Screener: " + screenerConfig.getName(), () -> {
             try {
                 screenerExecutionService.executeCustomScreener(screenerConfig, requestParams, customResultId);
             } catch (Exception e) {
                 log.error("Custom screener execution failed", e);
                 executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
                         String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
-            } finally {
-                executionService.finishGlobalExecution();
             }
         });
 
@@ -181,22 +179,23 @@ public class ScreenerController {
 
         log.info("REST: Batch custom screener execution started for {} screeners", configs.size());
 
-        CompletableFuture.runAsync(() -> {
-            executionService.startGlobalExecution("Custom Screener Batch (1 of " + configs.size() + ")");
+        submitExecution("Custom Screener Batch (1 of " + configs.size() + ")", () -> {
             try {
                 screenerExecutionService.executeCustomScreeners(configs, requestParamsList, customResultIds);
             } catch (Exception e) {
                 log.error("Custom screener batch execution failed", e);
                 executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
                         String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
-            } finally {
-                executionService.finishGlobalExecution();
             }
         });
 
         return ResponseEntity.ok(Map.of(
                 "status", "started",
                 "message", "Custom screener batch execution started for " + configs.size() + " screeners"));
+    }
+
+    private void submitExecution(String initialTask, Runnable task) {
+        AsyncExecutionHelper.submitExecution(applicationTaskExecutor, executionService, initialTask, task);
     }
 
     /**

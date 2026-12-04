@@ -14,7 +14,6 @@ import com.hemasundar.options.strategies.AbstractTradingStrategy;
 import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.pojos.Securities;
 import com.hemasundar.technical.TechnicalScreener;
-import com.hemasundar.utils.EarningsCacheManager;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SchwabApiExecutor;
@@ -84,7 +83,6 @@ public class StrategyExecutionServiceTest {
     public void setUp() {
         MockitoAnnotations.openMocks(this);
         when(supabaseService.getMinIVRecords()).thenReturn(20);
-        com.hemasundar.utils.EarningsCacheManager.setCacheValidityDays(5);
         // Explicit initialization to ensure all mocks are correctly injected into final fields
         strategyExecutionService = new StrategyExecutionService(
                 supabaseService,
@@ -569,5 +567,16 @@ public class StrategyExecutionServiceTest {
         ExecutionResult res = strategyExecutionService.executeCustomStrategy(config, 77L);
         assertNotNull(res);
         assertFalse(strategyExecutionService.getAlerts().isEmpty());
+    }
+
+    @Test
+    public void testTryStartGlobalExecution_AtomicAcquireAndReject() {
+        assertTrue(strategyExecutionService.tryStartGlobalExecution("First Task"));
+        assertTrue(strategyExecutionService.isExecutionRunning());
+        assertFalse(strategyExecutionService.tryStartGlobalExecution("Concurrent Task"));
+
+        strategyExecutionService.finishGlobalExecution();
+        assertFalse(strategyExecutionService.isExecutionRunning());
+        assertTrue(strategyExecutionService.tryStartGlobalExecution("Second Task"));
     }
 }

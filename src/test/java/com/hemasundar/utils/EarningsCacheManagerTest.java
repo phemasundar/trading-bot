@@ -2,57 +2,49 @@ package com.hemasundar.utils;
 
 import com.hemasundar.pojos.EarningsCache;
 import com.hemasundar.pojos.EarningsCalendarResponse;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
-import org.testng.annotations.AfterClass;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.BeforeMethod;
+import java.util.stream.Stream;
 
-import static org.testng.Assert.*;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertTrue;
 
 public class EarningsCacheManagerTest {
 
-    private String originalLastUpdated;
+    private Path tempDir;
+    private Path cacheFile;
+    private EarningsCacheManager manager;
 
-    @BeforeClass
-    public void snapshotCacheState() {
-        EarningsCacheManager.setCacheValidityDays(5);
-        if (EarningsCacheManager.getEarningsCache() != null) {
-            originalLastUpdated = EarningsCacheManager.getEarningsCache().getLastUpdated();
-        }
-    }
-
-    /**
-     * Resets test-specific ticker entries before each test execution to ensure test isolation.
-     */
     @BeforeMethod
-    public void cleanupTestTickers() {
-        EarningsCacheManager.setCacheValidityDays(5);
-        if (EarningsCacheManager.getEarningsCache() != null && EarningsCacheManager.getEarningsCache().getCache() != null) {
-            EarningsCacheManager.getEarningsCache().getCache().remove("TEST_TICKER");
-            EarningsCacheManager.getEarningsCache().getCache().remove("STALE_TICKER");
-            EarningsCacheManager.getEarningsCache().getCache().remove("META_TEST");
-        }
+    public void setUp() throws IOException {
+        tempDir = Files.createTempDirectory("earnings-cache-test");
+        cacheFile = tempDir.resolve("earnings_cache.json");
+        manager = new EarningsCacheManager(5, cacheFile, false);
     }
 
-    @AfterClass
-    public void restoreCacheState() throws Exception {
-        EarningsCache cache = EarningsCacheManager.getEarningsCache();
-        if (cache != null) {
-            cache.setLastUpdated(originalLastUpdated);
-            if (cache.getCache() != null) {
-                cache.getCache().remove("TEST_TICKER");
-                cache.getCache().remove("STALE_TICKER");
-                cache.getCache().remove("META_TEST");
+    @AfterMethod
+    public void tearDown() throws IOException {
+        if (tempDir != null && Files.exists(tempDir)) {
+            try (Stream<Path> walk = Files.walk(tempDir)) {
+                walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException ignored) {
+                    }
+                });
             }
-            Method saveMethod = EarningsCacheManager.class.getDeclaredMethod("saveCache");
-            saveMethod.setAccessible(true);
-            saveMethod.invoke(null);
         }
     }
 
@@ -63,60 +55,45 @@ public class EarningsCacheManagerTest {
         event.setSymbol(symbol);
         event.setDate(LocalDate.now().plusDays(5));
 
-        List<EarningsCalendarResponse.EarningCalendar> earnings = Collections.singletonList(event);
+        manager.updateCache(symbol, Collections.singletonList(event));
 
-        // Update cache
-        EarningsCacheManager.updateCache(symbol, earnings);
-
-        // Retrieve from cache
-        List<EarningsCalendarResponse.EarningCalendar> cached = EarningsCacheManager.getEarningsFromCache(symbol, LocalDate.now().plusDays(10));
+        List<EarningsCalendarResponse.EarningCalendar> cached = manager.getEarningsFromCache(
+                symbol, LocalDate.now().plusDays(10));
 
         assertNotNull(cached);
         assertEquals(cached.size(), 1);
         assertEquals(cached.get(0).getSymbol(), symbol);
+        assertTrue(Files.exists(cacheFile), "Cache updates should persist to isolated JSON file");
+
+        EarningsCacheManager reloaded = new EarningsCacheManager(5, cacheFile, false);
+        assertNotNull(reloaded.getEarningsFromCache(symbol, LocalDate.now().plusDays(10)));
     }
 
     @Test
-    public void testGetFromCache_FreshAt5Days_StaleAt6Days() throws Exception {
+    public void testGetFromCache_FreshAt5Days_StaleAt6Days() {
         String symbol = "STALE_TICKER";
+        EarningsCache cache = manager.getEarningsCache();
 
-        Field field = EarningsCacheManager.class.getDeclaredField("earningsCache");
-        field.setAccessible(true);
-        EarningsCache cache = (EarningsCache) field.get(null);
-        if (cache == null) {
-            cache = EarningsCache.builder().build();
-            field.set(null, cache);
-        }
-
-        // 5 days old -> valid (<= 5 days)
         EarningsCache.CacheEntry validEntry = EarningsCache.CacheEntry.builder()
                 .lastFetched(LocalDate.now().minusDays(5).toString())
                 .earnings(Collections.emptyList())
                 .build();
         cache.getCache().put(symbol, validEntry);
-        assertNotNull(EarningsCacheManager.getEarningsFromCache(symbol, LocalDate.now()));
+        assertNotNull(manager.getEarningsFromCache(symbol, LocalDate.now()));
 
-        // 6 days old -> stale (> 5 days)
         EarningsCache.CacheEntry staleEntry = EarningsCache.CacheEntry.builder()
                 .lastFetched(LocalDate.now().minusDays(6).toString())
                 .earnings(Collections.emptyList())
                 .build();
         cache.getCache().put(symbol, staleEntry);
-        assertNull(EarningsCacheManager.getEarningsFromCache(symbol, LocalDate.now()));
+        assertNull(manager.getEarningsFromCache(symbol, LocalDate.now()));
 
-        // When cache validity days configured to 10 days, 6-day-old entry becomes valid
-        int originalValidity = EarningsCacheManager.getCacheValidityDays();
-        try {
-            EarningsCacheManager.setCacheValidityDays(10);
-            assertNotNull(EarningsCacheManager.getEarningsFromCache(symbol, LocalDate.now()));
+        manager.setCacheValidityDays(10);
+        assertNotNull(manager.getEarningsFromCache(symbol, LocalDate.now()));
 
-            // When configured to 3 days, 5-day-old entry becomes stale
-            EarningsCacheManager.setCacheValidityDays(3);
-            cache.getCache().put(symbol, validEntry);
-            assertNull(EarningsCacheManager.getEarningsFromCache(symbol, LocalDate.now()));
-        } finally {
-            EarningsCacheManager.setCacheValidityDays(originalValidity);
-        }
+        manager.setCacheValidityDays(3);
+        cache.getCache().put(symbol, validEntry);
+        assertNull(manager.getEarningsFromCache(symbol, LocalDate.now()));
     }
 
     @Test
@@ -134,52 +111,42 @@ public class EarningsCacheManagerTest {
         staleFutureEvent.setSymbol(symbol);
         staleFutureEvent.setDate(staleFutureDate);
 
-        // Seed existing cache with 1 past event and 1 stale future event
-        try {
-            Field field = EarningsCacheManager.class.getDeclaredField("earningsCache");
-            field.setAccessible(true);
-            EarningsCache cache = (EarningsCache) field.get(null);
-            if (cache == null) {
-                cache = EarningsCache.builder().build();
-                field.set(null, cache);
-            }
-            cache.getCache().put(symbol, EarningsCache.CacheEntry.builder()
-                    .lastFetched(LocalDate.now().minusDays(10).toString())
-                    .earnings(List.of(pastEvent, staleFutureEvent))
-                    .build());
-        } catch (Exception e) {
-            fail("Failed to seed cache via reflection: " + e.getMessage());
-        }
+        manager.getEarningsCache().getCache().put(symbol, EarningsCache.CacheEntry.builder()
+                .lastFetched(LocalDate.now().minusDays(10).toString())
+                .earnings(List.of(pastEvent, staleFutureEvent))
+                .build());
 
-        // Now update cache with fresh forward-only future event
         EarningsCalendarResponse.EarningCalendar freshFutureEvent = new EarningsCalendarResponse.EarningCalendar();
         freshFutureEvent.setSymbol(symbol);
         freshFutureEvent.setDate(newFutureDate);
 
-        EarningsCacheManager.updateCache(symbol, List.of(freshFutureEvent));
+        manager.updateCache(symbol, List.of(freshFutureEvent));
 
-        List<EarningsCalendarResponse.EarningCalendar> updated = EarningsCacheManager.getEarningsFromCache(symbol, LocalDate.now().plusDays(120));
+        List<EarningsCalendarResponse.EarningCalendar> updated = manager.getEarningsFromCache(
+                symbol, LocalDate.now().plusDays(120));
         assertNotNull(updated);
         assertEquals(updated.size(), 2);
         assertEquals(updated.get(0).getDate(), pastDate, "Historical past earnings should be preserved");
         assertEquals(updated.get(1).getDate(), newFutureDate, "Stale future earnings should be replaced by fresh future earnings");
-        assertTrue(EarningsCacheManager.getEarningsCache().getCache().get(symbol).getLastFetched().contains("T"),
+        assertTrue(manager.getEarningsCache().getCache().get(symbol).getLastFetched().contains("T"),
                 "lastFetched should store full ISO offset timestamp in America/Chicago");
-
-        // Clean up test symbols from runtime cache
-        EarningsCacheManager.getEarningsCache().getCache().remove("TEST_TICKER");
-        EarningsCacheManager.getEarningsCache().getCache().remove("STALE_TICKER");
-        EarningsCacheManager.getEarningsCache().getCache().remove("META_TEST");
     }
 
     @Test(expectedExceptions = IllegalStateException.class)
     public void testGetEarningsFromCache_ThrowsWhenNotConfigured() {
-        int original = EarningsCacheManager.getCacheValidityDays();
-        try {
-            EarningsCacheManager.setCacheValidityDays(0);
-            EarningsCacheManager.getEarningsFromCache("TEST_TICKER", LocalDate.now());
-        } finally {
-            EarningsCacheManager.setCacheValidityDays(original);
-        }
+        manager.setCacheValidityDays(0);
+        manager.getEarningsFromCache("TEST_TICKER", LocalDate.now());
+    }
+
+    @Test
+    public void testLoadCache_NormalizesGooglAndBackfillsLastUpdated() throws IOException {
+        Files.writeString(cacheFile, "{\"cache\":{\"GOOG\":{\"lastFetched\":\"2026-12-01\",\"earnings\":[]},\"GOOGL\":{\"lastFetched\":\"2026-12-01\",\"earnings\":[]}}}");
+
+        EarningsCacheManager loaded = new EarningsCacheManager(5, cacheFile, false);
+
+        assertNotNull(loaded.getEarningsCache());
+        assertNotNull(loaded.getEarningsCache().getLastUpdated());
+        assertFalse(loaded.getEarningsCache().getCache().containsKey("GOOGL"));
+        assertTrue(loaded.getEarningsCache().getCache().containsKey("GOOG"));
     }
 }

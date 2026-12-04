@@ -79,14 +79,48 @@ public class ExecutionStateTracker {
         notifyStateChanged();
     }
 
+    /**
+     * Atomically acquires the global execution lock and initializes execution metadata.
+     *
+     * @param initialTask initial task label displayed to clients
+     * @return {@code true} if the lock was acquired, {@code false} if an execution is already running
+     */
+    public boolean tryStartGlobalExecution(String initialTask) {
+        return tryStartGlobalExecution(initialTask, null);
+    }
+
+    /**
+     * Atomically acquires the global execution lock, resets metadata, invokes an optional setup callback
+     * before publishing state changes, and notifies listeners.
+     *
+     * @param initialTask initial task label displayed to clients
+     * @param onAcquired  optional callback run synchronously after acquiring the lock
+     * @return {@code true} if the lock was acquired, {@code false} if an execution is already running
+     */
+    public boolean tryStartGlobalExecution(String initialTask, Runnable onAcquired) {
+        if (!executionRunning.compareAndSet(false, true)) {
+            return false;
+        }
+        resetExecutionMetadata(initialTask);
+        if (onAcquired != null) {
+            onAcquired.run();
+        }
+        notifyStateChanged();
+        return true;
+    }
+
     /** Resets transient cancellation/auth flags and marks a new execution as started. */
     public void startGlobalExecution(String initialTask) {
         executionRunning.set(true);
+        resetExecutionMetadata(initialTask);
+        notifyStateChanged();
+    }
+
+    private void resetExecutionMetadata(String initialTask) {
         cancellationRequested.set(false);
         authFailed.set(false);
         executionStartTimeMs = System.currentTimeMillis();
         currentExecutionTask.set(initialTask != null ? initialTask : "");
-        notifyStateChanged();
     }
 
     /** Marks the active execution complete and resets cancellation and task status. */

@@ -177,6 +177,21 @@ public class StrategyExecutionService {
         executionStateTracker.setCurrentExecutionTask(task);
     }
 
+    /**
+     * Atomically acquires the global execution lock, clearing stale alerts and filter logs.
+     *
+     * @param initialTask initial task description
+     * @return {@code true} if execution started, {@code false} if another execution is already running
+     */
+    public boolean tryStartGlobalExecution(String initialTask) {
+        return executionStateTracker.tryStartGlobalExecution(initialTask, () -> {
+            synchronized (alertGroups) {
+                alertGroups.clear();
+            }
+            filterLogStore.clear();
+        });
+    }
+
     public void startGlobalExecution(String initialTask) {
         synchronized (alertGroups) {
             alertGroups.clear();
@@ -377,8 +392,15 @@ public class StrategyExecutionService {
         String initialTask = configs.size() > 1
                 ? String.format("Custom Strategy: %s (1 of %d)", configs.get(0).getName(), configs.size())
                 : configs.get(0).getName();
-        startGlobalExecution(initialTask);
-        long startTime = executionStateTracker.getExecutionStartTimeMs();
+        boolean ownsLifecycle = !isExecutionRunning();
+        if (ownsLifecycle) {
+            startGlobalExecution(initialTask);
+        } else {
+            setCurrentExecutionTask(initialTask);
+        }
+        long startTime = executionStateTracker.getExecutionStartTimeMs() > 0
+                ? executionStateTracker.getExecutionStartTimeMs()
+                : System.currentTimeMillis();
         String executionId = "exec_custom_" + startTime;
 
         try {
@@ -407,7 +429,9 @@ public class StrategyExecutionService {
 
             return executionResult;
         } finally {
-            finishGlobalExecution();
+            if (ownsLifecycle) {
+                finishGlobalExecution();
+            }
         }
     }
 

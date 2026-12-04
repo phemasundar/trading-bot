@@ -90,8 +90,10 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         // Symbol-level IV/HV volatility math expressions (parallel fetch when configured)
         List<MathExpression> ivExpressions = filter != null ? filter.getIvExpressions() : Collections.emptyList();
         if (CollectionUtils.isNotEmpty(ivExpressions)) {
-            CompletableFuture<Double> ivRankFuture = CompletableFuture.supplyAsync(() -> resolveIVRank(symbol));
-            CompletableFuture<Double> ivPercentileFuture = CompletableFuture.supplyAsync(() -> resolveIVPercentile(symbol));
+            CompletableFuture<Double> ivRankFuture = CompletableFuture.supplyAsync(
+                    () -> resolveIVRank(symbol), Thread::startVirtualThread);
+            CompletableFuture<Double> ivPercentileFuture = CompletableFuture.supplyAsync(
+                    () -> resolveIVPercentile(symbol), Thread::startVirtualThread);
             Double ivRank = ivRankFuture.join();
             Double ivPercentile = ivPercentileFuture.join();
 

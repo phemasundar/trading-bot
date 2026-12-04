@@ -6,6 +6,7 @@ import org.testng.annotations.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
@@ -115,5 +116,33 @@ public class SchwabApiExecutorTest {
         assertNotNull(results);
         assertEquals(results.size(), 1);
         assertNull(results.get(0));
+    }
+
+    @Test
+    public void testExecuteParallel_RunsOnVirtualThreadsWithinSemaphoreCap() {
+        List<String> symbols = Arrays.asList("AAPL", "MSFT", "GOOG", "NVDA", "META", "AMZN");
+        AtomicInteger inFlight = new AtomicInteger(0);
+        AtomicInteger maxInFlight = new AtomicInteger(0);
+        AtomicBoolean allVirtual = new AtomicBoolean(true);
+
+        List<String> results = executor.executeParallel(symbols, symbol -> {
+            if (!Thread.currentThread().isVirtual()) {
+                allVirtual.set(false);
+            }
+            int current = inFlight.incrementAndGet();
+            maxInFlight.accumulateAndGet(current, Math::max);
+            try {
+                Thread.sleep(30);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                inFlight.decrementAndGet();
+            }
+            return symbol;
+        });
+
+        assertTrue(allVirtual.get(), "Tasks should execute on virtual threads");
+        assertTrue(maxInFlight.get() <= 2, "Semaphore permit limit should cap concurrency to 2, saw " + maxInFlight.get());
+        assertEquals(results, symbols);
     }
 }
