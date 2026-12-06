@@ -24,6 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,7 +48,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -69,6 +69,8 @@ public class StrategyExecutionController {
     private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final ExecutionRequestMapper executionRequestMapper;
     private final AuthErrorUtils authErrorUtils;
+    private final EarningsCacheManager earningsCacheManager;
+    private final TaskExecutor applicationTaskExecutor;
     private final Optional<IVDataRepository> ivDataRepository;
 
     /**
@@ -171,8 +173,7 @@ public class StrategyExecutionController {
                 : null;
         log.info("REST: Execute strategies with indices: {}, screener indices: {}", indices, screenerIndices);
 
-        CompletableFuture.runAsync(() -> {
-            executionService.startGlobalExecution("Initializing execution...");
+        submitExecution("Initializing execution...", () -> {
             try {
                 if (CollectionUtils.isNotEmpty(indices)) {
                     executionService.executeStrategies(indices);
@@ -186,8 +187,6 @@ public class StrategyExecutionController {
                 log.error("Strategy execution failed", e);
                 executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
                         String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
-            } finally {
-                executionService.finishGlobalExecution();
             }
         });
 
@@ -216,7 +215,8 @@ public class StrategyExecutionController {
         log.info("REST: Custom execute {} on {} securities", displayName, config.getSecurities().size());
 
         Long customResultId = request.getCustomResultId();
-        CompletableFuture.runAsync(() -> {
+        String taskLabel = resolveTaskLabel(config, displayName);
+        submitExecution(taskLabel, () -> {
             try {
                 executionService.executeCustomStrategy(config, customResultId);
             } catch (Throwable t) {
@@ -261,7 +261,11 @@ public class StrategyExecutionController {
 
         log.info("REST: Batch custom execution started for {} strategies", configs.size());
 
-        CompletableFuture.runAsync(() -> {
+        String firstLabel = resolveTaskLabel(configs.get(0), "Custom Strategy");
+        String initialTask = configs.size() > 1
+                ? String.format("Custom Strategy: %s (1 of %d)", firstLabel, configs.size())
+                : firstLabel;
+        submitExecution(initialTask, () -> {
             try {
                 executionService.executeCustomStrategies(configs, customResultIds);
             } catch (Throwable t) {
@@ -442,7 +446,7 @@ public class StrategyExecutionController {
      */
     @GetMapping("/earnings-calendar")
     public ResponseEntity<Map<String, Object>> getEarningsCalendar() {
-        EarningsCache cache = EarningsCacheManager.getEarningsCache();
+        EarningsCache cache = earningsCacheManager.getEarningsCache();
         Map<String, List<Map<String, Object>>> eventsByDate = new TreeMap<>();
         if (cache != null && MapUtils.isNotEmpty(cache.getCache())) {
             Map<String, Map<String, Map<String, Object>>> dateEventsMap = new TreeMap<>();
@@ -517,12 +521,13 @@ public class StrategyExecutionController {
         if (CollectionUtils.isEmpty(symbols)) {
             throw new IllegalArgumentException("No securities found in predefined YAML files");
         }
-        CompletableFuture.runAsync(() -> {
-            executionService.startGlobalExecution("Refreshing Earnings...");
+        submitExecution("Refreshing Earnings...", () -> {
             try {
                 executionService.pullEarningsForSymbols(symbols, true);
-            } finally {
-                executionService.finishGlobalExecution();
+            } catch (Exception e) {
+                log.error("Earnings refresh failed", e);
+                executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
+                        String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
             }
         });
         return ResponseEntity.ok(Map.of(
@@ -530,6 +535,17 @@ public class StrategyExecutionController {
                 "refreshing", true,
                 "totalSymbols", symbols.size(),
                 "message", "Started refreshing earnings for " + symbols.size() + " stocks"));
+    }
+
+    private String resolveTaskLabel(OptionsConfig config, String fallback) {
+        if (config != null && config.getStrategy() != null) {
+            return config.getName();
+        }
+        return config != null && StringUtils.isNotBlank(config.getAlias()) ? config.getAlias() : fallback;
+    }
+
+    private void submitExecution(String initialTask, Runnable task) {
+        AsyncExecutionHelper.submitExecution(applicationTaskExecutor, executionService, initialTask, task);
     }
 
     private void ensureNotRunning() {

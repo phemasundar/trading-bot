@@ -21,12 +21,10 @@ webpack.generated.js
 vite.generated.ts
 
 # Local Secrets & Overrides
-application-local.properties
-application-secret.properties
+**/application-local.properties
+**/application-secret.properties
 .env
 .env.*
-src/main/resources/application.properties
-application.properties
 
 # Playwright
 test-results/

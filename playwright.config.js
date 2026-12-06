@@ -13,7 +13,7 @@ module.exports = defineConfig({
         bypassCSP: true
     },
     webServer: process.env.BASE_URL ? undefined : {
-        command: `mvn spring-boot:run -Dspring-boot.run.arguments="--server.port=${e2ePort} --supabase.url= --telegram.enabled=false"`,
+        command: `mvn spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=e2e --server.port=${e2ePort} --supabase.url= --telegram.enabled=false"`,
         url: `${defaultBaseUrl}/login.html`,
         reuseExistingServer: !process.env.CI && !process.env.E2E_PORT,
         timeout: 120_000

@@ -10,33 +10,27 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Shared thread pool for parallel Schwab API calls.
+ * Shared virtual-thread executor for parallel Schwab API calls with semaphore-bounded concurrency.
  *
- * <p>Wraps a bounded {@link ExecutorService} and provides a simple
- * {@link #executeParallel} method that submits one task per symbol,
- * waits for all to complete, and returns results in the original symbol order.
+ * <p>Executes one virtual thread per symbol while capping in-flight concurrent requests via a
+ * {@link Semaphore}, waits for all to complete, and returns results in the original symbol order.
  *
  * <h3>Rate-limit safety</h3>
  * The Schwab Market Data API allows 120 requests/minute (~2 req/sec).
  * Each {@code getOptionChain} call takes 1–3 s on average, so with
  * {@code parallel-threads=8} we sustain at most 8 concurrent requests;
- * the natural blocking of slow calls (e.g. QQQ ≈ 33 s) acts as
- * organic throttling. A hard semaphore is not needed at this thread count.
- *
- * <h3>Auth failure propagation</h3>
- * Tasks check the supplied {@code authFailed} flag before starting.
- * The first 401 completes its future with {@code null}; callers must
- * filter out nulls and surface the error through the normal alert path.
+ * blocking I/O and 429 pauses park virtual threads rather than platform carrier threads.
  *
  * <h3>Configuration</h3>
  * <pre>
- *   schwab.api.parallel-threads=8          # number of concurrent API threads
+ *   schwab.api.parallel-threads=8          # max concurrent API permits
  *   schwab.api.rate-limit-pause-ms=60000   # pause on 429 before single retry
  * </pre>
  */
@@ -45,20 +39,19 @@ import java.util.function.Supplier;
 public class SchwabApiExecutor {
 
     private final ExecutorService executor;
+    private final Semaphore concurrencyLimiter;
     private final long rateLimitPauseMs;
 
     public SchwabApiExecutor(
             @Value("${schwab.api.parallel-threads:8}") int parallelThreads,
             @Value("${schwab.api.rate-limit-pause-ms:60000}") long rateLimitPauseMs) {
-        this.executor = Executors.newFixedThreadPool(parallelThreads,
-                r -> {
-                    Thread t = new Thread(r, "schwab-api-pool");
-                    t.setDaemon(true);
-                    return t;
-                });
+        int permits = Math.max(1, parallelThreads);
+        this.concurrencyLimiter = new Semaphore(permits);
+        this.executor = Executors.newThreadPerTaskExecutor(
+                Thread.ofVirtual().name("schwab-vt-", 0).factory());
         this.rateLimitPauseMs = rateLimitPauseMs;
-        log.info("SchwabApiExecutor initialised with {} threads, rate-limit pause {}ms",
-                parallelThreads, rateLimitPauseMs);
+        log.info("SchwabApiExecutor initialised with virtual threads (max concurrent={}), rate-limit pause {}ms",
+                permits, rateLimitPauseMs);
     }
 
     /**
@@ -81,7 +74,7 @@ public class SchwabApiExecutor {
 
         for (String symbol : symbols) {
             futures.add(CompletableFuture.supplyAsync(
-                    () -> invokeWithRetry(symbol, apiCall), executor));
+                    () -> executePermittedWithRetry(symbol, apiCall), executor));
         }
 
         List<T> results = new ArrayList<>(symbols.size());
@@ -122,6 +115,20 @@ public class SchwabApiExecutor {
                 return apiCall.get();
             }
             throw e;
+        }
+    }
+
+    private <T> T executePermittedWithRetry(String symbol, Function<String, T> apiCall) {
+        try {
+            concurrencyLimiter.acquire();
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted waiting for Schwab API permit", ie);
+        }
+        try {
+            return invokeWithRetry(symbol, apiCall);
+        } finally {
+            concurrencyLimiter.release();
         }
     }
 

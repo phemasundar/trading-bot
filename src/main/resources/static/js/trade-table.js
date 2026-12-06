@@ -539,9 +539,13 @@ function formatExpectedMoveDetail(trade) {
     return reason ? `${line}\nEM tier selection notes: ${reason}` : line;
 }
 
+let _tradeRowClicksDoc = null;
+
 function initTradeRowClicks() {
+    if (typeof document === 'undefined' || _tradeRowClicksDoc === document) return;
+    _tradeRowClicksDoc = document;
     document.addEventListener('click', (e) => {
-        const row = e.target.closest('.trade-row');
+        const row = e.target && e.target.closest ? e.target.closest('.trade-row') : null;
         if (!row) return;
 
         const existing = document.querySelector('.trade-detail-panel');
@@ -706,10 +710,15 @@ function showTradeHistoryModal(cardId, tradeRaw, event) {
 }
 
 if (typeof document !== 'undefined') {
-    document.addEventListener('DOMContentLoaded', () => {
+    const bootTradeTableUi = () => {
         initTradeRowClicks();
         initResultsFilterBars();
-    });
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootTradeTableUi);
+    } else {
+        bootTradeTableUi();
+    }
 }
 
 registerActions({

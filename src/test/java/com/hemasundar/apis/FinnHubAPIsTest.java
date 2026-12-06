@@ -5,7 +5,6 @@ import com.hemasundar.pojos.EarningsCalendarResponse;
 import com.hemasundar.utils.ApiErrorHandler;
 import com.hemasundar.utils.EarningsCacheManager;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -22,7 +21,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -44,6 +42,9 @@ public class FinnHubAPIsTest {
     @Mock
     private ApiErrorHandler mockApiErrorHandler;
 
+    @Mock
+    private EarningsCacheManager mockEarningsCacheManager;
+
     private MockRestServiceServer mockServer;
     private FinnHubAPIs apis;
 
@@ -54,91 +55,81 @@ public class FinnHubAPIsTest {
 
         RestClient.Builder builder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(builder).build();
-        apis = new FinnHubAPIs(mockConfig, mockApiErrorHandler, builder);
+        apis = new FinnHubAPIs(mockConfig, mockApiErrorHandler, mockEarningsCacheManager, builder);
     }
 
     @Test
     public void testGetEarningsByTicker_CacheHit() {
-        try (MockedStatic<EarningsCacheManager> mockedCacheManager = mockStatic(EarningsCacheManager.class)) {
-            EarningsCalendarResponse.EarningCalendar earning = new EarningsCalendarResponse.EarningCalendar();
-            earning.setSymbol("AAPL");
-            earning.setDate(LocalDate.now().plusDays(1));
+        EarningsCalendarResponse.EarningCalendar earning = new EarningsCalendarResponse.EarningCalendar();
+        earning.setSymbol("AAPL");
+        earning.setDate(LocalDate.now().plusDays(1));
 
-            mockedCacheManager.when(() -> EarningsCacheManager.getEarningsFromCache(anyString(), any()))
-                    .thenReturn(Collections.singletonList(earning));
+        when(mockEarningsCacheManager.getEarningsFromCache(anyString(), any()))
+                .thenReturn(Collections.singletonList(earning));
 
-            EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
+        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
 
-            assertNotNull(response);
-            assertEquals(response.getEarningsCalendar().size(), 1);
-        }
+        assertNotNull(response);
+        assertEquals(response.getEarningsCalendar().size(), 1);
     }
 
     @Test
     public void testGetEarningsByTicker_FreshFetch() {
-        try (MockedStatic<EarningsCacheManager> mockedCacheManager = mockStatic(EarningsCacheManager.class)) {
-            mockedCacheManager.when(() -> EarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
+        when(mockEarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
 
-            LocalDate futureDate = LocalDate.now().plusDays(5);
-            mockServer.expect(requestTo(containsString("/calendar/earnings")))
-                    .andExpect(method(HttpMethod.GET))
-                    .andExpect(queryParam("symbol", "AAPL"))
-                    .andExpect(queryParam("token", "test-key"))
-                    .andRespond(withSuccess(
-                            "{\"earningsCalendar\": [{\"symbol\": \"AAPL\", \"date\": \"" + futureDate + "\"}]}",
-                            MediaType.APPLICATION_JSON));
+        LocalDate futureDate = LocalDate.now().plusDays(5);
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(queryParam("symbol", "AAPL"))
+                .andExpect(queryParam("token", "test-key"))
+                .andRespond(withSuccess(
+                        "{\"earningsCalendar\": [{\"symbol\": \"AAPL\", \"date\": \"" + futureDate + "\"}]}",
+                        MediaType.APPLICATION_JSON));
 
-            EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
+        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
 
-            assertNotNull(response);
-            assertEquals(response.getEarningsCalendar().size(), 1);
-            assertEquals(response.getEarningsCalendar().get(0).getDate(), futureDate);
-            mockedCacheManager.verify(() -> EarningsCacheManager.updateCache(eq("AAPL"), any()), times(1));
-            mockServer.verify();
-        }
+        assertNotNull(response);
+        assertEquals(response.getEarningsCalendar().size(), 1);
+        assertEquals(response.getEarningsCalendar().get(0).getDate(), futureDate);
+        verify(mockEarningsCacheManager, times(1)).updateCache(eq("AAPL"), any());
+        mockServer.verify();
     }
 
     @Test
     public void testGetEarningsByTicker_ForceRefresh_BypassesCache() {
-        try (MockedStatic<EarningsCacheManager> mockedCacheManager = mockStatic(EarningsCacheManager.class)) {
-            LocalDate futureDate = LocalDate.now().plusDays(15);
-            mockServer.expect(requestTo(containsString("/calendar/earnings")))
-                    .andExpect(method(HttpMethod.GET))
-                    .andRespond(withSuccess(
-                            "{\"earningsCalendar\": [{\"symbol\": \"AAPL\", \"date\": \"" + futureDate + "\"}]}",
-                            MediaType.APPLICATION_JSON));
+        LocalDate futureDate = LocalDate.now().plusDays(15);
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(
+                        "{\"earningsCalendar\": [{\"symbol\": \"AAPL\", \"date\": \"" + futureDate + "\"}]}",
+                        MediaType.APPLICATION_JSON));
 
-            EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(30), true);
+        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(30), true);
 
-            assertNotNull(response);
-            assertEquals(response.getEarningsCalendar().size(), 1);
-            mockedCacheManager.verify(() -> EarningsCacheManager.getEarningsFromCache(anyString(), any()), never());
-            mockedCacheManager.verify(() -> EarningsCacheManager.updateCache(eq("AAPL"), any()), times(1));
-            mockServer.verify();
-        }
+        assertNotNull(response);
+        assertEquals(response.getEarningsCalendar().size(), 1);
+        verify(mockEarningsCacheManager, never()).getEarningsFromCache(anyString(), any());
+        verify(mockEarningsCacheManager, times(1)).updateCache(eq("AAPL"), any());
+        mockServer.verify();
     }
 
     @Test
     public void testGetEarningsByTicker_400ReturnsEmpty() {
-        try (MockedStatic<EarningsCacheManager> mockedCacheManager = mockStatic(EarningsCacheManager.class)) {
-            mockedCacheManager.when(() -> EarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
-            mockServer.expect(requestTo(containsString("/calendar/earnings")))
-                    .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("bad symbol"));
+        when(mockEarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("bad symbol"));
 
-            EarningsCalendarResponse response = apis.getEarningsByTicker("INVALID", LocalDate.now().plusDays(10));
-            assertTrue(response.getEarningsCalendar().isEmpty());
-            verify(mockApiErrorHandler).handle400Error("FinnHub Earnings API", "INVALID", "bad symbol");
-        }
+        EarningsCalendarResponse response = apis.getEarningsByTicker("INVALID", LocalDate.now().plusDays(10));
+        assertTrue(response.getEarningsCalendar().isEmpty());
+        verify(mockApiErrorHandler).handle400Error("FinnHub Earnings API", "INVALID", "bad symbol");
     }
 
     @Test(expectedExceptions = RuntimeException.class)
     public void testGetEarningsByTicker_Failure() {
-        try (MockedStatic<EarningsCacheManager> mockedCacheManager = mockStatic(EarningsCacheManager.class)) {
-            mockedCacheManager.when(() -> EarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
-            mockServer.expect(requestTo(containsString("/calendar/earnings")))
-                    .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal Server Error"));
+        when(mockEarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal Server Error"));
 
-            apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
-        }
+        apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
     }
 }
