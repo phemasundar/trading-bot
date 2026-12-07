@@ -3,8 +3,8 @@ package com.hemasundar.config;
 import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.services.StrategyExecutionService;
+import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.services.supabase.IVDataRepository;
-import com.hemasundar.utils.EarningsCacheManager;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.boot.ApplicationArguments;
@@ -26,7 +26,7 @@ public class ApplicationConfigValidatorTest {
     private StrategyExecutionService executionService;
 
     @Mock
-    private EarningsCacheManager earningsCacheManager;
+    private EarningsRepository earningsRepository;
 
     @Mock
     private ApplicationArguments applicationArguments;
@@ -37,12 +37,12 @@ public class ApplicationConfigValidatorTest {
     public void setup() {
         MockitoAnnotations.openMocks(this);
         validator = new ApplicationConfigValidator(
-                Optional.of(ivDataRepository), executionService, earningsCacheManager);
+                Optional.of(ivDataRepository), executionService, earningsRepository);
     }
 
     @Test
     public void testValidateConfig_AllValid() {
-        when(earningsCacheManager.getCacheValidityDays()).thenReturn(5);
+        when(earningsRepository.getCacheValidityDays()).thenReturn(5);
         when(ivDataRepository.getMinIVRecords()).thenReturn(20);
 
         List<String> errors = validator.validateConfig();
@@ -53,7 +53,7 @@ public class ApplicationConfigValidatorTest {
 
     @Test
     public void testValidateConfig_EarningsValidityMissing() {
-        when(earningsCacheManager.getCacheValidityDays()).thenReturn(0);
+        when(earningsRepository.getCacheValidityDays()).thenReturn(0);
         when(ivDataRepository.getMinIVRecords()).thenReturn(20);
 
         List<String> errors = validator.validateConfig();
@@ -68,7 +68,7 @@ public class ApplicationConfigValidatorTest {
 
     @Test
     public void testValidateConfig_IVMinRecordsMissing() {
-        when(earningsCacheManager.getCacheValidityDays()).thenReturn(5);
+        when(earningsRepository.getCacheValidityDays()).thenReturn(5);
         when(ivDataRepository.getMinIVRecords()).thenReturn(0);
 
         List<String> errors = validator.validateConfig();
@@ -83,7 +83,7 @@ public class ApplicationConfigValidatorTest {
 
     @Test
     public void testValidateConfig_BothMissing() {
-        when(earningsCacheManager.getCacheValidityDays()).thenReturn(0);
+        when(earningsRepository.getCacheValidityDays()).thenReturn(0);
         when(ivDataRepository.getMinIVRecords()).thenReturn(0);
 
         List<String> errors = validator.validateConfig();
@@ -103,7 +103,7 @@ public class ApplicationConfigValidatorTest {
 
     @Test
     public void testRun_DelegatesToValidateConfig() {
-        when(earningsCacheManager.getCacheValidityDays()).thenReturn(5);
+        when(earningsRepository.getCacheValidityDays()).thenReturn(5);
         when(ivDataRepository.getMinIVRecords()).thenReturn(20);
 
         validator.run(applicationArguments);
@@ -113,9 +113,9 @@ public class ApplicationConfigValidatorTest {
 
     @Test
     public void testValidateConfig_NoSupabaseRepository() {
-        when(earningsCacheManager.getCacheValidityDays()).thenReturn(5);
+        when(earningsRepository.getCacheValidityDays()).thenReturn(5);
         ApplicationConfigValidator noSupabaseValidator = new ApplicationConfigValidator(
-                Optional.empty(), executionService, earningsCacheManager);
+                Optional.empty(), executionService, earningsRepository);
 
         List<String> errors = noSupabaseValidator.validateConfig();
 

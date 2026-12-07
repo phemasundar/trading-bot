@@ -12,7 +12,7 @@ Across the project, volatility and Expected Move calculations combine **four dis
 1. **Live Schwab Option Chain Quotes** (`OptionChainCache.java` / `OptionChainResponse.java`) — per-strike Call/Put bid/ask quotes, per-contract Greeks & IV (`OptionData.volatility`), and chain-wide smoothed underlying IV (`OptionChainResponse.volatility`).
 2. **Live Schwab Equity Quotes** (`QuotesCache.java`) — live underlying `bid`, `ask`, `mark`, `lastPrice`, and `closePrice`.
 3. **Saved 1-Year Constant-Maturity 30-Day ATM IV** (`IVDataCollector.java` $\rightarrow$ `public.iv_data` $\rightarrow$ `IVDataRepository.java`) — variance-interpolated $\sigma_{30}$ (`currentIV`), `ivRank`, and `ivPercentile` preloaded per micro-batch via PostgreSQL RPC `get_iv_stats_bulk`.
-4. **Corporate Earnings Horizon** (`EarningsDataResolver.java`) — `DAYS_TO_NEXT_EARNINGS` from FinnHub / `earnings_cache.json`.
+4. **Corporate Earnings Horizon** (`EarningsDataResolver.java`) — `DAYS_TO_NEXT_EARNINGS` from FinnHub / Supabase `public.earnings_events` (`EarningsRepository`).
 
 ```mermaid
 flowchart TD
@@ -21,7 +21,7 @@ flowchart TD
         SchwabQuote["Schwab Quotes API<br>(QuotesCache Live Bid/Ask/Mark)"]
         IVJob["Daily IV_DATA Job<br>(IVDataCollector 30-Day Variance Interpolation)"]
         SupabaseIV[("Supabase public.iv_data<br>get_iv_stats_bulk RPC (>= 20 rows)")]
-        Earnings["FinnHub / earnings_cache.json<br>(DAYS_TO_NEXT_EARNINGS)"]
+        Earnings["FinnHub / public.earnings_events<br>(DAYS_TO_NEXT_EARNINGS)"]
         IVJob --> SupabaseIV
     end
 
@@ -312,7 +312,7 @@ Configured in `strategies-config.yml`:
      - `OptionChainCache` (single Schwab option chain fetch per unique symbol)
      - `QuotesCache` (single bulk Schwab quotes request per micro-batch)
      - `IVDataRepository.ivStatsCache` via `supabaseService.preloadIVStats(microBatch)` (single PostgREST RPC `get_iv_stats_bulk` call per micro-batch, including negative-cache entries for `< 20`-row symbols)
-     - `earnings_cache.json` via upfront `finnHubAPIs.getEarningsByTicker(...)` in `AbstractTradingStrategy.findTrades()`
+     - `EarningsRepository` Caffeine cache (hydrated from Supabase `public.earnings_events`) via upfront `finnHubAPIs.getEarningsByTicker(...)` in `AbstractTradingStrategy.findTrades()`
 2. **Per-`(Symbol, ExpiryDate)` Memoization**:
    - `OptionChainResponse.java` holds a `@JsonIgnore` transient `ConcurrentHashMap<String, ExpectedMoveResult> expectedMoveCache` accessed via `computeIfAbsentExpectedMove(expiryDate, loader)`.
    - Because Expected Move is a property of `(symbol, expiryDate)` rather than individual strike combinations, even if an Iron Condor evaluates 1,000 candidate 4-leg spreads on `(SPY, 2026-12-18)` across 3 different strategies sharing `OptionChainCache`, `ExpectedMoveCalculator` executes **at most once** for `(SPY, 2026-12-18)` (~microseconds in memory).
