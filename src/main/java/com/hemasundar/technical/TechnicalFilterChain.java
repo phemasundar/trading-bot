@@ -51,13 +51,6 @@ public class TechnicalFilterChain {
         return new TechnicalFilterChain(indicators, conditions);
     }
 
-    /**
-     * Alternative builder pattern for backward compatibility.
-     */
-    public static TechnicalFilterChainBuilder builder() {
-        return new TechnicalFilterChainBuilder();
-    }
-
     private List<TechnicalFilter> buildFilterList(TechnicalIndicators indicators) {
         List<TechnicalFilter> list = new ArrayList<>();
         if (indicators.getRsiFilter() != null) {
@@ -136,56 +129,5 @@ public class TechnicalFilterChain {
             sb.append("    - ").append(filter.getFilterName()).append("\n");
         }
         return sb.toString();
-    }
-
-    /**
-     * Builder class for backward compatibility.
-     */
-    public static class TechnicalFilterChainBuilder {
-        private RSIFilter rsiFilter;
-        private BollingerBandsFilter bollingerFilter;
-        private DollarVolumeFilter dollarVolumeFilter;
-        private RSICondition rsiCondition;
-        private BollingerCondition bollingerCondition;
-
-        public TechnicalFilterChainBuilder withRSI(RSIFilter rsiFilter) {
-            this.rsiFilter = rsiFilter;
-            return this;
-        }
-
-        public TechnicalFilterChainBuilder withBollingerBands(BollingerBandsFilter bbFilter) {
-            this.bollingerFilter = bbFilter;
-            return this;
-        }
-
-        public TechnicalFilterChainBuilder withDollarVolume(DollarVolumeFilter dollarVolumeFilter) {
-            this.dollarVolumeFilter = dollarVolumeFilter;
-            return this;
-        }
-
-        public TechnicalFilterChainBuilder rsiCondition(RSICondition condition) {
-            this.rsiCondition = condition;
-            return this;
-        }
-
-        public TechnicalFilterChainBuilder bollingerCondition(BollingerCondition condition) {
-            this.bollingerCondition = condition;
-            return this;
-        }
-
-        public TechnicalFilterChain build() {
-            TechnicalIndicators indicators = TechnicalIndicators.builder()
-                    .rsiFilter(rsiFilter)
-                    .bollingerFilter(bollingerFilter)
-                    .dollarVolumeFilter(dollarVolumeFilter)
-                    .build();
-
-            TechFilterConditions conditions = TechFilterConditions.builder()
-                    .rsiCondition(rsiCondition)
-                    .bollingerCondition(bollingerCondition)
-                    .build();
-
-            return new TechnicalFilterChain(indicators, conditions);
-        }
     }
 }

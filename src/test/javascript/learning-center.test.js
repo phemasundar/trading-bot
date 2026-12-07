@@ -1,12 +1,10 @@
 const {
-    DEFAULT_OPTION_STRATEGIES,
     renderStrategyCard,
     filterStrategies,
     handleStrategySearch,
     clearStrategySearch,
     initOptionStrategiesPage,
     initStrategyDetailPage,
-    DEFAULT_OPTION_GREEKS,
     renderGreekCard,
     filterGreeks,
     renderFilteredGreeks,
@@ -156,7 +154,7 @@ describe('Learning Center & Option Strategies Tests', () => {
         expect(document.getElementById('strategy-count-badge').textContent).toBe('1 Strategy');
     });
 
-    test('initOptionStrategiesPage falls back to DEFAULT_OPTION_STRATEGIES on API error', async () => {
+    test('initOptionStrategiesPage renders empty state on API error', async () => {
         document.body.innerHTML = `
             <input id="strategy-search-input">
             <span id="strategy-count-badge"></span>
@@ -168,8 +166,8 @@ describe('Learning Center & Option Strategies Tests', () => {
         await initOptionStrategiesPage();
 
         const grid = document.getElementById('strategies-grid');
-        expect(grid.innerHTML).toContain('Iron Condor');
-        expect(grid.innerHTML).toContain('Bullish ZEBRA');
+        expect(document.getElementById('strategy-count-badge').textContent).toBe('0 Strategies');
+        expect(grid.innerHTML).toContain('No strategies found');
     });
 
     test('setBiasFilter filters strategies by directional bias and updates active chip classes', () => {
@@ -323,21 +321,6 @@ describe('Learning Center & Option Strategies Tests', () => {
     // ─────────────────────────────────────────────────────────────
     // Option Greeks Tests
     // ─────────────────────────────────────────────────────────────
-
-    test('DEFAULT_OPTION_GREEKS has 8 Greeks with expected metadata', () => {
-        expect(DEFAULT_OPTION_GREEKS.length).toBe(8);
-        const delta = DEFAULT_OPTION_GREEKS.find(g => g.id === 'delta');
-        expect(delta).toBeDefined();
-        expect(delta.name).toBe('Delta');
-        expect(delta.symbol).toBe('Δ');
-        expect(delta.order).toBe('First-Order');
-        expect(delta.derivative).toBe('∂V / ∂S');
-        expect(delta.filename).toBe('greeks/delta.md');
-
-        const gamma = DEFAULT_OPTION_GREEKS.find(g => g.id === 'gamma');
-        expect(gamma.order).toBe('Second-Order');
-        expect(gamma.derivative).toBe('∂²V / ∂S²');
-    });
 
     test('renderGreekCard creates valid card HTML with symbol avatar, badges, and formula pill', () => {
         const greek = {
@@ -520,7 +503,7 @@ describe('Learning Center & Option Strategies Tests', () => {
         expect(document.getElementById('greek-count-badge').textContent).toBe('1 Greek');
     });
 
-    test('initOptionGreeksPage falls back to DEFAULT_OPTION_GREEKS on error', async () => {
+    test('initOptionGreeksPage renders empty state on API error', async () => {
         document.body.innerHTML = `
             <input id="greek-search-input">
             <span id="greek-count-badge"></span>
@@ -532,9 +515,8 @@ describe('Learning Center & Option Strategies Tests', () => {
         await initOptionGreeksPage();
 
         const grid = document.getElementById('greeks-grid');
-        expect(grid.innerHTML).toContain('Delta');
-        expect(grid.innerHTML).toContain('Gamma');
-        expect(grid.innerHTML).toContain('Theta');
+        expect(document.getElementById('greek-count-badge').textContent).toBe('0 Greeks');
+        expect(grid.innerHTML).toContain('No Option Greeks found');
     });
 
     test('initGreekDetailPage fetches markdown and renders with marked', async () => {

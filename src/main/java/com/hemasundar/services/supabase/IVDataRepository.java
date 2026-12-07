@@ -51,7 +51,7 @@ public class IVDataRepository {
 
     @Getter
     @Setter
-    @Value("${supabase.iv-min-records:${iv.min-records:0}}")
+    @Value("${supabase.iv-min-records:0}")
     private int minIVRecords;
 
     private void validateConfig() {

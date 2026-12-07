@@ -4,8 +4,9 @@
  * and renders modern interactive cards with dynamic indicator tracking.
  */
 
-import { registerModuleExports, registerActions, formatVolume, escapeHtml, escapeAttr } from './utils.js';
-import { API } from './auth-api.js';
+import { registerModuleExports, formatVolume, escapeHtml, escapeAttr } from '../core/formatters.js';
+import { registerActions } from '../core/dom-actions.js';
+import { API } from '../core/auth-api.js';
 
 let securitiesGroups = [];
 let filterConfig = null;
@@ -572,7 +573,6 @@ registerModuleExports({
     toggleAllBlocks
 });
 
-export { formatVolume, escapeHtml } from './utils.js';
 export {
     initSecuritiesPage,
     loadFilterConfig,

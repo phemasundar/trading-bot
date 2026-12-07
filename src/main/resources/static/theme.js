@@ -1,4 +1,9 @@
-// Theme Manager
+/**
+ * @fileoverview Theme & Early RBAC Sidebar Manager.
+ * Applies saved color theme, injects pre-paint RBAC CSS for read-only sessions, and renders the navigation sidebar.
+ */
+
+/** Updates `<html data-theme>` and `<meta name="color-scheme">` to `light` or `dark`. */
 function applyColorSchemeMeta(theme) {
     if (typeof document === 'undefined') return;
     if (document.documentElement) {
@@ -16,7 +21,7 @@ function applyColorSchemeMeta(theme) {
 const savedTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) || 'dark';
 applyColorSchemeMeta(savedTheme);
 
-// Early RBAC restriction to prevent flash of hidden menu items during page transitions
+/** Pre-hides admin-only UI controls for cached `READONLY` sessions prior to auth hydration. */
 function applyEarlyRbac() {
     try {
         const role = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('userRole');
@@ -63,6 +68,7 @@ function applyEarlyRbac() {
 }
 applyEarlyRbac();
 
+/** Toggles dark/light theme, persists choice in `localStorage`, and refreshes theme icon state. */
 function toggleTheme() {
     const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
@@ -80,6 +86,7 @@ if (typeof window !== 'undefined') {
     });
 }
 
+/** Synchronizes the sidebar theme button icon and label with `theme`. */
 function updateThemeIcon(theme) {
     const icon = document.getElementById('theme-icon');
     const text = document.getElementById('theme-text');

@@ -18,17 +18,10 @@ import java.util.regex.Pattern;
  * <p>
  * Supported formats:
  * <ul>
- *   <li>Simple threshold: {@code >= 25}, {@code < 5}</li>
  *   <li>Variable vs constant: {@code RSI >= 30}, {@code VOLUME >= 1000000}</li>
  *   <li>Variable vs variable: {@code PRICE >= SMA50}, {@code SMA50 >= SMA200}</li>
  *   <li>Scaled variable: {@code VOLUME_SMA20 >= VOLUME_SMA50 * 90%}</li>
  * </ul>
- *
- * <p>
- * For simple threshold rules (no left-hand variable), the right-hand side is
- * assumed to be a numeric constant and the parser returns an expression with a
- * caller-supplied left-hand variable. This keeps backward compatibility with
- * existing {@code HISTORICAL_VOLATILITY} and {@code PRICE_DROP} configurations.
  */
 @UtilityClass
 public final class MathExpressionParser {

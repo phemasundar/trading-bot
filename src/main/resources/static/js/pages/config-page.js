@@ -1,12 +1,14 @@
 /**
- * Trading Bot — Configuration Viewer
- * Logic for rendering strategy-config.json and securities file lists on config.html.
+ * @fileoverview Configuration Viewer (`config.html`).
+ * Renders strategy configs, technical/fundamental filter grids, and securities lists.
  */
 
-import { registerModuleExports, renderFilterHelpBtn, renderDocInfoBtn, loadFilterDescriptions } from './utils.js';
-import { initAuth, fetchAndRenderMarketStatus, API } from './auth-api.js';
-import { renderFilterGrid, renderTechFiltersGrid, renderFundamentalFiltersGrid } from './filter-panel.js';
+import { registerModuleExports } from '../core/formatters.js';
+import { renderFilterHelpBtn, renderDocInfoBtn, loadFilterDescriptions } from '../components/modals-help.js';
+import { initAuth, fetchAndRenderMarketStatus, API } from '../core/auth-api.js';
+import { renderFilterGrid, renderTechFiltersGrid, renderFundamentalFiltersGrid } from '../components/filter-panel.js';
 
+/** Initializes the Config Viewer page and renders `/api/config` and `/api/securities`. */
 async function initConfigPage() {
     const authed = await initAuth();
     if (!authed) return;
@@ -26,6 +28,7 @@ async function initConfigPage() {
     }
 }
 
+/** Appends a section heading element to the config container. */
 function appendConfigSectionHeading(container, text) {
     const heading = document.createElement('h3');
     heading.textContent = text;
@@ -33,6 +36,7 @@ function appendConfigSectionHeading(container, text) {
     container.appendChild(heading);
 }
 
+/** Appends a collapsible `.config-card` accordion block to `container`. */
 function appendAccordionConfigCard(container, html) {
     const card = document.createElement('div');
     card.className = 'config-card';
@@ -44,16 +48,19 @@ function appendAccordionConfigCard(container, html) {
     container.appendChild(card);
 }
 
+/** Renders an Enabled/Disabled status pill badge. */
 function renderEnabledPill(enabled) {
     return enabled
         ? '<span class="pill pill-enabled">Enabled</span>'
         : '<span class="pill pill-disabled">Disabled</span>';
 }
 
+/** Formats a camelCase property key into a Title Case label. */
 function formatCamelLabel(key) {
     return key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase());
 }
 
+/** Renders all options strategies, securities lists, and technical screeners into `container`. */
 function renderConfig(config, container, securitiesMaps = {}) {
     if (config.optionsStrategies) {
         appendConfigSectionHeading(container, 'Options Strategies');
@@ -130,6 +137,7 @@ function renderConfig(config, container, securitiesMaps = {}) {
     }
 }
 
+/** Renders a generic recursive filter property grid for arbitrary nested objects/arrays. */
 function renderInternalFilterGrid(filter) {
     const entries = Object.entries(filter).filter(([k, v]) => v !== null && typeof v !== 'object');
     if (entries.length === 0 && !Object.entries(filter).some(([k, v]) => v !== null && typeof v === 'object')) {

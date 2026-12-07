@@ -1,14 +1,13 @@
 /**
- * Trading Bot — Learning Center Shared Rendering & Educational Guides
- * Shared catalog fetchers, filter chips, Markdown/Mermaid renderers, Volatility and Expected Move pages.
+ * @fileoverview Learning Center Shared Rendering & Markdown/Mermaid Component Helpers.
+ * Shared catalog fetchers, filter chip toggles, card grid rendering, and Markdown/Mermaid hydration.
  */
 
-import { registerModuleExports, escapeAttr, initMarkedMath, renderMarkdown } from './utils.js';
-import { API } from './auth-api.js';
+import { registerModuleExports, escapeAttr } from '../core/formatters.js';
+import { initMarkedMath, renderMarkdown } from './modals-help.js';
+import { API } from '../core/auth-api.js';
 
-/**
- * Shared helpers for Learning Center catalog fetching, filtering, and Markdown guide rendering.
- */
+/** Fetches a Learning Center catalog array from `endpoint` with empty/default fallback. */
 async function fetchLearningCatalog(endpoint, defaultCatalog, warnMessage = null) {
     try {
         const res = await API.get(endpoint);
@@ -23,6 +22,7 @@ async function fetchLearningCatalog(endpoint, defaultCatalog, warnMessage = null
     return defaultCatalog;
 }
 
+/** Updates `.active` class state across filter chip buttons matching `activeValue`. */
 function updateActiveChipState(selector, attrName, activeValue, buttonElement = null) {
     if (typeof document === 'undefined') return;
     const chips = document.querySelectorAll(selector);
@@ -39,6 +39,7 @@ function updateActiveChipState(selector, attrName, activeValue, buttonElement = 
     });
 }
 
+/** Filters items by search query + active chip and renders the Learning Center card grid. */
 function renderFilteredCatalogGrid({
     containerId,
     countBadgeId,
@@ -88,6 +89,7 @@ function renderFilteredCatalogGrid({
     return filtered;
 }
 
+/** Renders a spinner loading placeholder into `contentEl`. */
 function renderGuideLoadingState(contentEl, loadingText) {
     if (!contentEl) return;
     contentEl.innerHTML = `
@@ -98,6 +100,7 @@ function renderGuideLoadingState(contentEl, loadingText) {
     `;
 }
 
+/** Renders a missing-guide error card with a back navigation CTA inside `contentEl`. */
 function renderGuideErrorState(contentEl, heading, message, backHref, backLabel) {
     if (!contentEl) return;
     contentEl.innerHTML = `
@@ -110,6 +113,7 @@ function renderGuideErrorState(contentEl, heading, message, backHref, backLabel)
     `;
 }
 
+/** Parses Markdown (with KaTeX math support) and renders it into `contentEl`. */
 function renderMarkdownIntoElement(contentEl, markdownText) {
     if (!contentEl) return;
     const mdFn = (typeof globalThis !== 'undefined' && 'renderMarkdown' in globalThis) ? globalThis.renderMarkdown : renderMarkdown;
@@ -123,6 +127,7 @@ function renderMarkdownIntoElement(contentEl, markdownText) {
     }
 }
 
+/** Fetches the first OK response across candidate Markdown URLs or throws an Error. */
 async function fetchFirstAvailableMarkdown(urls, buildErrorFn) {
     let lastStatus = 404;
     for (const url of urls) {
@@ -135,42 +140,8 @@ async function fetchFirstAvailableMarkdown(urls, buildErrorFn) {
     throw new Error(buildErrorFn(lastStatus));
 }
 
-
 /**
- * Initializes the Volatility Learning Center page.
- */
-async function initVolatilityPage() {
-    const contentEl = document.getElementById('volatility-markdown-content');
-    if (!contentEl) return;
-
-    try {
-        renderGuideLoadingState(contentEl, 'Loading Volatility guide...');
-
-        const markdownText = await fetchFirstAvailableMarkdown(
-            ['/descriptions/Volatility.md', '/descriptions/volatility.md'],
-            (status) => `Volatility guide not found (HTTP ${status})`
-        );
-
-        const firstLine = markdownText.split('\n')[0] || '';
-        if (firstLine.startsWith('# ')) {
-            document.title = `${firstLine.substring(2).trim()} — Learning Center`;
-        }
-
-        renderMarkdownIntoElement(contentEl, markdownText);
-    } catch (err) {
-        console.error('Failed to load volatility guide:', err);
-        renderGuideErrorState(
-            contentEl,
-            'Volatility Guide Not Found',
-            'Could not load documentation for Volatility.',
-            '/option-strategies.html',
-            '← Back to Learning Center'
-        );
-    }
-}
-
-/**
- * Converts fenced ```mermaid blocks rendered by marked into <div class="mermaid">
+ * Converts fenced ```mermaid blocks rendered by marked into `<div class="mermaid">`
  * elements and runs Mermaid.js rendering if available in the browser environment.
  */
 async function renderMermaidDiagrams(container) {
@@ -207,40 +178,6 @@ async function renderMermaidDiagrams(container) {
     }
 }
 
-/**
- * Initializes the Expected Move Learning Center page.
- */
-async function initExpectedMovePage() {
-    const contentEl = document.getElementById('expected-move-markdown-content');
-    if (!contentEl) return;
-
-    try {
-        renderGuideLoadingState(contentEl, 'Loading Expected Move guide...');
-
-        const markdownText = await fetchFirstAvailableMarkdown(
-            ['/descriptions/expected-move.md', '/descriptions/ExpectedMove.md'],
-            (status) => `Expected Move guide not found (HTTP ${status})`
-        );
-
-        const firstLine = markdownText.split('\n')[0] || '';
-        if (firstLine.startsWith('# ')) {
-            document.title = `${firstLine.substring(2).trim()} — Learning Center`;
-        }
-
-        renderMarkdownIntoElement(contentEl, markdownText);
-        await renderMermaidDiagrams(contentEl);
-    } catch (err) {
-        console.error('Failed to load expected move guide:', err);
-        renderGuideErrorState(
-            contentEl,
-            'Expected Move Guide Not Found',
-            'Could not load documentation for Expected Move.',
-            '/option-strategies.html',
-            '← Back to Learning Center'
-        );
-    }
-}
-
 const LEARNING_CORE_EXPORTS = {
     fetchLearningCatalog,
     updateActiveChipState,
@@ -249,9 +186,7 @@ const LEARNING_CORE_EXPORTS = {
     renderGuideErrorState,
     renderMarkdownIntoElement,
     fetchFirstAvailableMarkdown,
-    initVolatilityPage,
-    renderMermaidDiagrams,
-    initExpectedMovePage
+    renderMermaidDiagrams
 };
 
 registerModuleExports(LEARNING_CORE_EXPORTS);
@@ -264,7 +199,5 @@ export {
     renderGuideErrorState,
     renderMarkdownIntoElement,
     fetchFirstAvailableMarkdown,
-    initVolatilityPage,
-    renderMermaidDiagrams,
-    initExpectedMovePage
+    renderMermaidDiagrams
 };

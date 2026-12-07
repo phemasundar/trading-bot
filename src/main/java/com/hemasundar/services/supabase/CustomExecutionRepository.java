@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
-import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -14,7 +13,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -38,18 +36,10 @@ public class CustomExecutionRepository {
      */
     public void saveCustomExecutionResult(StrategyResult result, List<String> securities) throws IOException {
         try {
-            ObjectMapper mapper = client.getObjectMapper();
-            String payload = mapper.writeValueAsString(buildPayloadNode(mapper, result, securities, false));
-            SupabaseResponse response = client.post(CUSTOM_EXECUTION_RESULTS_PATH, "return=minimal", payload);
-
-            int statusCode = response.statusCode();
-            if (statusCode == 200 || statusCode == 201) {
-                log.debug("Saved custom execution result: {} with {} trades",
-                        result.getStrategyName(), result.getTradesFound());
-            } else {
-                throw new IOException(String.format("Failed to save custom execution result: %d. Body: %s",
-                        statusCode, StringUtils.defaultString(response.body())));
-            }
+            ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, false);
+            SupabaseClient.postJson(client, CUSTOM_EXECUTION_RESULTS_PATH, "return=minimal", payloadNode, "save custom execution result");
+            log.debug("Saved custom execution result: {} with {} trades",
+                    result.getStrategyName(), result.getTradesFound());
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
@@ -68,24 +58,11 @@ public class CustomExecutionRepository {
      */
     public void updateCustomExecutionResult(Long id, StrategyResult result, List<String> securities) throws IOException {
         try {
-            ObjectMapper mapper = client.getObjectMapper();
-            String payload = mapper.writeValueAsString(buildPayloadNode(mapper, result, securities, true));
-            SupabaseResponse response = client.patch(
-                    CUSTOM_EXECUTION_RESULTS_PATH + "?id=eq." + id, "return=representation", payload);
-
-            int statusCode = response.statusCode();
-            if (statusCode == 200 || statusCode == 204) {
-                String responseBody = StringUtils.defaultString(response.body());
-                if (responseBody.startsWith("[") && "[]".equals(responseBody.trim())) {
-                    log.warn("Custom execution result id={} not found for update, falling back to insert", id);
-                    saveCustomExecutionResult(result, securities);
-                } else {
-                    log.debug("Updated custom execution result: id={} {} with {} trades",
-                            id, result.getStrategyName(), result.getTradesFound());
-                }
-            } else {
-                throw new IOException(String.format("Failed to update custom execution result id=%d: %d. Body: %s",
-                        id, statusCode, StringUtils.defaultString(response.body())));
+            ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, true);
+            if (SupabaseClient.patchByIdOrInsert(client, CUSTOM_EXECUTION_RESULTS_PATH, id, payloadNode,
+                    "custom execution result", () -> saveCustomExecutionResult(result, securities))) {
+                log.debug("Updated custom execution result: id={} {} with {} trades",
+                        id, result.getStrategyName(), result.getTradesFound());
             }
         } catch (IOException e) {
             throw e;
@@ -102,29 +79,13 @@ public class CustomExecutionRepository {
      * @throws IOException if the Supabase request or JSON parsing fails
      */
     public List<StrategyResult> getRecentCustomExecutions(int limit) throws IOException {
-        try {
-            SupabaseResponse response = client.get(
-                    CUSTOM_EXECUTION_RESULTS_PATH + "?order=created_at.desc&limit=" + limit);
-
-            int statusCode = response.statusCode();
-            if (statusCode != 200) {
-                throw new IOException("Failed to retrieve custom executions: " + statusCode);
-            }
-
-            ObjectMapper mapper = client.getObjectMapper();
-            JsonNode rootArray = mapper.readTree(response.body());
-            List<StrategyResult> results = new ArrayList<>();
-            for (JsonNode node : rootArray) {
-                results.add(parseCustomExecutionResult(mapper, node));
-            }
-
-            log.debug("Retrieved {} custom execution results from database", results.size());
-            return results;
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Failed to retrieve custom executions: " + e.getMessage(), e);
-        }
+        List<StrategyResult> results = SupabaseClient.getList(
+                client,
+                CUSTOM_EXECUTION_RESULTS_PATH + "?order=created_at.desc&limit=" + limit,
+                "custom executions",
+                this::parseCustomExecutionResult);
+        log.debug("Retrieved {} custom execution results from database", results.size());
+        return results;
     }
 
     /**
@@ -134,21 +95,8 @@ public class CustomExecutionRepository {
      * @throws IOException if the Supabase delete request fails
      */
     public void deleteCustomExecution(String id) throws IOException {
-        try {
-            SupabaseResponse response = client.delete(CUSTOM_EXECUTION_RESULTS_PATH + "?id=eq." + id);
-            int statusCode = response.statusCode();
-            if (statusCode == 200 || statusCode == 204) {
-                log.debug("Deleted custom execution result with id={}", id);
-            } else {
-                throw new IOException(String.format(
-                        "Failed to delete custom execution result id=%s: %d. Body: %s",
-                        id, statusCode, StringUtils.defaultString(response.body())));
-            }
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Failed to delete custom execution result: " + e.getMessage(), e);
-        }
+        SupabaseClient.deleteById(client, CUSTOM_EXECUTION_RESULTS_PATH, id, "custom execution result");
+        log.debug("Deleted custom execution result with id={}", id);
     }
 
     private ObjectNode buildPayloadNode(
@@ -184,7 +132,7 @@ public class CustomExecutionRepository {
 
             String createdAtStr = node.hasNonNull("created_at")
                     ? node.get("created_at").asText()
-                    : (node.hasNonNull("executed_at") ? node.get("executed_at").asText() : Instant.now().toString());
+                    : Instant.now().toString();
             Instant createdAt;
             try {
                 createdAt = Instant.parse(createdAtStr);

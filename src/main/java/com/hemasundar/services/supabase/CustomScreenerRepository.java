@@ -6,17 +6,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.ScreenerExecutionResult;
-import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.MapUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,24 +41,10 @@ public class CustomScreenerRepository {
      */
     public void saveCustomScreenerResult(
             ScreenerExecutionResult result, List<String> securities, Map<String, Object> requestParams) throws IOException {
-        try {
-            ObjectMapper mapper = client.getObjectMapper();
-            String payload = mapper.writeValueAsString(buildPayloadNode(mapper, result, securities, requestParams, false));
-            SupabaseResponse response = client.post(CUSTOM_SCREENER_RESULTS_PATH, "return=minimal", payload);
-
-            int statusCode = response.statusCode();
-            if (statusCode == 200 || statusCode == 201) {
-                log.debug("Saved custom screener result: {} with {} results",
-                        result.getScreenerName(), result.getResultsFound());
-            } else {
-                throw new IOException(String.format("Failed to save custom screener result: %d. Body: %s",
-                        statusCode, StringUtils.defaultString(response.body())));
-            }
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Failed to save custom screener result: " + e.getMessage(), e);
-        }
+        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, requestParams, false);
+        SupabaseClient.postJson(client, CUSTOM_SCREENER_RESULTS_PATH, "return=minimal", payloadNode, "save custom screener result");
+        log.debug("Saved custom screener result: {} with {} results",
+                result.getScreenerName(), result.getResultsFound());
     }
 
     /**
@@ -76,30 +59,11 @@ public class CustomScreenerRepository {
      */
     public void updateCustomScreenerResult(
             Long id, ScreenerExecutionResult result, List<String> securities, Map<String, Object> requestParams) throws IOException {
-        try {
-            ObjectMapper mapper = client.getObjectMapper();
-            String payload = mapper.writeValueAsString(buildPayloadNode(mapper, result, securities, requestParams, true));
-            SupabaseResponse response = client.patch(
-                    CUSTOM_SCREENER_RESULTS_PATH + "?id=eq." + id, "return=representation", payload);
-
-            int statusCode = response.statusCode();
-            if (statusCode == 200 || statusCode == 204) {
-                String responseBody = StringUtils.defaultString(response.body());
-                if (responseBody.startsWith("[") && "[]".equals(responseBody.trim())) {
-                    log.warn("Custom screener result id={} not found for update, falling back to insert", id);
-                    saveCustomScreenerResult(result, securities, requestParams);
-                } else {
-                    log.debug("Updated custom screener result: id={} {} with {} results",
-                            id, result.getScreenerName(), result.getResultsFound());
-                }
-            } else {
-                throw new IOException(String.format("Failed to update custom screener result id=%d: %d. Body: %s",
-                        id, statusCode, StringUtils.defaultString(response.body())));
-            }
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Failed to update custom screener result: " + e.getMessage(), e);
+        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, requestParams, true);
+        if (SupabaseClient.patchByIdOrInsert(client, CUSTOM_SCREENER_RESULTS_PATH, id, payloadNode,
+                "custom screener result", () -> saveCustomScreenerResult(result, securities, requestParams))) {
+            log.debug("Updated custom screener result: id={} {} with {} results",
+                    id, result.getScreenerName(), result.getResultsFound());
         }
     }
 
@@ -111,29 +75,13 @@ public class CustomScreenerRepository {
      * @throws IOException if the Supabase request or JSON parsing fails
      */
     public List<ScreenerExecutionResult> getRecentCustomScreenerExecutions(int limit) throws IOException {
-        try {
-            SupabaseResponse response = client.get(
-                    CUSTOM_SCREENER_RESULTS_PATH + "?order=created_at.desc&limit=" + limit);
-
-            int statusCode = response.statusCode();
-            if (statusCode != 200) {
-                throw new IOException("Failed to retrieve custom screener executions: " + statusCode);
-            }
-
-            ObjectMapper mapper = client.getObjectMapper();
-            JsonNode rootArray = mapper.readTree(response.body());
-            List<ScreenerExecutionResult> results = new ArrayList<>();
-            for (JsonNode node : rootArray) {
-                results.add(parseCustomScreenerResult(mapper, node));
-            }
-
-            log.debug("Retrieved {} custom screener execution results from database", results.size());
-            return results;
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Failed to retrieve custom screener executions: " + e.getMessage(), e);
-        }
+        List<ScreenerExecutionResult> results = SupabaseClient.getList(
+                client,
+                CUSTOM_SCREENER_RESULTS_PATH + "?order=created_at.desc&limit=" + limit,
+                "custom screener executions",
+                this::parseCustomScreenerResult);
+        log.debug("Retrieved {} custom screener execution results from database", results.size());
+        return results;
     }
 
     /**
@@ -143,21 +91,8 @@ public class CustomScreenerRepository {
      * @throws IOException if the Supabase delete request fails
      */
     public void deleteCustomScreenerExecution(String id) throws IOException {
-        try {
-            SupabaseResponse response = client.delete(CUSTOM_SCREENER_RESULTS_PATH + "?id=eq." + id);
-            int statusCode = response.statusCode();
-            if (statusCode == 200 || statusCode == 204) {
-                log.debug("Deleted custom screener result with id={}", id);
-            } else {
-                throw new IOException(String.format(
-                        "Failed to delete custom screener result id=%s: %d. Body: %s",
-                        id, statusCode, StringUtils.defaultString(response.body())));
-            }
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Failed to delete custom screener result: " + e.getMessage(), e);
-        }
+        SupabaseClient.deleteById(client, CUSTOM_SCREENER_RESULTS_PATH, id, "custom screener result");
+        log.debug("Deleted custom screener result with id={}", id);
     }
 
     private ObjectNode buildPayloadNode(

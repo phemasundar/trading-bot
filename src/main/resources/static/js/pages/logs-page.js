@@ -1,16 +1,19 @@
 /**
- * Trading Bot — Execution Filter Logs
- * Filter count logs page rendering, grouping, sorting, and SSE/polling logic (logs.html).
+ * @fileoverview Execution Filter Logs Viewer (`logs.html`).
+ * Renders strategy/symbol/expiry filter funnel counts, sorting controls, and live SSE/polling updates.
  */
 
-import { registerModuleExports, registerActions, escapeHtml, escapeAttr, showToast } from './utils.js';
-import { API, showErrorPanel, openEventStream } from './auth-api.js';
-import { appState } from './state.js';
+import { registerModuleExports, escapeHtml, escapeAttr } from '../core/formatters.js';
+import { registerActions, showToast } from '../core/dom-actions.js';
+import { API } from '../core/auth-api.js';
+import { showErrorPanel, openEventStream } from '../core/execution-stream.js';
+import { appState } from '../core/state.js';
 
 let _logsPollInterval = null;
 let _logsEventStream = null;
 let currentLogsData = [];
 
+/** Toggles sort column/direction for filter log tables and re-renders grouped logs. */
 function handleLogSort(column, event) {
     if (event) event.stopPropagation();
     if (appState.logSortColumn === column) {
@@ -30,11 +33,13 @@ function handleLogSort(column, event) {
     }
 };
 
+/** Initializes the execution logs page and starts SSE/polling log listeners. */
 async function initLogsPage() {
     await loadLogs();
     startLogPolling();
 }
 
+/** Updates execution status badge and top alert panel from streamed or polled status updates. */
 function applyLogStatusUpdate(status) {
     const badge = document.getElementById('executionBadge');
     const label = document.getElementById('badgeLabel');
@@ -49,6 +54,7 @@ function applyLogStatusUpdate(status) {
     }
 }
 
+/** Stops active log polling intervals and closes any active log SSE stream. */
 function stopLogPolling() {
     clearInterval(_logsPollInterval);
     _logsPollInterval = null;
@@ -58,6 +64,7 @@ function stopLogPolling() {
     }
 }
 
+/** Starts 3-second polling fallback for execution logs when SSE streaming is unavailable. */
 function startLogPollingFallback() {
     clearInterval(_logsPollInterval);
     _logsPollInterval = setInterval(async () => {
@@ -71,6 +78,7 @@ function startLogPollingFallback() {
     }, 3000);
 }
 
+/** Connects SSE `/api/events/stream` for real-time execution logs, falling back to polling. */
 function startLogPolling() {
     stopLogPolling();
     const openStreamFn = (typeof globalThis !== 'undefined' && 'openEventStream' in globalThis)

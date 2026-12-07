@@ -1,233 +1,21 @@
 /**
- * Trading Bot — Dynamic Mathematical Condition & Technical Filter Builder
+ * @fileoverview Dynamic Mathematical Condition & Technical Filter Builder.
+ * Manages condition rows (`Variable OP Value`), dynamic value pickers, and `[data-tech-filters]` form serialization.
  */
 
-import { registerModuleExports, registerActions, INFO_ICON_SVG, hydrateFilterHelpButtons, showFilterHelp, autoAdjustSelectWidth } from './utils.js';
-import { appState } from './state.js';
+import { registerModuleExports } from '../core/formatters.js';
+import { registerActions, autoAdjustSelectWidth } from '../core/dom-actions.js';
+import { INFO_ICON_SVG, hydrateFilterHelpButtons, showFilterHelp } from './modals-help.js';
+import { CONDITION_OPERATORS, MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES } from './filter-schemas.js';
+import { appState } from '../core/state.js';
 
-const CONDITION_OPERATORS = ['>=', '<=', '>', '<', '=='];
-
-const MA_VARIABLES = [
-    {
-        value: 'PRICE',
-        label: 'PRICE (Current Price)',
-        placeholder: 'e.g. SMA50 or 150',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'SMA20', label: 'SMA20 (20-day SMA)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA100', label: 'SMA100 (100-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' },
-            { value: 'EMA9', label: 'EMA9 (9-day EMA)' },
-            { value: 'EMA21', label: 'EMA21 (21-day EMA)' },
-            { value: 'EMA50', label: 'EMA50 (50-day EMA)' },
-            { value: 'BB_LOWER', label: 'BB_LOWER (Lower Bollinger Band)' },
-            { value: 'BB_UPPER', label: 'BB_UPPER (Upper Bollinger Band)' }
-        ]
-    },
-    {
-        value: 'SMA20',
-        label: 'SMA20 (20-day SMA)',
-        placeholder: 'e.g. SMA50 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA100', label: 'SMA100 (100-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' },
-            { value: 'EMA21', label: 'EMA21 (21-day EMA)' }
-        ]
-    },
-    {
-        value: 'SMA50',
-        label: 'SMA50 (50-day SMA)',
-        placeholder: 'e.g. SMA200 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'SMA20', label: 'SMA20 (20-day SMA)' },
-            { value: 'SMA100', label: 'SMA100 (100-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' }
-        ]
-    },
-    {
-        value: 'SMA100',
-        label: 'SMA100 (100-day SMA)',
-        placeholder: 'e.g. SMA200 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' }
-        ]
-    },
-    {
-        value: 'SMA200',
-        label: 'SMA200 (200-day SMA)',
-        placeholder: 'e.g. SMA50 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA100', label: 'SMA100 (100-day SMA)' }
-        ]
-    },
-    {
-        value: 'EMA9',
-        label: 'EMA9 (9-day EMA)',
-        placeholder: 'e.g. EMA21 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'EMA21', label: 'EMA21 (21-day EMA)' },
-            { value: 'EMA50', label: 'EMA50 (50-day EMA)' },
-            { value: 'SMA20', label: 'SMA20 (20-day SMA)' }
-        ]
-    },
-    {
-        value: 'EMA21',
-        label: 'EMA21 (21-day EMA)',
-        placeholder: 'e.g. EMA50 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'EMA9', label: 'EMA9 (9-day EMA)' },
-            { value: 'EMA50', label: 'EMA50 (50-day EMA)' },
-            { value: 'SMA20', label: 'SMA20 (20-day SMA)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' }
-        ]
-    },
-    {
-        value: 'EMA50',
-        label: 'EMA50 (50-day EMA)',
-        placeholder: 'e.g. SMA200 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'EMA21', label: 'EMA21 (21-day EMA)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' }
-        ]
-    }
-];
-
-const VOLUME_VARIABLES = [
-    {
-        value: 'DOLLAR_VOLUME',
-        label: 'DOLLAR_VOLUME (Current Dollar Volume)',
-        placeholder: 'e.g. 50000000',
-        allowCustom: true,
-        predefinedValues: [
-            { value: '50000000', label: '$50,000,000 (50M)' },
-            { value: '25000000', label: '$25,000,000 (25M)' },
-            { value: '100000000', label: '$100,000,000 (100M)' }
-        ]
-    },
-    {
-        value: 'VOLUME',
-        label: 'VOLUME (Current Volume)',
-        placeholder: 'e.g. 1000000 or VOLUME_SMA20',
-        allowCustom: true,
-        predefinedValues: [
-            { value: '1000000', label: '1,000,000 (1M)' },
-            { value: '500000', label: '500,000 (500K)' },
-            { value: '2000000', label: '2,000,000 (2M)' },
-            { value: 'VOLUME_SMA20', label: 'VOLUME_SMA20 (20-day Avg)' },
-            { value: 'VOLUME_SMA50', label: 'VOLUME_SMA50 (50-day Avg)' }
-        ]
-    },
-    {
-        value: 'VOLUME_SMA20',
-        label: 'VOLUME_SMA20 (20-day Avg Volume)',
-        placeholder: 'e.g. VOLUME_SMA50 * 90% or 1000000',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'VOLUME_SMA50', label: 'VOLUME_SMA50' },
-            { value: 'VOLUME_SMA50 * 90%', label: 'VOLUME_SMA50 * 90%' },
-            { value: 'VOLUME_SMA50 * 80%', label: 'VOLUME_SMA50 * 80%' },
-            { value: '1000000', label: '1,000,000 (1M)' }
-        ]
-    },
-    {
-        value: 'VOLUME_SMA50',
-        label: 'VOLUME_SMA50 (50-day Avg Volume)',
-        placeholder: 'e.g. 1000000 or VOLUME_SMA20',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'VOLUME_SMA20', label: 'VOLUME_SMA20' },
-            { value: '1000000', label: '1,000,000 (1M)' }
-        ]
-    }
-];
-
-const HV_VARIABLES = [
-    {
-        value: 'HV_RANK',
-        label: 'HV_RANK (Historical Volatility Rank 0-100)',
-        placeholder: 'e.g. 25',
-        allowCustom: true,
-        predefinedValues: [
-            { value: '25', label: '25 (Moderate)' },
-            { value: '50', label: '50 (Median)' },
-            { value: '75', label: '75 (High)' }
-        ]
-    },
-    {
-        value: 'HISTORICAL_VOLATILITY',
-        label: 'HISTORICAL_VOLATILITY (HV %)',
-        placeholder: 'e.g. 30',
-        allowCustom: true,
-        predefinedValues: [
-            { value: '20', label: '20%' },
-            { value: '30', label: '30%' },
-            { value: '40', label: '40%' },
-            { value: '50', label: '50%' }
-        ]
-    }
-];
-
-const PRICE_DROP_VARIABLES = [
-    {
-        value: 'DROP_PCT',
-        label: 'DROP_PCT (Price Drop %)',
-        placeholder: 'e.g. 3.0',
-        allowCustom: true,
-        predefinedValues: [
-            { value: '2.0', label: '2.0%' },
-            { value: '3.0', label: '3.0%' },
-            { value: '5.0', label: '5.0%' },
-            { value: '10.0', label: '10.0%' },
-            { value: '20.0', label: '20.0%' }
-        ]
-    },
-    {
-        value: 'PRICE_DROP_FROM_HIGH_5D',
-        label: 'PRICE_DROP_FROM_HIGH_5D ($ Drop from 5D High)',
-        placeholder: 'e.g. 5.0'
-    },
-    {
-        value: 'PRICE_DROP_FROM_HIGH_20D',
-        label: 'PRICE_DROP_FROM_HIGH_20D ($ Drop from 20D High)',
-        placeholder: 'e.g. 10.0'
-    },
-    {
-        value: 'PRICE_DROP_FROM_HIGH_252D',
-        label: 'PRICE_DROP_FROM_HIGH_252D ($ Drop from 52W High)',
-        placeholder: 'e.g. 25.0'
-    },
-    {
-        value: 'ATR_DROP_FROM_HIGH_5D',
-        label: 'ATR_DROP_FROM_HIGH_5D (Drop from 5D High in ATR multiples)',
-        placeholder: 'e.g. 2.0'
-    },
-    {
-        value: 'ATR_DROP_FROM_HIGH_20D',
-        label: 'ATR_DROP_FROM_HIGH_20D (Drop from 20D High in ATR multiples)',
-        placeholder: 'e.g. 3.0'
-    }
-];
-
-function parseConditionString(str, defaultVar = '') {
+/**
+ * Parses a mathematical condition string (`VARIABLE OP VALUE`) into structured components.
+ *
+ * @param {string} str - Mathematical rule string (e.g. `"DTE >= 25"`)
+ * @returns {{ variable: string, operator: string, value: string }|null} parsed condition or null
+ */
+function parseConditionString(str) {
     if (!str || typeof str !== 'string') return null;
     str = str.trim();
     const match = str.match(/^([A-Za-z0-9_.]+)\s*(>=|<=|==|>|<|=)\s*(.+)$/);
@@ -240,19 +28,17 @@ function parseConditionString(str, defaultVar = '') {
             value: match[3].trim()
         };
     }
-    const unaryMatch = str.match(/^(>=|<=|==|>|<|=)\s*(.+)$/);
-    if (unaryMatch && defaultVar) {
-        let op = unaryMatch[1].trim();
-        if (op === '=') op = '==';
-        return {
-            variable: defaultVar,
-            operator: op,
-            value: unaryMatch[2].trim()
-        };
-    }
     return null;
 }
 
+/**
+ * Creates either a predefined dropdown `<select>` or text `<input>` for a condition row value.
+ *
+ * @param {Object} varDef - Variable schema descriptor
+ * @param {string} [prefillVal=''] - Initial prefilled value
+ * @param {HTMLInputElement|null} [customInputElement=null] - Companion custom value input
+ * @returns {HTMLSelectElement|HTMLInputElement} constructed form control
+ */
 function createConditionValElement(varDef, prefillVal = '', customInputElement = null) {
     const predefined = varDef ? (varDef.predefinedValues || varDef.options) : null;
     const isAllowCustom = varDef && varDef.allowCustom === true;
@@ -331,6 +117,14 @@ function createConditionValElement(varDef, prefillVal = '', customInputElement =
     return input;
 }
 
+/**
+ * Appends an interactive condition row (`variable | info | operator | value | remove`) to a container.
+ *
+ * @param {string|HTMLElement} containerId - Target container ID or element
+ * @param {Array<Object>} variables - Allowed variable schema definitions
+ * @param {string|Object|null} [prefill=null] - Optional prefilled condition string or parsed object
+ * @returns {HTMLDivElement|null} appended condition row element
+ */
 function addConditionRow(containerId, variables, prefill = null) {
     const container = typeof containerId === 'string'
         ? (typeof document !== 'undefined' ? document.getElementById(containerId) : null)
@@ -496,6 +290,12 @@ function addConditionRow(containerId, variables, prefill = null) {
     return row;
 }
 
+/**
+ * Serializes all complete condition rows inside `containerOrId` into `VARIABLE OP VALUE` strings.
+ *
+ * @param {string|HTMLElement} containerOrId - Condition list container element or DOM ID
+ * @returns {string[]} array of formatted condition strings
+ */
 function getConditionsFromContainer(containerOrId) {
     const container = typeof containerOrId === 'string'
         ? (typeof document !== 'undefined' ? document.getElementById(containerOrId) : null)
@@ -523,6 +323,11 @@ function getConditionsFromContainer(containerOrId) {
     return conditions;
 }
 
+/**
+ * Populates a technical filter condition container from a config array or `{ conditions }` object.
+ *
+ * @param {Object} opts - `{ val, containerId, variables }`
+ */
 function populateTechConditionSection({ val, containerId, variables }) {
     const conds = (val && typeof val === 'object' && val.conditions)
         ? val.conditions
@@ -544,6 +349,11 @@ const TECH_SECTION_MAP = {
     PRICE_DROP: ['priceDrop-conditions', PRICE_DROP_VARIABLES]
 };
 
+/**
+ * Populates all `[data-tech-filter]` controls and condition lists from a `technicalFilters` config.
+ *
+ * @param {Object|string|null} techFilters - Technical filter object or preset key
+ */
 function fillTechFiltersForm(techFilters) {
     document.querySelectorAll('[data-tech-filter]').forEach(inp => {
         inp.value = '';
@@ -598,6 +408,12 @@ function fillTechFiltersForm(techFilters) {
     }
 }
 
+/**
+ * Reads `[data-tech-filter]` inputs and condition containers into a `technicalFilters` request payload.
+ *
+ * @param {HTMLElement|Document} [container=document] - Scope container
+ * @returns {Object|undefined} serialized technical filters map or undefined when empty
+ */
 function getTechnicalFiltersFromDOM(container = document) {
     const technicalFilters = {};
     container.querySelectorAll('[data-tech-filter]').forEach(input => {
@@ -760,7 +576,6 @@ registerActions({
 });
 
 const CONDITION_BUILDER_EXPORTS = {
-    CONDITION_OPERATORS, MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES,
     parseConditionString, createConditionValElement, addConditionRow, getConditionsFromContainer,
     populateTechConditionSection, fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel
 };
@@ -768,7 +583,6 @@ const CONDITION_BUILDER_EXPORTS = {
 registerModuleExports(CONDITION_BUILDER_EXPORTS);
 
 export {
-    CONDITION_OPERATORS, MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES,
     parseConditionString, createConditionValElement, addConditionRow, getConditionsFromContainer,
     populateTechConditionSection, fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel
 };

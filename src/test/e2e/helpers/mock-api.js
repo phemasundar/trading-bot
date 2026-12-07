@@ -359,16 +359,7 @@ async function mockBaseApis(page, authOptions = {}) {
         contentType: 'application/json',
         body: JSON.stringify({})
     }));
-    await page.route('/api/learning/strategies', route => route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([])
-    }));
-    await page.route('/api/learning/greeks', route => route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([])
-    }));
+    await page.route('/api/learning/**', route => route.continue());
 }
 
 module.exports = {

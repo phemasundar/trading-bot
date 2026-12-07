@@ -1,52 +1,53 @@
 /**
- * Trading Bot — Centralized CSP-Safe Page Bootstrapper
- * Reads `document.body.dataset.page` and initializes the matching ES module controller.
+ * @fileoverview Centralized CSP-Safe Page Bootstrapper.
+ * Reads `document.body.dataset.page` and initializes the matching ES module page controller.
  */
 
-import { initAuth } from './auth-api.js';
+import './core/dom-actions.js';
+import { initAuth } from './core/auth-api.js';
 
 const PAGE_BOOTSTRAPPERS = {
-    dashboard: async () => (await import('./dashboard.js')).initDashboard(),
-    screeners: async () => (await import('./screeners-dashboard.js')).initScreenerDashboard(),
-    execute: async () => (await import('./custom-execute.js')).initExecutePage(),
-    'execute-screener': async () => (await import('./screener-execute.js')).initExecuteScreenerPage(),
-    config: async () => (await import('./config-page.js')).initConfigPage(),
+    dashboard: async () => (await import('./pages/dashboard.js')).initDashboard(),
+    screeners: async () => (await import('./pages/screeners-dashboard.js')).initScreenerDashboard(),
+    execute: async () => (await import('./pages/custom-execute.js')).initExecutePage(),
+    'execute-screener': async () => (await import('./pages/screener-execute.js')).initExecuteScreenerPage(),
+    config: async () => (await import('./pages/config-page.js')).initConfigPage(),
     logs: async () => {
         await initAuth();
-        (await import('./logs-page.js')).initLogsPage();
+        (await import('./pages/logs-page.js')).initLogsPage();
     },
     'earnings-calendar': async () => {
         await initAuth();
-        (await import('./earnings-calendar.js')).initEarningsCalendar();
+        (await import('./pages/earnings-calendar.js')).initEarningsCalendar();
     },
     securities: async () => {
         const authed = await initAuth();
-        if (authed) (await import('./securities.js')).initSecuritiesPage();
+        if (authed) (await import('./pages/securities.js')).initSecuritiesPage();
     },
-    login: async () => (await import('./auth-api.js')).initLoginPage(),
+    login: async () => (await import('./pages/login-page.js')).initLoginPage(),
     'option-strategies': async () => {
         await initAuth();
-        await (await import('./learning-center.js')).initOptionStrategiesPage();
+        await (await import('./pages/learning-strategies.js')).initOptionStrategiesPage();
     },
     'strategy-detail': async () => {
         await initAuth();
-        await (await import('./learning-center.js')).initStrategyDetailPage();
+        await (await import('./pages/learning-strategies.js')).initStrategyDetailPage();
     },
     'option-greeks': async () => {
         await initAuth();
-        await (await import('./learning-center.js')).initOptionGreeksPage();
+        await (await import('./pages/learning-greeks.js')).initOptionGreeksPage();
     },
     'greek-detail': async () => {
         await initAuth();
-        await (await import('./learning-center.js')).initGreekDetailPage();
+        await (await import('./pages/learning-greeks.js')).initGreekDetailPage();
     },
     volatility: async () => {
         await initAuth();
-        await (await import('./learning-core.js')).initVolatilityPage();
+        await (await import('./pages/learning-guides.js')).initVolatilityPage();
     },
     'expected-move': async () => {
         await initAuth();
-        await (await import('./learning-core.js')).initExpectedMovePage();
+        await (await import('./pages/learning-guides.js')).initExpectedMovePage();
     }
 };
 

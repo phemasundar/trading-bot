@@ -48,7 +48,7 @@ public class EarningsCacheManager {
      */
     @Autowired
     public EarningsCacheManager(
-            @Value("${earnings.cache-validity-days:${finnhub.cache-validity-days:0}}") int cacheValidityDays,
+            @Value("${earnings.cache-validity-days:0}") int cacheValidityDays,
             @Value("${earnings.cache-dir:}") String configuredCacheDir) {
         this(cacheValidityDays, resolveCacheFilePath(configuredCacheDir), true);
     }

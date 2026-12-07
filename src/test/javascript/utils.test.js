@@ -25,6 +25,7 @@ const {
     loadFilterDescriptions,
     showInfo,
     autoAdjustSelectWidth,
+    ensureMarkdownAssetsLoaded,
     pollUntilComplete,
     parseSseFrames,
     openEventStream,
@@ -596,5 +597,24 @@ describe('App Utility Functions', () => {
         API.post = origPost;
         API.delete = origDelete;
         global.fetch = origFetch;
+    });
+
+    test('ensureMarkdownAssetsLoaded short-circuits in Jest and injects CDN assets when forced', async () => {
+        await expect(ensureMarkdownAssetsLoaded()).resolves.toBeUndefined();
+
+        global.marked = { parse: jest.fn() };
+        await expect(ensureMarkdownAssetsLoaded(true)).resolves.toBeUndefined();
+        delete global.marked;
+
+        const appendSpy = jest.spyOn(document.head, 'appendChild').mockImplementation((el) => {
+            if (el.tagName === 'SCRIPT' && typeof el.onload === 'function') {
+                el.onload();
+            }
+            return el;
+        });
+
+        await ensureMarkdownAssetsLoaded(true);
+        expect(appendSpy).toHaveBeenCalledTimes(4);
+        appendSpy.mockRestore();
     });
 });

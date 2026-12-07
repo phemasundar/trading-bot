@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -35,7 +35,6 @@ import java.util.Map;
 public class TradeHistoryRepository {
     private static final String HISTORICAL_TRADES_PATH = "/rest/v1/historical_trades";
     private static final ZoneId CDT_ZONE = ZoneId.of("America/Chicago");
-    private static final ZoneId NY_ZONE = ZoneId.of("America/New_York");
 
     private final SupabaseClient client;
 
@@ -62,6 +61,9 @@ public class TradeHistoryRepository {
             for (Trade trade : trades) {
                 if (trade == null || trade.getSymbol() == null) {
                     continue;
+                }
+                if (StringUtils.isBlank(trade.getFoundDate())) {
+                    trade.setFoundDate(LocalDate.now(CDT_ZONE).toString());
                 }
                 String hash = TradeHashUtil.generateTradeHash(strategyId, trade, executionTimeMs);
 
@@ -153,9 +155,7 @@ public class TradeHistoryRepository {
             for (JsonNode node : arrayNode) {
                 JsonNode tradeDataNode = node.get("trade_data");
                 if (tradeDataNode != null && !tradeDataNode.isNull()) {
-                    Trade trade = mapper.treeToValue(tradeDataNode, Trade.class);
-                    backfillFoundDate(node, trade);
-                    trades.add(trade);
+                    trades.add(mapper.treeToValue(tradeDataNode, Trade.class));
                 }
             }
             return trades;
@@ -164,31 +164,5 @@ public class TradeHistoryRepository {
         } catch (Exception e) {
             throw new IOException("Failed to retrieve historical trades: " + e.getMessage(), e);
         }
-    }
-
-    private void backfillFoundDate(JsonNode node, Trade trade) {
-        if (!isInvalidFoundDate(trade.getFoundDate())) {
-            return;
-        }
-        if (node.hasNonNull("execution_time_ms") && node.get("execution_time_ms").asLong() > 86400000L) {
-            trade.setFoundDate(Instant.ofEpochMilli(node.get("execution_time_ms").asLong())
-                    .atZone(NY_ZONE).toLocalDate().toString());
-        } else if (node.hasNonNull("created_at")) {
-            String ca = node.get("created_at").asText();
-            try {
-                trade.setFoundDate(Instant.parse(ca).atZone(NY_ZONE).toLocalDate().toString());
-            } catch (Exception e) {
-                if (ca.length() >= 10 && !ca.startsWith("1969") && !ca.startsWith("1970") && !"null".equals(ca)) {
-                    trade.setFoundDate(ca.substring(0, 10));
-                }
-            }
-        }
-        if ("1969-12-31".equals(trade.getFoundDate()) || "1970-01-01".equals(trade.getFoundDate())) {
-            trade.setFoundDate(null);
-        }
-    }
-
-    private boolean isInvalidFoundDate(String foundDate) {
-        return StringUtils.isBlank(foundDate) || "1969-12-31".equals(foundDate) || "1970-01-01".equals(foundDate);
     }
 }

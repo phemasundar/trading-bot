@@ -421,7 +421,7 @@ Resolved the "container failed to start and listen" crash in Cloud Run caused by
 
 ### Features
 
-- **Boxed Boolean Migration**: Converted all critical feature-flag booleans (`TelegramConfig`, `SupabaseConfig`, `GoogleSheetsConfig`) from `boolean` to `Boolean`. This prevents the `IllegalArgumentException: A null value cannot be assigned to a primitive type` when Spring Boot handles unexpected empty strings.
+- **Boxed Boolean Migration**: Converted feature-flag booleans (`TelegramConfig`, `SupabaseConfig`) from `boolean` to `Boolean`. This prevents the `IllegalArgumentException: A null value cannot be assigned to a primitive type` when Spring Boot handles unexpected empty strings.
 - **Dynamic Env Var Assembly**: Rewrote the `deploy-cloud-run.yml` deployment logic to dynamically construct the `--set-env-vars` argument.
 - **Improved Fallback Logic**: Secrets that are missing or empty in GitHub are now **completely omitted** from the deployment command. This ensures the environment variable is unset in the container, allowing Spring Boot to correctly fallback to defaults defined in `application.properties`.
 - **Resource Hardening**: Increased Cloud Run memory allocation to `1Gi` and startup timeout to `300s` to ensure reliable Spring context initialization in production.
@@ -607,7 +607,7 @@ Added full Docker + GitHub Actions CI/CD pipeline to deploy the Vaadin web app t
 ### Files Created/Modified
 
 - **`Dockerfile`** [NEW]: Multi-stage build (Maven build → JRE runtime). JVM flags tuned for 512Mi container.
-- **`.dockerignore`** [NEW]: Excludes `target/`, `.git/`, `logs/`, `tokens*/`, `service-account.json`.
+- **`.dockerignore`** [NEW]: Excludes `target/`, `.git/`, `logs/`, `tokens*/`.
 - **`application-production.properties`** [NEW]: Sets `vaadin.productionMode=true` when `spring.profiles.active=production`.
 - **`application.properties`** [MODIFIED]: Replaced hardcoded Supabase keys with `${ENV_VAR:default}` expressions. Local dev still works without env vars.
 - **`.github/workflows/deploy-cloud-run.yml`** [NEW]: Full CI/CD pipeline — triggered on push to `main`. Authenticates to GCP, builds image, pushes to Artifact Registry, deploys to Cloud Run.
