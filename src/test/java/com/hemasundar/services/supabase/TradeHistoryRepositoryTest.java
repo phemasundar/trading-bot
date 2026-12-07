@@ -109,7 +109,7 @@ public class TradeHistoryRepositoryTest {
 
     @Test
     public void testFindHistoricalTradesBySymbolAndStrategySuccess() throws Exception {
-        String jsonResponse = "[{\"execution_time_ms\": 1723651200000, \"trade_data\": {\"symbol\": \"AAPL\", \"underlyingPrice\": 150.0}}]";
+        String jsonResponse = "[{\"execution_time_ms\": 1723651200000, \"trade_data\": {\"symbol\": \"AAPL\", \"underlyingPrice\": 150.0, \"foundDate\": \"2026-08-14\"}}]";
         when(supabaseClient.get(anyString())).thenReturn(new SupabaseResponse(200, jsonResponse));
 
         List<Trade> trades = repository.findHistoricalTradesBySymbolAndStrategy("AAPL", "put_credit_spread", 20);

@@ -742,15 +742,12 @@ describe('Custom Options Execute Tests', () => {
         expect(dropVar.predefinedValues.map(p => p.value)).toContain('3.0');
     });
 
-    test('parseConditionString supports unary comparisons with default variable', () => {
-        const full = parseConditionString('HV_RANK >= 25', 'HV_RANK');
+    test('parseConditionString rejects LHS-less unary strings and requires explicit LHS variable', () => {
+        const full = parseConditionString('HV_RANK >= 25');
         expect(full).toEqual({ variable: 'HV_RANK', operator: '>=', value: '25' });
 
-        const unary = parseConditionString('>= 25', 'HV_RANK');
-        expect(unary).toEqual({ variable: 'HV_RANK', operator: '>=', value: '25' });
-
-        const unaryDrop = parseConditionString('>= 3.0', 'DROP_PCT');
-        expect(unaryDrop).toEqual({ variable: 'DROP_PCT', operator: '>=', value: '3.0' });
+        expect(parseConditionString('>= 25')).toBeNull();
+        expect(parseConditionString('>= 3.0')).toBeNull();
     });
 
     test('createConditionValElement toggles companion custom input when __CUSTOM__ is chosen without window.prompt', () => {
@@ -960,10 +957,11 @@ describe('Custom Options Execute Tests', () => {
             <button id="execute-all-custom-btn">▶ Execute All</button>
             <div id="custom-results">
                 <div class="card">
-                    <button class="btn btn-sm btn-ghost" 
-                        data-filter-config="{&quot;technicalFilters&quot;:{}}" 
-                        data-strategy-name="PUT_CREDIT_SPREAD" 
-                        onclick="reexecuteCustomStrategy(this, '101')">▶ Execute</button>
+                    <button class="btn btn-sm btn-ghost"
+                        data-action="reexecute-custom-strategy"
+                        data-result-id="101"
+                        data-filter-config="{&quot;technicalFilters&quot;:{}}"
+                        data-strategy-name="PUT_CREDIT_SPREAD">▶ Execute</button>
                 </div>
             </div>
             <select id="strategy-type"><option value="PUT_CREDIT_SPREAD">PCS</option></select>
@@ -1083,7 +1081,7 @@ describe('Custom Options Execute Tests', () => {
             <div id="custom-progress" class="progress-container"></div>
             <button id="execute-all-custom-btn">▶ Execute All</button>
             <div id="custom-results">
-                <div class="card"><button onclick="reexecuteCustomStrategy(this, '1')">▶ Execute</button></div>
+                <div class="card"><button data-action="reexecute-custom-strategy" data-result-id="1">▶ Execute</button></div>
             </div>
             <div id="elapsed-text"></div>
         `;

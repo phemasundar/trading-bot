@@ -104,8 +104,8 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
     });
 
     test('computeTermDteRange, renderTermGroups, loadStrategies, loadOptionsResults, loadResults, and executeSelected error branches', async () => {
-        expect(computeTermDteRange([{ filterConfig: { maxDTE: 45 } }])).toBe('0 - 45');
-        expect(computeTermDteRange([{ filterConfig: { minDTE: 30 } }])).toBe('30+');
+        expect(computeTermDteRange([{ filterConfig: { conditions: ['DTE <= 45'] } }])).toBe('0 - 45');
+        expect(computeTermDteRange([{ filterConfig: { conditions: ['DTE >= 30'] } }])).toBe('30+');
         expect(computeTermDteRange([])).toBe('');
 
         document.body.innerHTML = `

@@ -141,11 +141,11 @@ describe('Dashboard & Table Rendering Tests', () => {
     test('renderCardActionButtons should handle margin assignment and attribute escaping', () => {
         const res = renderCardActionButtons({
             hasLoad: true,
-            loadFn: 'doLoad()',
+            loadAction: 'do-load',
             hasExecute: true,
-            executeFn: 'doExec()',
+            executeAction: 'do-exec',
             hasDelete: true,
-            deleteFn: 'doDel()',
+            deleteAction: 'do-del',
             dataAttrs: { 'data-test': 'val"1' }
         });
         expect(res.loadBtn).toContain('style="margin-left: auto;"');
@@ -779,16 +779,16 @@ describe('Dashboard & Table Rendering Tests', () => {
 
         test('computeTermDteRange formats unbounded range (e.g. Extra Long Term 300+)', () => {
             const results = [
-                { filterConfig: { minDTE: 300 } },
-                { filterConfig: JSON.stringify({ minDTE: 330 }) }
+                { filterConfig: { conditions: ['DTE >= 300'] } },
+                { filterConfig: JSON.stringify({ conditions: ['DTE >= 330'] }) }
             ];
             expect(computeTermDteRange(results)).toBe('300+');
         });
 
         test('computeTermDteRange formats bounded range across multiple strategies (e.g. Medium Term 40 - 185)', () => {
             const results = [
-                { filterConfig: { minDTE: 55, maxDTE: 185 } },
-                { filterConfig: { minDTE: 40, maxDTE: 65 } }
+                { filterConfig: { conditions: ['DTE >= 55', 'DTE <= 185'] } },
+                { filterConfig: { conditions: ['DTE >= 40', 'DTE <= 65'] } }
             ];
             expect(computeTermDteRange(results)).toBe('40 - 185');
         });
@@ -800,17 +800,17 @@ describe('Dashboard & Table Rendering Tests', () => {
             expect(computeTermDteRange(results)).toBe('30');
         });
 
-        test('computeTermDteRange formats mixed targetDTE and min/max DTE', () => {
+        test('computeTermDteRange formats mixed targetDTE and condition DTE bounds', () => {
             const results = [
                 { filterConfig: { targetDTE: 30 } },
-                { filterConfig: { minDTE: 25, maxDTE: 50 } }
+                { filterConfig: { conditions: ['DTE >= 25', 'DTE <= 50'] } }
             ];
             expect(computeTermDteRange(results)).toBe('25 - 50');
         });
 
         test('computeTermDteRange formats 0-DTE Daily correctly', () => {
             const results = [
-                { filterConfig: { minDTE: 0, maxDTE: 1 } }
+                { filterConfig: { conditions: ['DTE >= 0', 'DTE <= 1'] } }
             ];
             expect(computeTermDteRange(results)).toBe('0 - 1');
         });
@@ -827,9 +827,9 @@ describe('Dashboard & Table Rendering Tests', () => {
         test('renderTermGroups renders term DTE range in header', () => {
             const container = document.createElement('div');
             const results = [
-                { strategyName: 'LEAP', filterConfig: { termType: 'Extra Long Term', minDTE: 300 }, trades: [] },
-                { strategyName: 'PCS', filterConfig: { termType: 'Medium Term', minDTE: 55, maxDTE: 185 }, trades: [] },
-                { strategyName: 'IC', filterConfig: { termType: 'Medium Term', minDTE: 40, maxDTE: 65 }, trades: [] }
+                { strategyName: 'LEAP', filterConfig: { termType: 'Extra Long Term', conditions: ['DTE >= 300'] }, trades: [] },
+                { strategyName: 'PCS', filterConfig: { termType: 'Medium Term', conditions: ['DTE >= 55', 'DTE <= 185'] }, trades: [] },
+                { strategyName: 'IC', filterConfig: { termType: 'Medium Term', conditions: ['DTE >= 40', 'DTE <= 65'] }, trades: [] }
             ];
 
             renderTermGroups(container, results);

@@ -19,7 +19,6 @@ maven_output.txt
 
 # OAuth tokens & local secret overrides (never bake into image)
 tokens*/
-service-account.json
 application-local.properties
 application-secret.properties
 .env

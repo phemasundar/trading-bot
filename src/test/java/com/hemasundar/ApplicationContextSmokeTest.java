@@ -28,7 +28,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "schwab.app-key=dummy",
         "schwab.app-secret=dummy",
         "finnhub.api-key=dummy",
-        "fmp.api-key=dummy",
         "schwab.api.parallel-threads=2",
         "schwab.api.rate-limit-pause-ms=1000",
         "securities.wiki.cache-hours=24",

@@ -88,6 +88,25 @@ public class CustomExecutionRepositoryTest {
         verify(client).patch(contains("custom_execution_results?id=eq.123"), eq("return=representation"), anyString());
     }
 
+    @Test
+    public void testUpdateCustomExecutionResult_EmptyArrayFallsBackToInsert() throws IOException {
+        StrategyResult result = StrategyResult.builder()
+                .strategyName("custom-strat")
+                .trades(Collections.emptyList())
+                .tradesFound(0)
+                .executionTimeMs(50)
+                .build();
+
+        when(client.patch(anyString(), eq("return=representation"), anyString()))
+                .thenReturn(new SupabaseResponse(200, "[]"));
+        when(client.post(anyString(), eq("return=minimal"), anyString()))
+                .thenReturn(new SupabaseResponse(201, ""));
+
+        repository.updateCustomExecutionResult(123L, result, List.of("AAPL"));
+
+        verify(client).post(contains("custom_execution_results"), eq("return=minimal"), anyString());
+    }
+
     @Test(expectedExceptions = IOException.class)
     public void testUpdateCustomExecutionResult_Error() throws IOException {
         StrategyResult result = StrategyResult.builder()
@@ -108,7 +127,7 @@ public class CustomExecutionRepositoryTest {
         String jsonResponse = "[{" +
                 "\"id\":1," +
                 "\"strategy_name\":\"custom-strat\"," +
-                "\"executed_at\":\"2024-03-20T10:00:00\"," +
+                "\"created_at\":\"2024-03-20T10:00:00Z\"," +
                 "\"trades\":[]," +
                 "\"trades_found\":0," +
                 "\"execution_time_ms\":50," +

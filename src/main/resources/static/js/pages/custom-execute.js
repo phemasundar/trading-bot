@@ -1,139 +1,29 @@
 /**
- * Trading Bot — Custom Options Execution
- * Options custom execution form logic, leg filters, strategy templates, and custom results loading.
+ * @fileoverview Custom Options Strategy Execution Page (`execute.html`).
+ * Manages custom strategy/leg filter inputs, template loading, single/batch re-execution, and custom cards.
  */
 
-import { registerModuleExports, registerActions, renderFilterHelpBtn, decodeAttr, escapeHtml, showToast, loadFilterDescriptions, autoAdjustSelectWidth } from './utils.js';
-import { initAuth, fetchAndRenderMarketStatus, API, startTimer, stopTimer, showErrorPanel, startPolling, pollUntilComplete } from './auth-api.js';
-import { renderFilterGrid, renderTechFiltersGrid } from './filter-panel.js';
-import { loadStrategyColumnsConfig, fetchAndInjectTodayPerformance } from './trade-table.js';
-import { loadCustomCardsList, reexecuteSingleCustomCard, renderTemplateAccordionList, executeAllCustomCards } from './custom-cards.js';
-import { addConditionRow, getConditionsFromContainer, fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from './condition-builder.js';
-import { buildResultCard, checkExecutionStatus } from './dashboard.js';
-import { appState } from './state.js';
+import { registerModuleExports, decodeAttr, escapeHtml } from '../core/formatters.js';
+import { registerActions, showToast, autoAdjustSelectWidth } from '../core/dom-actions.js';
+import { initAuth, fetchAndRenderMarketStatus, API } from '../core/auth-api.js';
+import { startTimer, stopTimer, showErrorPanel, startPolling, pollUntilComplete } from '../core/execution-stream.js';
+import { appState, uiHooks } from '../core/state.js';
+import { renderFilterHelpBtn, loadFilterDescriptions } from '../components/modals-help.js';
+import { STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS, EARNINGS_PRESETS } from '../components/filter-schemas.js';
+import { renderFilterGrid, renderTechFiltersGrid } from '../components/filter-panel.js';
+import { loadStrategyColumnsConfig, fetchAndInjectTodayPerformance } from '../components/trade-table.js';
+import '../components/trade-details-modal.js';
+import { loadCustomCardsList, reexecuteSingleCustomCard, renderTemplateAccordionList, executeAllCustomCards } from '../components/custom-cards.js';
+import { addConditionRow, getConditionsFromContainer, fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from '../components/condition-builder.js';
+import { buildResultCard } from '../components/strategy-cards.js';
 
 const getWinOrLocal = (name, fn) => (typeof window !== 'undefined' && name in window) ? window[name] : fn;
 
-const STRATEGY_TYPES = [
-    { value: 'PUT_CREDIT_SPREAD', label: 'Put Credit Spread', group: 'credit_spread' },
-    { value: 'CALL_CREDIT_SPREAD', label: 'Call Credit Spread', group: 'credit_spread' },
-    { value: 'IRON_CONDOR', label: 'Iron Condor', group: 'iron_condor' },
-    { value: 'LONG_CALL_LEAP', label: 'Long Call LEAP', group: 'leap' },
-    { value: 'BULLISH_BROKEN_WING_BUTTERFLY', label: 'Bullish Broken Wing Butterfly', group: 'bwb' },
-    { value: 'BULLISH_ZEBRA', label: 'Bullish ZEBRA', group: 'zebra' },
-    { value: 'SHORT_PUT', label: 'Short Put', group: 'short_put' },
-    { value: 'SHORT_STRANGLE', label: 'Short Strangle', group: 'short_strangle' },
-];
-
-const TRADE_VARIABLES = [
-    { value: 'DTE', label: 'DTE' },
-    { value: 'MAX_LOSS', label: 'MAX_LOSS ($)' },
-    { value: 'RETURN_ON_RISK', label: 'RETURN_ON_RISK (%)' },
-    { value: 'CAGR', label: 'CAGR (%)' },
-    { value: 'IV_PERCENTILE', label: 'IV_PERCENTILE' },
-    { value: 'IV_RANK', label: 'IV_RANK' },
-    { value: 'LOWER_BREAKEVEN_PRICE', label: 'LOWER_BREAKEVEN_PRICE ($)', placeholder: 'e.g. LOWER_EXPECTED_MOVE_PRICE' },
-    { value: 'UPPER_BREAKEVEN_PRICE', label: 'UPPER_BREAKEVEN_PRICE ($)', placeholder: 'e.g. UPPER_EXPECTED_MOVE_PRICE' },
-    { value: 'LOWER_EXPECTED_MOVE_PRICE', label: 'LOWER_EXPECTED_MOVE_PRICE ($)' },
-    { value: 'UPPER_EXPECTED_MOVE_PRICE', label: 'UPPER_EXPECTED_MOVE_PRICE ($)' },
-    { value: 'DOWNSIDE_EXPECTED_MOVE_DOLLARS', label: 'DOWNSIDE_EXPECTED_MOVE_DOLLARS ($)' },
-    { value: 'UPSIDE_EXPECTED_MOVE_DOLLARS', label: 'UPSIDE_EXPECTED_MOVE_DOLLARS ($)' },
-    { value: 'DOWNSIDE_EXPECTED_MOVE_PCT', label: 'DOWNSIDE_EXPECTED_MOVE_PCT (%)' },
-    { value: 'UPSIDE_EXPECTED_MOVE_PCT', label: 'UPSIDE_EXPECTED_MOVE_PCT (%)' },
-    { value: 'BREAK_EVEN_PCT', label: 'BREAK_EVEN_PCT (%)' },
-    { value: 'UPPER_BREAK_EVEN_DELTA', label: 'UPPER_BREAK_EVEN_DELTA' },
-    { value: 'TOTAL_DEBIT', label: 'TOTAL_DEBIT ($)' },
-    { value: 'NET_CREDIT', label: 'NET_CREDIT ($)' },
-    { value: 'OPTION_PRICE_PCT', label: 'OPTION_PRICE_PCT (%)' },
-    { value: 'BREAKEVEN_CAGR', label: 'BREAKEVEN_CAGR (%)' },
-    { value: 'COST_SAVINGS_PCT', label: 'COST_SAVINGS_PCT (%)' },
-    { value: 'ANNUALIZED_EXTRINSIC_PCT', label: 'ANNUALIZED_EXTRINSIC_PCT (%)' },
-    { value: 'MAX_LOSS_UPSIDE', label: 'MAX_LOSS_UPSIDE ($)' },
-    { value: 'MAX_LOSS_DOWNSIDE', label: 'MAX_LOSS_DOWNSIDE ($)' },
-    {
-        value: 'BOLLINGER_BAND',
-        label: 'Bollinger Band',
-        operators: ['==', '<=', '>='],
-        allowCustom: false,
-        predefinedValues: [
-            { value: 'LOWER_BAND', label: 'At/below lower band (LOWER_BAND)' },
-            { value: 'UPPER_BAND', label: 'At/above upper band (UPPER_BAND)' },
-        ]
-    },
-];
-
-
-const LEG_VARIABLES = [
-    { value: 'DELTA', label: 'DELTA' },
-    { value: 'OPEN_INTEREST', label: 'OPEN_INTEREST' },
-    { value: 'VOLUME', label: 'VOLUME' },
-    { value: 'IV', label: 'IV' },
-    { value: 'MARK', label: 'MARK (Premium)' },
-    { value: 'BID', label: 'BID' },
-    { value: 'ASK', label: 'ASK' },
-    { value: 'STRIKE_PRICE', label: 'STRIKE_PRICE' },
-];
-
-
-const STRATEGY_LEG_CONFIG = {
-    credit_spread: [
-        { prefix: 'shortLeg', title: 'Short Leg' },
-        { prefix: 'longLeg', title: 'Long Leg' }
-    ],
-    iron_condor: [
-        { prefix: 'putShortLeg', title: 'Put Short Leg' },
-        { prefix: 'putLongLeg', title: 'Put Long Leg' },
-        { prefix: 'callShortLeg', title: 'Call Short Leg' },
-        { prefix: 'callLongLeg', title: 'Call Long Leg' }
-    ],
-    leap: [
-        { prefix: 'longCall', title: 'Long Call' }
-    ],
-    bwb: [
-        { prefix: 'leg1Long', title: 'Lower Strike Long Leg' },
-        { prefix: 'leg2Short', title: 'Middle Short Legs' },
-        { prefix: 'leg3Long', title: 'Upper Strike Long Leg' }
-    ],
-    zebra: [
-        { prefix: 'shortCall', title: 'Short Call' },
-        { prefix: 'longCall', title: 'Long Call' }
-    ],
-    short_put: [
-        { prefix: 'shortLeg', title: 'Short Put Leg' }
-    ],
-    short_strangle: [
-        { prefix: 'putShortLeg', title: 'Short Put Leg' },
-        { prefix: 'callShortLeg', title: 'Short Call Leg' }
-    ],
-};
-
-const STRATEGY_SCALAR_FIELDS = {
-    credit_spread: [],
-    iron_condor: [],
-    leap: [
-        { key: 'marginInterestRate', label: 'Margin Interest Rate', placeholder: '6.0', step: '0.1' },
-        { key: 'savingsInterestRate', label: 'Savings Interest Rate', placeholder: '10.0', step: '0.1' },
-        { key: 'relaxationPriority', label: 'Relaxation Priority (comma separated)', placeholder: 'BREAKEVEN_CAGR, OPTION_PRICE_PCT, COST_SAVINGS_PCT', type: 'text' },
-        { key: 'sortPriority', label: 'Sort Priority (comma separated)', placeholder: 'daysToExpiration, costSavingsPercent', type: 'text' },
-    ],
-    bwb: [
-        { key: 'priceVsMaxDebitRatio', label: 'Price/Debit Ratio', placeholder: '2.0', step: '0.1' },
-    ],
-    zebra: [],
-    short_put: [],
-    short_strangle: [],
-};
-
-const EARNINGS_PRESETS = [
-    { value: '', label: '— None (Ignore Earnings) —', conditions: [] },
-    { value: 'DAYS_TO_NEXT_EARNINGS >= DTE', label: 'No Earnings Before Expiration', conditions: ['DAYS_TO_NEXT_EARNINGS >= DTE'] },
-    { value: 'EARNINGS_NEAREST_TO_DTE <= DTE - 10', label: 'Safe Close (≤ DTE - 10)', conditions: ['EARNINGS_NEAREST_TO_DTE <= DTE - 10'] },
-    { value: 'EARNINGS_NEAREST_TO_DTE <= DTE - 5', label: 'Safe Close (≤ DTE - 5)', conditions: ['EARNINGS_NEAREST_TO_DTE <= DTE - 5'] },
-    { value: 'DAYS_TO_NEXT_EARNINGS >= DTE, EARNINGS_NEAREST_TO_DTE <= DTE - 10', label: 'No Earnings & Safe Close', conditions: ['DAYS_TO_NEXT_EARNINGS >= DTE', 'EARNINGS_NEAREST_TO_DTE <= DTE - 10'] },
-    { value: 'DAYS_TO_NEXT_EARNINGS <= 14', label: 'Capture Earnings Premium (≤ 14d)', conditions: ['DAYS_TO_NEXT_EARNINGS <= 14'] },
-    { value: 'CUSTOM', label: 'Custom Condition', conditions: null }
-];
-
+/**
+ * Updates `#earnings-conditions-input` when the user chooses a predefined earnings preset.
+ *
+ * @param {HTMLSelectElement} selectEl - Earnings preset `<select>` element
+ */
 function onEarningsPresetChange(selectEl) {
     const val = selectEl ? selectEl.value : '';
     const condInput = document.getElementById('earnings-conditions-input');
@@ -144,6 +34,9 @@ function onEarningsPresetChange(selectEl) {
     }
 }
 
+/**
+ * Synchronizes `#earnings-preset-select` selection to match manual earnings condition input text.
+ */
 function syncEarningsPresetFromInput() {
     const condInput = document.getElementById('earnings-conditions-input');
     const selectEl = document.getElementById('earnings-preset-select');
@@ -161,6 +54,11 @@ function syncEarningsPresetFromInput() {
     selectEl.value = matched ? matched.value : 'CUSTOM';
 }
 
+/**
+ * Initializes `execute.html`: mounts technical filters, populates strategy dropdowns, and loads saved cards.
+ *
+ * @returns {Promise<void>}
+ */
 async function initExecutePage() {
     if (typeof renderTechnicalFiltersPanel === 'function') renderTechnicalFiltersPanel();
     const authed = await initAuth();
@@ -220,6 +118,11 @@ async function initExecutePage() {
 }
 
 
+/**
+ * Checks `/api/status` on page load and attaches live progress polling if a custom job is running.
+ *
+ * @returns {Promise<void>}
+ */
 async function checkCustomExecutionStatus() {
     try {
         const progress = document.getElementById('custom-progress');
@@ -235,7 +138,7 @@ async function checkCustomExecutionStatus() {
                 execAllBtn.disabled = true;
                 execAllBtn.innerHTML = '⏳ Executing...';
             }
-            const btnSel = 'button[data-action="reexecute-custom-strategy"], button[onclick*="reexecuteCustomStrategy"]';
+            const btnSel = 'button[data-action="reexecute-custom-strategy"]';
             document.querySelectorAll(btnSel).forEach(b => b.disabled = true);
             getWinOrLocal('startPolling', startPolling)(() => {
                 progress.className = 'progress-container';
@@ -254,6 +157,13 @@ async function checkCustomExecutionStatus() {
     } catch (e) { /* ignore */ }
 }
 
+/**
+ * Recursively flattens a nested filter object into dot-notation keys excluding root `conditions`.
+ *
+ * @param {Object} ob - Nested filter object
+ * @param {string} [prefix=''] - Current key path prefix
+ * @returns {Object} flat dot-keyed map
+ */
 function flattenFilterObject(ob, prefix = '') {
     const res = {};
     for (const [k, v] of Object.entries(ob || {})) {
@@ -267,6 +177,7 @@ function flattenFilterObject(ob, prefix = '') {
     return res;
 }
 
+/** Clears all scalar `[data-filter]` inputs on the form. */
 function resetScalarFilterInputs() {
     document.querySelectorAll('[data-filter]').forEach(inp => {
         if (inp.type === 'checkbox') {
@@ -277,6 +188,11 @@ function resetScalarFilterInputs() {
     });
 }
 
+/**
+ * Populates `[data-filter]` scalar inputs from a flattened key/value map.
+ *
+ * @param {Object} flatFilters - Flattened key/value map
+ */
 function populateScalarFilterInputs(flatFilters) {
     for (const [k, v] of Object.entries(flatFilters)) {
         const el = document.querySelector(`[data-filter="${k}"]`);
@@ -294,6 +210,12 @@ function populateScalarFilterInputs(flatFilters) {
 
 const _strategyTemplates = [];
 
+/**
+ * Renders configured predefined strategy templates matching `strategyType` inside `#strategy-templates`.
+ *
+ * @param {string} strategyType - Selected strategy enum name
+ * @returns {Promise<void>}
+ */
 async function renderStrategyTemplates(strategyType) {
     _strategyTemplates.length = 0;
     const result = await renderTemplateAccordionList({
@@ -333,6 +255,11 @@ async function renderStrategyTemplates(strategyType) {
     return result;
 }
 
+/**
+ * Loads a predefined strategy template's parameters into the Custom Execute form.
+ *
+ * @param {Object|string} strategyOrJson - Template config object or encoded JSON string
+ */
 function loadTemplateParams(strategyOrJson) {
     try {
         const strategy = typeof strategyOrJson === 'string' ? JSON.parse(decodeAttr(strategyOrJson)) : strategyOrJson;
@@ -399,6 +326,12 @@ function loadTemplateParams(strategyOrJson) {
     }
 }
 
+/**
+ * Populates the Custom Execute form from a saved result card's `filterConfig` dataset attribute.
+ *
+ * @param {HTMLElement} btn - Card Load/Execute action button
+ * @param {boolean} [isReexecute=false] - True when preparing in-place re-execution
+ */
 function loadFiltersFromResult(btn, isReexecute = false) {
     try {
         const filterConfigStr = decodeAttr(btn.dataset.filterConfig);
@@ -496,6 +429,11 @@ function loadFiltersFromResult(btn, isReexecute = false) {
         showToast('Failed to load filters', 'error');
     }
 }
+/**
+ * Renders strategy-specific scalar options and option-leg condition sections into `#specific-filters`.
+ *
+ * @param {string} strategyValue - Strategy enum name
+ */
 function renderSpecificFilters(strategyValue) {
     const container = document.getElementById('specific-filters');
     if (!container) return;
@@ -546,6 +484,13 @@ function renderSpecificFilters(strategyValue) {
     container.innerHTML = html;
 }
 
+/**
+ * Triggers single-card in-place re-execution for a saved custom strategy card.
+ *
+ * @param {HTMLElement} btn - Card Execute button
+ * @param {string|number} strategyId - Existing custom result ID
+ * @returns {Promise<void>}
+ */
 async function reexecuteCustomStrategy(btn, strategyId) {
     return reexecuteSingleCustomCard({
         btn,
@@ -560,6 +505,12 @@ async function reexecuteCustomStrategy(btn, strategyId) {
     });
 }
 
+/**
+ * Collects all form inputs and condition builders into a `/api/execute/custom` payload.
+ *
+ * @param {string|number|null} [customResultId=null] - Existing record ID when patching in place
+ * @returns {Object|null} request payload or null when required fields are missing/invalid
+ */
 function getCustomStrategyPayload(customResultId = null) {
     const typeEl = document.getElementById('strategy-type');
     const securitiesEl = document.getElementById('securities-input');
@@ -650,6 +601,13 @@ function getCustomStrategyPayload(customResultId = null) {
     return body;
 }
 
+/**
+ * Submits a custom options strategy execution request and begins monitoring progress.
+ *
+ * @param {string|number|null} [customResultId=null] - Record ID for in-place PATCH updates
+ * @param {boolean} [isBatch=false] - When true, awaits completion via `pollUntilComplete`
+ * @returns {Promise<boolean>} true if execution started successfully
+ */
 async function executeCustom(customResultId = null, isBatch = false) {
     const typeEl = document.getElementById('strategy-type');
     const securitiesEl = document.getElementById('securities-input');
@@ -697,6 +655,12 @@ async function executeCustom(customResultId = null, isBatch = false) {
     }
 }
 
+/**
+ * Loads and renders saved custom strategy execution cards into `#custom-results`.
+ *
+ * @param {string|number|null} [updatedResultId=null] - Recently updated ID to auto-expand
+ * @returns {Promise<void>}
+ */
 async function loadCustomResults(updatedResultId = null) {
     return loadCustomCardsList({
         containerId: 'custom-results',
@@ -712,24 +676,28 @@ async function loadCustomResults(updatedResultId = null) {
         hasItemsFn: r => r.trades && r.trades.length > 0,
         onLoadedFn: container => getWinOrLocal('fetchAndInjectTodayPerformance', fetchAndInjectTodayPerformance)(container),
         onErrorFn: () => {
-            if (typeof checkExecutionStatus === 'function') {
-                checkExecutionStatus();
-            }
+            const checkFn = (typeof window !== 'undefined' && typeof window.checkExecutionStatus === 'function')
+                ? window.checkExecutionStatus
+                : (uiHooks.checkExecutionStatus || checkCustomExecutionStatus);
+            if (checkFn) checkFn();
         }
     });
 }
 
+/**
+ * Collects all saved custom strategy cards and launches sequential batch execution via `/api/execute/custom/batch`.
+ *
+ * @returns {Promise<void>}
+ */
 function reexecuteAllCustomStrategies() {
     return executeAllCustomCards({
         containerId: 'custom-results',
         executeAllBtnId: 'execute-all-custom-btn',
-        cardBtnSelector: 'button[data-action="reexecute-custom-strategy"], button[onclick*="reexecuteCustomStrategy"]',
+        cardBtnSelector: 'button[data-action="reexecute-custom-strategy"]',
         batchApiEndpoint: '/api/execute/custom/batch',
         buildRequestFn: (card, execBtn) => {
             loadFiltersFromResult(execBtn, true);
-            const onclickAttr = execBtn.getAttribute('onclick') || '';
-            const match = onclickAttr.match(/reexecuteCustomStrategy\(\s*this\s*,\s*['"]?([^'")]+)['"]?\s*\)/);
-            const customResultId = (execBtn.dataset && execBtn.dataset.resultId) || (match ? match[1] : null);
+            const customResultId = (execBtn.dataset && execBtn.dataset.resultId) || null;
             return getCustomStrategyPayload(customResultId);
         },
         reloadResultsFn: () => loadCustomResults(),
@@ -753,22 +721,18 @@ registerActions({
 });
 
 const CUSTOM_EXECUTE_EXPORTS = {
-    STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS,
     initExecutePage, checkCustomExecutionStatus, renderStrategyTemplates, loadTemplateParams,
     loadFiltersFromResult, reexecuteCustomStrategy, reexecuteAllCustomStrategies, renderSpecificFilters,
-    getCustomStrategyPayload, executeCustom, loadCustomResults, EARNINGS_PRESETS,
+    getCustomStrategyPayload, executeCustom, loadCustomResults,
     onEarningsPresetChange, syncEarningsPresetFromInput
 };
 
 registerModuleExports(CUSTOM_EXECUTE_EXPORTS);
 
-export * from './condition-builder.js';
-export { escapeHtml } from './utils.js';
 export {
-    STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS,
     initExecutePage, checkCustomExecutionStatus, renderStrategyTemplates, loadTemplateParams,
     loadFiltersFromResult, reexecuteCustomStrategy, reexecuteAllCustomStrategies, renderSpecificFilters,
-    getCustomStrategyPayload, executeCustom, loadCustomResults, EARNINGS_PRESETS,
+    getCustomStrategyPayload, executeCustom, loadCustomResults,
     onEarningsPresetChange, syncEarningsPresetFromInput
 };
 

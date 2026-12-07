@@ -442,7 +442,7 @@ describe('Technical Screener Execution Tests', () => {
                     <button class="btn btn-sm btn-ghost" 
                         data-request-params="{&quot;screenerType&quot;:&quot;PRICE_DROP&quot;,&quot;alias&quot;:&quot;Drop 1&quot;,&quot;securities&quot;:&quot;AAPL&quot;}"
                         data-screener-name="Drop 1"
-                        onclick="reexecuteCustomScreener(this, '201')">▶ Execute</button>
+                        data-action="reexecute-custom-screener" data-result-id="201">▶ Execute</button>
                 </div>
             </div>
             <select id="screener-type"><option value="PRICE_DROP">Price Drop</option></select>
@@ -492,7 +492,7 @@ describe('Technical Screener Execution Tests', () => {
             <button id="execute-all-screener-btn">▶ Execute All</button>
             <div id="screener-custom-results">
                 <div class="card">
-                    <button onclick="reexecuteCustomScreener(this, '201')">▶ Execute</button>
+                    <button data-action="reexecute-custom-screener" data-result-id="201">▶ Execute</button>
                 </div>
             </div>
             <div id="screener-custom-progress" style="display:none;"></div>

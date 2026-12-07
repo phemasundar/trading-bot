@@ -113,9 +113,9 @@ LEAPs span multiple quarters of earnings; event filters protect against short-te
         - "DELTA >= 0.70"
         - "OPEN_INTEREST >= 50"
     relaxationPriority:
-      - "maxCAGRForBreakEven"
-      - "maxOptionPricePercent"
-      - "minCostSavingsPercent"
+      - "BREAKEVEN_CAGR"
+      - "OPTION_PRICE_PCT"
+      - "COST_SAVINGS_PCT"
     sortPriority:
       - "daysToExpiration"
       - "costSavingsPercent"

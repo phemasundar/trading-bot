@@ -1,11 +1,15 @@
 /**
- * Trading Bot — Custom Card Actions, Deletion Modals, Accordions & Batch Re-Execution
+ * @fileoverview Custom Card Actions, Deletion Modals, Accordions & Batch Re-Execution.
+ * Shared UI helpers for Load/Execute/Delete card buttons, template lists, and sequential batch runs.
  */
 
-import { registerModuleExports, registerActions, createModalOverlay, closeModalOverlay, escapeAttr, showToast } from './utils.js';
-import { API, startTimer, stopTimer, startPolling, pollUntilComplete } from './auth-api.js';
-import { showDashboardFilterBar, hideDashboardFilterBar, resetDashboardFilter } from './filter-panel.js';
-import { appState } from './state.js';
+import { registerModuleExports, escapeAttr } from '../core/formatters.js';
+import { registerActions, showToast } from '../core/dom-actions.js';
+import { createModalOverlay, closeModalOverlay } from './modals-help.js';
+import { API } from '../core/auth-api.js';
+import { startTimer, stopTimer, startPolling, pollUntilComplete } from '../core/execution-stream.js';
+import { showDashboardFilterBar, hideDashboardFilterBar, resetDashboardFilter } from './results-filter-bar.js';
+import { appState } from '../core/state.js';
 
 const getWindowOrLocal = (name, localFn) => (typeof window !== 'undefined' && name in window) ? window[name] : localFn;
 
@@ -17,13 +21,10 @@ const getWindowOrLocal = (name, localFn) => (typeof window !== 'undefined' && na
 function renderCardActionButtons({
     hasLoad = false,
     loadAction = '',
-    loadFn = '',
     hasExecute = false,
     executeAction = '',
-    executeFn = '',
     hasDelete = false,
     deleteAction = '',
-    deleteFn = '',
     dataAttrs = {}
 }) {
     let isFirst = true;
@@ -42,21 +43,16 @@ function renderCardActionButtons({
         }
     }
 
-    const resolveAct = (act, fallbackFn) => act || (fallbackFn && fallbackFn.includes('(') ? fallbackFn.split('(')[0] : '');
-    const lAct = resolveAct(loadAction, loadFn);
-    const eAct = resolveAct(executeAction, executeFn);
-    const dAct = resolveAct(deleteAction, deleteFn);
-
     const loadBtn = hasLoad
-        ? `<button type="button" class="btn btn-primary btn-sm" style="${getMargin()}" data-action="${escapeAttr(lAct)}" data-stop-propagation="true"${attrStr}>⬆ Load</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm" style="${getMargin()}" data-action="${escapeAttr(loadAction)}" data-stop-propagation="true"${attrStr}>⬆ Load</button>`
         : '';
 
     const executeBtn = hasExecute
-        ? `<button type="button" class="btn btn-primary btn-sm" style="${getMargin()}" data-action="${escapeAttr(eAct)}" data-stop-propagation="true"${attrStr}>▶ Execute</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm" style="${getMargin()}" data-action="${escapeAttr(executeAction)}" data-stop-propagation="true"${attrStr}>▶ Execute</button>`
         : '';
 
     const deleteBtn = hasDelete
-        ? `<button type="button" class="btn btn-danger btn-sm" style="${getMargin()}" data-action="${escapeAttr(dAct)}" data-stop-propagation="true"${attrStr}>🗑 Delete</button>`
+        ? `<button type="button" class="btn btn-danger btn-sm" style="${getMargin()}" data-action="${escapeAttr(deleteAction)}" data-stop-propagation="true"${attrStr}>🗑 Delete</button>`
         : '';
 
     return {
@@ -119,6 +115,7 @@ async function deleteCardWithAnimation(card, deletePromiseFn, successMessage) {
     }
 }
 
+/** Opens a deletion confirmation modal for a custom strategy result card. */
 function confirmDeleteCustomResult(resultId, card) {
     showDeleteConfirmationModal({
         title: 'Delete Execution Result?',
@@ -127,6 +124,7 @@ function confirmDeleteCustomResult(resultId, card) {
     });
 }
 
+/** Deletes a custom card via API, animates removal, and updates header badge counts. */
 async function deleteCustomCardAndRefreshCount({ card, apiDeleteFn, toastMessage, containerId, btnId, countBadgeId, filterPrefix = null }) {
     await deleteCardWithAnimation(card, apiDeleteFn, toastMessage);
     const container = document.getElementById(containerId);
@@ -144,6 +142,7 @@ async function deleteCustomCardAndRefreshCount({ card, apiDeleteFn, toastMessage
     }
 }
 
+/** Deletes a custom strategy execution record and updates `#custom-results` state. */
 async function deleteCustomResult(resultId, card) {
     await deleteCustomCardAndRefreshCount({
         card,
@@ -156,6 +155,7 @@ async function deleteCustomResult(resultId, card) {
     });
 }
 
+/** Opens a deletion confirmation modal for a custom screener result card. */
 function confirmDeleteCustomScreenerResult(resultId, card) {
     showDeleteConfirmationModal({
         title: 'Delete Screener Result',
@@ -164,6 +164,7 @@ function confirmDeleteCustomScreenerResult(resultId, card) {
     });
 }
 
+/** Deletes a custom screener execution record and updates `#screener-custom-results` state. */
 async function deleteCustomScreenerResult(resultId, card) {
     await deleteCustomCardAndRefreshCount({
         card,
@@ -341,6 +342,7 @@ async function renderTemplateAccordionList({ containerId, configKey, filterFn, b
 
 // ── Common "Execute All" Orchestrator ──
 
+/** Updates visibility of Execute All buttons and count badges for custom result lists. */
 function updateExecuteAllButtonState({ btnId, countBadgeId, count = 0 }) {
     const btn = document.getElementById(btnId);
     const badge = document.getElementById(countBadgeId);

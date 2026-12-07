@@ -308,7 +308,7 @@ Completed the migration from a monolithic `AppConfig` to granular, service-speci
 
 ### Features
 
-- **Modular Configuration**: Decoupled application settings into dedicated POJOs (`SupabaseConfig`, `SchwabConfig`, `FinnHubConfig`, `SecurityConfig`, `GoogleSheetsConfig`, `TelegramConfig`).
+- **Modular Configuration**: Decoupled application settings into dedicated POJOs (`SupabaseConfig`, `SchwabConfig`, `FinnHubConfig`, `SecurityConfig`, `TelegramConfig`).
 - **85% Coverage Threshold**: Verified project-wide instruction coverage of 85% (1,213/8,367 instruction blocks covered).
 - **Stabilized Test Suite**: Refactored all 260 tests to use modular config classes and constructor injection, resolving all compilation errors and dependency injection ambiguities.
 - **Legacy Cleanup**: Removed monolithic `AppConfig.java` and `TestConfig.java` from the codebase.

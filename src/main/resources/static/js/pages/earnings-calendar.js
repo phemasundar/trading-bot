@@ -1,10 +1,11 @@
 /**
- * Trading Bot — Earnings Calendar
- * Monthly calendar view and event details (earnings-calendar.html).
+ * @fileoverview Earnings Calendar (`earnings-calendar.html`).
+ * Renders the monthly earnings calendar grid, day-selection panel, and forced refresh polling.
  */
 
-import { registerModuleExports, registerActions, escapeAttr, showToast, timeAgo, formatRevenue, formatHourBadge, formatExpiryDate } from './utils.js';
-import { API } from './auth-api.js';
+import { registerModuleExports, escapeAttr, timeAgo, formatRevenue, formatHourBadge, formatExpiryDate } from '../core/formatters.js';
+import { registerActions, showToast } from '../core/dom-actions.js';
+import { API } from '../core/auth-api.js';
 
 let _calEvents = {};
 let _calLastUpdated = null;
@@ -17,6 +18,7 @@ const MONTH_NAMES = [
     'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
+/** Initializes or refreshes the monthly earnings calendar grid and background sync status. */
 async function initEarningsCalendar(preserveMonth = false) {
     let res = null;
     try {
@@ -100,6 +102,7 @@ async function refreshAllEarnings() {
     }
 }
 
+/** Clears any active earnings calendar refresh polling timer. */
 function stopEarningsRefreshPolling() {
     if (_calRefreshPollTimer) {
         clearInterval(_calRefreshPollTimer);

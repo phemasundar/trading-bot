@@ -1,13 +1,10 @@
 /.idea/*
 /target/*
 
-# Secrets - use test.properties.template as reference
+# Legacy local test properties (do not commit)
 src/test/resources/test.properties
 /logs/*
 
-# Google Service Account credentials (SECURITY: DO NOT COMMIT!)
-service-account.json
-*.iam.gserviceaccount.com.json
 /.vscode/
 
 # Vaadin

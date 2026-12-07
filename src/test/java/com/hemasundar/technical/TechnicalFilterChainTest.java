@@ -31,12 +31,11 @@ public class TechnicalFilterChainTest {
     }
 
     @Test
-    public void testTechnicalFilterChain_Builder() {
-        TechnicalFilterChain chain = TechnicalFilterChain.builder()
-                .withRSI(RSIFilter.builder().period(14).build())
-                .rsiCondition(RSICondition.OVERBOUGHT)
-                .build();
-        
+    public void testTechnicalFilterChain_SingleIndicator() {
+        TechnicalFilterChain chain = TechnicalFilterChain.of(
+                TechnicalIndicators.builder().rsiFilter(RSIFilter.builder().period(14).build()).build(),
+                TechFilterConditions.builder().rsiCondition(RSICondition.OVERBOUGHT).build());
+
         Assert.assertNotNull(chain.getRsiFilter());
         Assert.assertEquals(chain.getRsiCondition(), RSICondition.OVERBOUGHT);
         Assert.assertNull(chain.getBollingerFilter());
@@ -59,11 +58,10 @@ public class TechnicalFilterChainTest {
 
     @Test
     public void testGetFiltersSummary() {
-        TechnicalFilterChain chain = TechnicalFilterChain.builder()
-                .withRSI(RSIFilter.builder().period(14).build())
-                .rsiCondition(RSICondition.OVERSOLD)
-                .build();
-        
+        TechnicalFilterChain chain = TechnicalFilterChain.of(
+                TechnicalIndicators.builder().rsiFilter(RSIFilter.builder().period(14).build()).build(),
+                TechFilterConditions.builder().rsiCondition(RSICondition.OVERSOLD).build());
+
         String summary = chain.getFiltersSummary();
         Assert.assertTrue(summary.contains("RSI"));
         Assert.assertTrue(summary.contains("OVERSOLD"));
@@ -112,17 +110,20 @@ public class TechnicalFilterChainTest {
     }
 
     @Test
-    public void testBuilderWithOtherFields() {
+    public void testOfWithOtherFields() {
         RSIFilter rsi = RSIFilter.builder().build();
         BollingerBandsFilter bb = BollingerBandsFilter.builder().build();
 
-        TechnicalFilterChain chain = TechnicalFilterChain.builder()
-                .withRSI(rsi)
-                .withBollingerBands(bb)
-                .withDollarVolume(DollarVolumeFilter.builder().build())
-                .rsiCondition(RSICondition.OVERSOLD)
-                .bollingerCondition(BollingerCondition.LOWER_BAND)
-                .build();
+        TechnicalFilterChain chain = TechnicalFilterChain.of(
+                TechnicalIndicators.builder()
+                        .rsiFilter(rsi)
+                        .bollingerFilter(bb)
+                        .dollarVolumeFilter(DollarVolumeFilter.builder().build())
+                        .build(),
+                TechFilterConditions.builder()
+                        .rsiCondition(RSICondition.OVERSOLD)
+                        .bollingerCondition(BollingerCondition.LOWER_BAND)
+                        .build());
 
         Assert.assertEquals(chain.getRsiFilter(), rsi);
         Assert.assertEquals(chain.getBollingerFilter(), bb);

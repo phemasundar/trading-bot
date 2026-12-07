@@ -147,18 +147,22 @@ public class SecuritiesResolver {
     }
 
     /**
-     * Loads predefined static securities maps from YAML classpath resources.
+     * Dynamically discovers all securities YAML files under {@code securities/} on the classpath
+     * and returns a map keyed by both stripped short alias (e.g. {@code portfolio}, {@code 2026})
+     * and raw base filename (e.g. {@code 1_portfolio}, {@code 4_2026}).
      *
      * @return mutable map from key → list of ticker symbols
-     * @throws IOException if a static YAML file cannot be read
+     * @throws IOException if resource discovery or a static YAML file read fails
      */
     public Map<String, List<String>> loadSecuritiesMaps() throws IOException {
         Map<String, List<String>> map = new HashMap<>();
-        map.put("portfolio", loadSecurities(FilePaths.portfolioSecurities));
-        map.put("top100",    loadSecurities(FilePaths.top100Securities));
-        map.put("bullish",   loadSecurities(FilePaths.bullishSecurities));
-        map.put("2026",      loadSecurities(FilePaths.securities2026));
-        map.put("tracking",  loadSecurities(FilePaths.trackingSecurities));
+        for (String fileName : discoverSecuritiesResources().keySet()) {
+            List<String> symbols = loadSecurities("securities/" + fileName);
+            String baseName = stripExtension(fileName);
+            map.put(baseName, symbols);
+            String shortKey = baseName.replaceFirst("^\\d+[_-]", "");
+            map.putIfAbsent(shortKey, symbols);
+        }
         return map;
     }
 
@@ -170,27 +174,8 @@ public class SecuritiesResolver {
      * @throws IOException if discovery fails
      */
     public List<SecuritiesGroupDto> loadSecuritiesGroups() throws IOException {
-        Resource[] yamlResources = resourcePatternResolver.getResources("classpath*:securities/*.yaml");
-        Resource[] ymlResources = resourcePatternResolver.getResources("classpath*:securities/*.yml");
-
-        Map<String, Resource> resourceMap = new TreeMap<>();
-        if (yamlResources != null) {
-            for (Resource r : yamlResources) {
-                if (r.getFilename() != null) {
-                    resourceMap.put(r.getFilename(), r);
-                }
-            }
-        }
-        if (ymlResources != null) {
-            for (Resource r : ymlResources) {
-                if (r.getFilename() != null) {
-                    resourceMap.put(r.getFilename(), r);
-                }
-            }
-        }
-
         List<SecuritiesGroupDto> groups = new ArrayList<>();
-        for (Map.Entry<String, Resource> entry : resourceMap.entrySet()) {
+        for (Map.Entry<String, Resource> entry : discoverSecuritiesResources().entrySet()) {
             String fileName = entry.getKey();
             Resource resource = entry.getValue();
             try (InputStream is = resource.getInputStream()) {
@@ -207,7 +192,7 @@ public class SecuritiesResolver {
                         .distinct()
                         .collect(Collectors.toList());
 
-                String baseName = fileName.contains(".") ? fileName.substring(0, fileName.lastIndexOf('.')) : fileName;
+                String baseName = stripExtension(fileName);
                 String displayName = formatDisplayName(baseName);
 
                 groups.add(SecuritiesGroupDto.builder()
@@ -222,6 +207,26 @@ public class SecuritiesResolver {
             }
         }
         return groups;
+    }
+
+    private Map<String, Resource> discoverSecuritiesResources() throws IOException {
+        Map<String, Resource> resourceMap = new TreeMap<>();
+        for (String pattern : List.of("classpath*:securities/*.yaml", "classpath*:securities/*.yml")) {
+            Resource[] resources = resourcePatternResolver.getResources(pattern);
+            if (resources == null) {
+                continue;
+            }
+            for (Resource r : resources) {
+                if (r.getFilename() != null) {
+                    resourceMap.put(r.getFilename(), r);
+                }
+            }
+        }
+        return resourceMap;
+    }
+
+    private static String stripExtension(String fileName) {
+        return fileName.contains(".") ? fileName.substring(0, fileName.lastIndexOf('.')) : fileName;
     }
 
     /**

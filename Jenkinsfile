@@ -12,7 +12,6 @@ pipeline {
         APP_KEY = credentials('trading-bot-app-key')
         APP_SECRET = credentials('trading-bot-pp-secret')
         FINNHUB_API_KEY = credentials('trading-bot-finnhub-api-key')
-        FMP_API_KEY = credentials('trading-bot-fmp-api-key')
         TELEGRAM_BOT_TOKEN = credentials('trading-bot-telegram-token')
         TELEGRAM_CHAT_ID = credentials('trading-bot-telegram-chat-id')
     }

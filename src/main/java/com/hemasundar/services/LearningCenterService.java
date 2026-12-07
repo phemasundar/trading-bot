@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -31,6 +32,8 @@ import java.util.stream.Stream;
 public class LearningCenterService {
 
     private final ResourcePatternResolver resourcePatternResolver = new PathMatchingResourcePatternResolver();
+    private volatile List<StrategyDescriptionDto> cachedDescriptions;
+    private volatile List<OptionGreekDto> cachedGreeks;
 
     /**
      * Retrieves all discovered option strategies parsed from markdown descriptions.
@@ -67,89 +70,89 @@ public class LearningCenterService {
     }
 
     /**
-     * Discovers and parses all markdown files in static/descriptions/.
+     * Discovers and parses all markdown files in {@code static/descriptions/}, memoizing the result in memory.
      *
-     * @return list of parsed strategy descriptions
+     * @return cached unmodifiable list of parsed strategy descriptions
      */
     public List<StrategyDescriptionDto> loadAllDescriptions() {
+        List<StrategyDescriptionDto> snapshot = cachedDescriptions;
+        if (snapshot != null) {
+            return snapshot;
+        }
         List<StrategyDescriptionDto> results = new ArrayList<>();
         Map<String, String> contentsByFilename = loadMarkdownContents();
 
         for (Map.Entry<String, String> entry : contentsByFilename.entrySet()) {
-            String filename = entry.getKey();
-            String content = entry.getValue();
-            StrategyDescriptionDto dto = parseMarkdown(filename, content);
+            StrategyDescriptionDto dto = parseMarkdown(entry.getKey(), entry.getValue());
             if (dto != null) {
                 results.add(dto);
             }
         }
-        return results;
+        snapshot = List.copyOf(results);
+        cachedDescriptions = snapshot;
+        return snapshot;
     }
 
     private Map<String, String> loadMarkdownContents() {
         Map<String, String> contents = new LinkedHashMap<>();
-        try {
-            List<Resource> resourceList = new ArrayList<>();
-            Resource[] rootResources = resourcePatternResolver.getResources("classpath*:static/descriptions/*.md");
-            if (rootResources != null) {
-                for (Resource r : rootResources) {
-                    String name = r.getFilename();
-                    if (name != null && ("atr_screener.md".equalsIgnoreCase(name)
-                            || "volatility.md".equalsIgnoreCase(name)
-                            || "expected-move.md".equalsIgnoreCase(name))) {
-                        resourceList.add(r);
-                    }
-                }
-            }
-            Resource[] strategyResources = resourcePatternResolver.getResources("classpath*:static/descriptions/strategies/*.md");
-            if (strategyResources != null) {
-                resourceList.addAll(List.of(strategyResources));
-            }
-
-            for (Resource r : resourceList) {
-                String filename = r.getFilename();
-                if (filename != null && !contents.containsKey(filename)) {
-                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(r.getInputStream(), StandardCharsets.UTF_8))) {
-                        StringBuilder sb = new StringBuilder();
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            sb.append(line).append("\n");
-                        }
-                        contents.put(filename, sb.toString());
-                    }
-                }
-            }
-        } catch (IOException e) {
-            log.warn("Failed to discover descriptions via pattern resolver: {}", e.getMessage());
-        }
-
-        // Fallback to local filesystem path if running in IDE/development
-        Path localDir = Path.of("src/main/resources/static/descriptions");
-        if (Files.exists(localDir)) {
-            loadFilesFromDir(localDir, contents);
-            Path strategiesDir = localDir.resolve("strategies");
-            if (Files.exists(strategiesDir)) {
-                loadFilesFromDir(strategiesDir, contents);
-            }
-        }
-
+        Path localRoot = Path.of("src/main/resources/static/descriptions");
+        loadMarkdownFiles(
+                "classpath*:static/descriptions/*.md",
+                localRoot,
+                name -> "atr_screener.md".equalsIgnoreCase(name)
+                        || "volatility.md".equalsIgnoreCase(name)
+                        || "expected-move.md".equalsIgnoreCase(name),
+                contents);
+        loadMarkdownFiles(
+                "classpath*:static/descriptions/strategies/*.md",
+                localRoot.resolve("strategies"),
+                name -> true,
+                contents);
         return contents;
     }
 
-    private void loadFilesFromDir(Path dir, Map<String, String> contents) {
-        try (Stream<Path> stream = Files.list(dir)) {
-            stream.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".md")).forEach(p -> {
-                String filename = p.getFileName().toString();
-                if (!contents.containsKey(filename)) {
-                    try {
-                        contents.put(filename, Files.readString(p, StandardCharsets.UTF_8));
-                    } catch (IOException e) {
-                        log.warn("Failed to read local markdown file {}: {}", filename, e.getMessage());
+    private void loadMarkdownFiles(
+            String classpathPattern,
+            Path localDir,
+            Predicate<String> filenameFilter,
+            Map<String, String> contents) {
+        try {
+            Resource[] resources = resourcePatternResolver.getResources(classpathPattern);
+            if (resources != null) {
+                for (Resource r : resources) {
+                    String filename = r.getFilename();
+                    if (filename != null && filenameFilter.test(filename) && !contents.containsKey(filename)) {
+                        try (BufferedReader reader = new BufferedReader(
+                                new InputStreamReader(r.getInputStream(), StandardCharsets.UTF_8))) {
+                            StringBuilder sb = new StringBuilder();
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                sb.append(line).append("\n");
+                            }
+                            contents.put(filename, sb.toString());
+                        }
                     }
                 }
-            });
+            }
         } catch (IOException e) {
-            log.warn("Failed to list local descriptions folder {}: {}", dir, e.getMessage());
+            log.warn("Failed to discover descriptions via pattern {}: {}", classpathPattern, e.getMessage());
+        }
+
+        if (localDir != null && Files.exists(localDir)) {
+            try (Stream<Path> stream = Files.list(localDir)) {
+                stream.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".md")).forEach(p -> {
+                    String filename = p.getFileName().toString();
+                    if (filenameFilter.test(filename) && !contents.containsKey(filename)) {
+                        try {
+                            contents.put(filename, Files.readString(p, StandardCharsets.UTF_8));
+                        } catch (IOException e) {
+                            log.warn("Failed to read local markdown file {}: {}", filename, e.getMessage());
+                        }
+                    }
+                });
+            } catch (IOException e) {
+                log.warn("Failed to list local descriptions folder {}: {}", localDir, e.getMessage());
+            }
         }
     }
 
@@ -274,13 +277,22 @@ public class LearningCenterService {
     private record GreekMetadata(String name, String symbol, String order, String derivative, String exposure, String impact) {}
 
     /**
-     * Retrieves all Option Greek guides parsed from markdown descriptions.
+     * Retrieves all Option Greek guides parsed from markdown descriptions, memoizing the result in memory.
      *
-     * @return sorted list of Option Greek DTOs
+     * @return sorted unmodifiable list of Option Greek DTOs
      */
     public List<OptionGreekDto> getOptionGreeks() {
+        List<OptionGreekDto> snapshot = cachedGreeks;
+        if (snapshot != null) {
+            return snapshot;
+        }
         List<OptionGreekDto> results = new ArrayList<>();
-        Map<String, String> contentsByFilename = loadGreekMarkdownContents();
+        Map<String, String> contentsByFilename = new LinkedHashMap<>();
+        loadMarkdownFiles(
+                "classpath*:static/descriptions/greeks/*.md",
+                Path.of("src/main/resources/static/descriptions/greeks"),
+                name -> true,
+                contentsByFilename);
 
         List<String> orderList = List.of("delta", "gamma", "theta", "vega", "rho", "vanna", "charm", "volga");
         for (String id : orderList) {
@@ -302,7 +314,9 @@ public class LearningCenterService {
                         .build());
             }
         }
-        return results;
+        snapshot = List.copyOf(results);
+        cachedGreeks = snapshot;
+        return snapshot;
     }
 
     /**
@@ -344,49 +358,5 @@ public class LearningCenterService {
             }
         }
         return sb.toString().trim();
-    }
-
-    private Map<String, String> loadGreekMarkdownContents() {
-        Map<String, String> contents = new LinkedHashMap<>();
-        try {
-            Resource[] resources = resourcePatternResolver.getResources("classpath*:static/descriptions/greeks/*.md");
-            if (resources != null && resources.length > 0) {
-                for (Resource r : resources) {
-                    String filename = r.getFilename();
-                    if (filename != null && !contents.containsKey(filename)) {
-                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(r.getInputStream(), StandardCharsets.UTF_8))) {
-                            StringBuilder sb = new StringBuilder();
-                            String line;
-                            while ((line = reader.readLine()) != null) {
-                                sb.append(line).append("\n");
-                            }
-                            contents.put(filename, sb.toString());
-                        }
-                    }
-                }
-            }
-        } catch (IOException e) {
-            log.warn("Failed to discover Greek descriptions via pattern resolver: {}", e.getMessage());
-        }
-
-        Path localDir = Path.of("src/main/resources/static/descriptions/greeks");
-        if (Files.exists(localDir)) {
-            try (Stream<Path> stream = Files.list(localDir)) {
-                stream.filter(p -> p.getFileName().toString().endsWith(".md")).forEach(p -> {
-                    String filename = p.getFileName().toString();
-                    if (!contents.containsKey(filename)) {
-                        try {
-                            contents.put(filename, Files.readString(p, StandardCharsets.UTF_8));
-                        } catch (IOException e) {
-                            log.warn("Failed to read local Greek markdown file {}: {}", filename, e.getMessage());
-                        }
-                    }
-                });
-            } catch (IOException e) {
-                log.warn("Failed to list local Greek descriptions folder: {}", e.getMessage());
-            }
-        }
-
-        return contents;
     }
 }

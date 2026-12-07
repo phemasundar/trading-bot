@@ -21,17 +21,10 @@ public class FilePaths {
     // for directory scanning
     // (only ever runs locally where the source tree is present on disk)
     public static final Path securitiesDirectory = Path.of("src/main/resources/securities");
-    public static final Path testConfig = Path.of("src/test/resources/test.properties");
 
     // Classpath resource names — bundled inside the JAR via src/main/resources/
     // These work both in local IDE runs and inside Docker (via classpath, not
     // filesystem)
-    public static final String portfolioSecurities = "securities/1_portfolio.yaml";
-    public static final String top100Securities = "securities/top100.yaml";
-    public static final String bullishSecurities = "securities/3_bullish.yaml";
-    public static final String trackingSecurities = "securities/2_tracking.yaml";
-    public static final String securities2026 = "securities/4_2026.yaml";
-
     public static final String strategiesConfig = "strategies-config.yml";
     public static final String strategyGreeksConfig = "strategy-greeks.yml";
     public static final String strategyColumnsConfig = "strategy-columns.yml";

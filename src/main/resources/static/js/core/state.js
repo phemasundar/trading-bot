@@ -1,8 +1,9 @@
 /**
- * Trading Bot — Centralized Frontend State Store
+ * @fileoverview Centralized Frontend State Store.
  * Holds shared UI state and CardStore registry without polluting browser window globals.
  */
 
+/** Returns true when executing inside Node/Jest or explicit test mode. */
 function isNodeTestEnv() {
     return (typeof process !== 'undefined' && process.versions != null && process.versions.node != null)
         || (typeof globalThis !== 'undefined' && globalThis.__TEST_ENV__ === true);
@@ -27,7 +28,7 @@ const appState = {
 };
 
 /**
- * Late-bound UI hooks registered by page modules to avoid static circular ES module imports.
+ * Late-bound UI hooks registered by page/component modules to avoid static circular ES module imports.
  */
 const uiHooks = {
     buildScreenerTable: null,
@@ -82,6 +83,7 @@ const CardStore = {
     }
 };
 
+/** Resets all mutable UI state fields in `appState` between test runs. */
 function resetAppState() {
     appState.appConfig = null;
     appState.userRole = 'ADMIN';

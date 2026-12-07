@@ -1,19 +1,23 @@
 /**
- * Trading Bot — Technical Screeners Dashboard
- * Screener strategy listing, card/table rendering, and scheduled screener execution.
+ * @fileoverview Technical Screener Card & Table Renderer.
+ * Renders expandable screener result cards and sortable standard & price-drop tables.
  */
 
-import { registerModuleExports, registerActions, escapeAttr, renderDocInfoBtn, showToast, timeAgo, formatDuration, formatLargeNumber, formatMarketCap, formatCompanyName, rsiValue, toggleCard, setDashboardBusy } from './utils.js';
-import { initAuth, fetchAndRenderMarketStatus, API, startTimer, showErrorPanel, startPolling } from './auth-api.js';
-import { renderFilterDetailsSection, attachFilterDetailsToggle, getScreenerConfigFallback, showDashboardFilterBar, hideDashboardFilterBar, resetDashboardFilter } from './filter-panel.js';
-import { CardStore, createSortableHeaderFn } from './trade-table.js';
+import { registerModuleExports, escapeAttr, timeAgo, formatDuration, formatLargeNumber, formatMarketCap, formatCompanyName, rsiValue } from '../core/formatters.js';
+import { registerActions, toggleCard } from '../core/dom-actions.js';
+import { renderFilterDetailsSection, attachFilterDetailsToggle, getScreenerConfigFallback } from './filter-panel.js';
+import { createSortableHeaderFn } from './trade-table.js';
+import './trade-details-modal.js';
 import { renderCardActionButtons, confirmDeleteCustomScreenerResult } from './custom-cards.js';
-import { appState, uiHooks } from './state.js';
+import { appState, CardStore, uiHooks } from '../core/state.js';
 
-const getWinOrLocal = (name, fn) => (typeof window !== 'undefined' && name in window) ? window[name] : fn;
-
-// ── Screener Card & Table Builders ──
-
+/**
+ * Renders an expandable screener result card element (shared by dashboard and custom screener pages).
+ *
+ * @param {Object} result - Screener execution result DTO
+ * @param {boolean} [isCustom=false] - True for custom saved execution cards
+ * @returns {HTMLDivElement} rendered card element
+ */
 function buildScreenerCard(result, isCustom = false) {
     const card = document.createElement('div');
     const hasResults = result.results && result.results.length > 0;
@@ -24,7 +28,7 @@ function buildScreenerCard(result, isCustom = false) {
 
     const isDropScreener = hasResults && result.results[0].dropType && result.results[0].dropType.length > 0;
     CardStore.setTrades(cardId, result.results || [], isDropScreener ? 'drop' : 'screener');
-    
+
     const isExecuteScreenerPage = !!document.getElementById('screener-type');
     const filterConfig = result.filterConfig || result.requestParams || getScreenerConfigFallback(result);
     const params = filterConfig;
@@ -88,6 +92,13 @@ function buildScreenerCard(result, isCustom = false) {
     return card;
 }
 
+/**
+ * Renders the HTML table for standard technical indicator screener results (delegating price drops).
+ *
+ * @param {Array<Object>} results - ScreeningResult rows
+ * @param {string|null} [cardId=null] - Card store key for sortable headers
+ * @returns {string} HTML markup
+ */
 function buildScreenerTable(results, cardId = null) {
     if (!results || results.length === 0) {
         return '<div class="empty-state"><div class="empty-state-icon">🔎</div>No stocks found</div>';
@@ -106,8 +117,8 @@ function buildScreenerTable(results, cardId = null) {
     let hasBb = false;
     let hasVolume = false;
     let hasMarketCap = false;
-    let maPeriodsSet = new Set();
-    
+    const maPeriodsSet = new Set();
+
     for (const r of results) {
         if (r.rsi && r.rsi !== 0) hasRsi = true;
         if (r.bollingerLower && r.bollingerLower !== 0) hasBb = true;
@@ -117,7 +128,7 @@ function buildScreenerTable(results, cardId = null) {
             Object.keys(r.maValues).forEach(k => maPeriodsSet.add(Number(k)));
         }
     }
-    const maPeriods = Array.from(maPeriodsSet).toSorted((a,b)=>b-a);
+    const maPeriods = Array.from(maPeriodsSet).toSorted((a, b) => b - a);
 
     let html = `<table class="data-table">
         <thead><tr>
@@ -134,13 +145,13 @@ function buildScreenerTable(results, cardId = null) {
     for (let idx = 0; idx < results.length; idx++) {
         const r = results[idx];
         const typeClass = r.signalType === 'BULLISH' ? 'text-success' : (r.signalType === 'BEARISH' ? 'text-danger' : 'text-muted');
-        
+
         const price = (typeof r.currentPrice === 'number') ? `$${r.currentPrice.toFixed(2)}` : '-';
         const volume = formatLargeNumber(r.volume);
         const rsi = (typeof r.rsi === 'number') ? rsiValue(r.rsi) : '-';
-        const bb = (typeof r.bollingerLower === 'number' && typeof r.bollingerUpper === 'number') 
+        const bb = (typeof r.bollingerLower === 'number' && typeof r.bollingerUpper === 'number')
             ? `${r.bollingerLower.toFixed(1)} - ${r.bollingerUpper.toFixed(1)}` : '-';
-        
+
         const detailLines = [];
         detailLines.push(`💰 Price: $${(typeof r.currentPrice === 'number') ? r.currentPrice.toFixed(2) : '-'}`);
         detailLines.push(`📊 Volume: ${(typeof r.volume === 'number') ? r.volume.toLocaleString() : '-'}`);
@@ -204,6 +215,13 @@ function buildScreenerTable(results, cardId = null) {
     return html;
 }
 
+/**
+ * Renders a specialized sortable HTML table for Price Drop / 52W High Drop screener results.
+ *
+ * @param {Array<Object>} results - Price-drop ScreeningResult rows
+ * @param {string|null} [cardId=null] - Card store key
+ * @returns {string} HTML markup
+ */
 function buildDropScreenerTable(results, cardId = null) {
     const state = cardId ? (appState.tableSortState[cardId] || { column: null, direction: 'asc' }) : null;
     const th = createSortableHeaderFn(cardId, state);
@@ -263,143 +281,22 @@ function buildDropScreenerTable(results, cardId = null) {
     return html;
 }
 
-// ── Screeners Dashboard (screeners.html) ──
-
-async function initScreenerDashboard() {
-    const authed = await initAuth();
-    if (!authed) return;
-    if (!appState.appConfig) {
-        try {
-            appState.appConfig = await API.get('/api/config');
-        } catch (e) { /* ignore */ }
-    }
-    await loadScreenerStrategies();
-    await loadScreenerResults();
-    await checkScreenerExecutionStatus();
-    fetchAndRenderMarketStatus();
-}
-
-async function loadScreenerStrategies() {
-    const screenerContainer = document.getElementById('screener-checkboxes');
-    if (!screenerContainer) return;
-
-    try {
-        const screeners = await API.get('/api/screeners');
-        if (screeners.length === 0) {
-            screenerContainer.innerHTML = `<span class="text-muted">No screeners configured</span>`;
-        } else {
-            screenerContainer.innerHTML = screeners.map(s => {
-                const infoBtn = renderDocInfoBtn(s.descriptionFile, s.name, 'margin-left: 4px;');
-                return `
-                <div class="flex items-center" style="margin-bottom: 8px;">
-                    <label class="checkbox-label" style="margin: 0;">
-                        <input type="checkbox" value="${s.index}" data-type="screener">
-                        <span>${s.name}</span>
-                    </label>
-                    ${infoBtn}
-                </div>`;
-            }).join('');
-        }
-        const badge = document.getElementById('screener-count-badge');
-        if (badge) badge.textContent = `(${screeners.length})`;
-    } catch (e) {
-        screenerContainer.innerHTML = `<span class="text-muted">Failed to load screeners</span>`;
-    }
-}
-
-async function loadScreenerResults() {
-    const screenerContainer = document.getElementById('screener-results-container');
-    if (!screenerContainer) return;
-
-    getWinOrLocal('resetDashboardFilter', resetDashboardFilter)('screeners');
-
-    try {
-        const screenerResults = await API.get('/api/results/screeners').catch(() => []);
-        screenerContainer.replaceChildren();
-        if (!screenerResults || screenerResults.length === 0) {
-            screenerContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔎</div>No technical screener results yet. Execute a screener to see results.</div>';
-            getWinOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)('screeners');
-        } else {
-            for (const r of screenerResults) {
-                screenerContainer.appendChild(buildScreenerCard(r));
-            }
-            getWinOrLocal('showDashboardFilterBar', showDashboardFilterBar)('screeners');
-        }
-    } catch (e) {
-        screenerContainer.innerHTML = `<div class="empty-state text-danger">Failed to load screener results: ${e.message}</div>`;
-        getWinOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)('screeners');
-    }
-}
-
-async function checkScreenerExecutionStatus() {
-    try {
-        const status = await API.get('/api/status');
-        if (status.alerts && status.alerts.length > 0) {
-            showErrorPanel(status.alerts);
-        }
-        if (status.running) {
-            appState.currentExecutionTaskName = status.currentTask || "";
-            setDashboardBusy(true);
-            startTimer(status.startTimeMs);
-            getWinOrLocal('startPolling', startPolling)(() => {
-                setDashboardBusy(false);
-                loadScreenerResults();
-                showToast('Execution completed!');
-            });
-        }
-    } catch (e) { /* ignore */ }
-}
-
-async function executeScreenersSelected() {
-    const checkedScreeners = document.querySelectorAll('#screener-checkboxes input[type="checkbox"]:checked');
-    const screenerIndices = Array.from(checkedScreeners).map(c => parseInt(c.value));
-    if (screenerIndices.length === 0) {
-        showToast('Select at least one screener', 'error');
-        return;
-    }
-    try {
-        setDashboardBusy(true);
-        const res = await API.post('/api/execute', { strategyIndices: [], screenerIndices });
-        showToast(res.message);
-        startTimer(Date.now());
-        getWinOrLocal('startPolling', startPolling)(() => {
-            setDashboardBusy(false);
-            loadScreenerResults();
-            showToast('Screener execution completed!');
-        });
-    } catch (e) {
-        setDashboardBusy(false);
-        showToast(e.message, 'error');
-    }
-}
-
 uiHooks.buildScreenerTable = buildScreenerTable;
 uiHooks.buildDropScreenerTable = buildDropScreenerTable;
 registerActions({
-    'confirm-delete-custom-screener': (el) => confirmDeleteCustomScreenerResult(el.dataset.resultId, el.closest('.card')),
-    'execute-screeners-selected': () => executeScreenersSelected()
+    'confirm-delete-custom-screener': (el) => confirmDeleteCustomScreenerResult(el.dataset.resultId, el.closest('.card'))
 });
 
-const SCREENERS_DASHBOARD_EXPORTS = {
+const SCREENER_TABLE_EXPORTS = {
     buildScreenerCard,
     buildScreenerTable,
-    buildDropScreenerTable,
-    initScreenerDashboard,
-    loadScreenerStrategies,
-    loadScreenerResults,
-    checkScreenerExecutionStatus,
-    executeScreenersSelected
+    buildDropScreenerTable
 };
 
-registerModuleExports(SCREENERS_DASHBOARD_EXPORTS);
+registerModuleExports(SCREENER_TABLE_EXPORTS);
 
 export {
     buildScreenerCard,
     buildScreenerTable,
-    buildDropScreenerTable,
-    initScreenerDashboard,
-    loadScreenerStrategies,
-    loadScreenerResults,
-    checkScreenerExecutionStatus,
-    executeScreenersSelected
+    buildDropScreenerTable
 };

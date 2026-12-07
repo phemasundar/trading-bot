@@ -5,17 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
-import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -51,19 +47,10 @@ public class StrategyResultRepository {
                 payloadNode.set("filter_config", mapper.readTree(result.getFilterConfig()));
             }
 
-            String payload = mapper.writeValueAsString(payloadNode);
-            SupabaseResponse response = client.post(
-                    LATEST_STRATEGY_RESULTS_PATH, "resolution=merge-duplicates", payload);
-
-            int statusCode = response.statusCode();
-            if (statusCode == 200 || statusCode == 201) {
-                log.debug("Successfully saved strategy result: {} with {} trades",
-                        result.getStrategyId(), result.getTradesFound());
-            } else {
-                throw new IOException(String.format(
-                        "Failed to save strategy result: %d. Body: %s",
-                        statusCode, StringUtils.defaultString(response.body())));
-            }
+            SupabaseClient.postJson(
+                    client, LATEST_STRATEGY_RESULTS_PATH, "resolution=merge-duplicates", payloadNode, "save strategy result");
+            log.debug("Successfully saved strategy result: {} with {} trades",
+                    result.getStrategyId(), result.getTradesFound());
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
@@ -78,36 +65,13 @@ public class StrategyResultRepository {
      * @throws IOException if the Supabase request or JSON parsing fails
      */
     public List<StrategyResult> getAllLatestStrategyResults() throws IOException {
-        try {
-            SupabaseResponse response = client.get(
-                    LATEST_STRATEGY_RESULTS_PATH + "?select=*&order=updated_at.desc");
-
-            int statusCode = response.statusCode();
-            if (statusCode == 200) {
-                String body = StringUtils.defaultString(response.body());
-                if (StringUtils.isEmpty(body) || "[]".equals(body)) {
-                    log.debug("No strategy results found in database");
-                    return Collections.emptyList();
-                }
-
-                ObjectMapper mapper = client.getObjectMapper();
-                JsonNode arrayNode = mapper.readTree(body);
-                List<StrategyResult> results = new ArrayList<>();
-                for (JsonNode node : arrayNode) {
-                    results.add(parseStrategyResult(mapper, node));
-                }
-
-                log.debug("Retrieved {} strategy results from database", results.size());
-                return results;
-            }
-            throw new IOException(String.format(
-                    "Failed to retrieve strategy results: %d. Body: %s",
-                    statusCode, StringUtils.defaultString(response.body())));
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Failed to retrieve strategy results: " + e.getMessage(), e);
-        }
+        List<StrategyResult> results = SupabaseClient.getList(
+                client,
+                LATEST_STRATEGY_RESULTS_PATH + "?select=*&order=updated_at.desc",
+                "strategy results",
+                this::parseStrategyResult);
+        log.debug("Retrieved {} strategy results from database", results.size());
+        return results;
     }
 
     private StrategyResult parseStrategyResult(ObjectMapper mapper, JsonNode node) throws IOException {
@@ -128,9 +92,6 @@ public class StrategyResultRepository {
                 if (filterNode.has("strategyType")) {
                     strategyType = filterNode.get("strategyType").asText();
                 }
-            }
-            if (strategyType == null && CollectionUtils.isNotEmpty(trades) && trades.get(0).getStrategyType() != null) {
-                strategyType = trades.get(0).getStrategyType();
             }
 
             return StrategyResult.builder()

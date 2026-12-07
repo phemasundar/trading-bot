@@ -22,14 +22,14 @@ import java.util.Map;
  * OptionsConfig.builder()
  *         .strategy(new PutCreditSpreadStrategy())
  *         .filter(OptionsStrategyFilter.builder().targetDTE(30).maxDelta(0.20).build())
- *         .securities(portfolioSecurities)
+ *         .securities(portfolioList)
  *         .build()
  * 
  * // With technical filter
  * OptionsConfig.builder()
  *         .strategy(new PutCreditSpreadStrategy(StrategyType.PUT_CREDIT_SPREAD))
  *         .filter(OptionsStrategyFilter.builder().targetDTE(30).maxDelta(0.35).build())
- *         .securities(top100Securities)
+ *         .securities(top100List)
  *         .technicalFilterChain(TechnicalFilterChain.of(indicators, oversoldConditions))
  *         .build()
  * </pre>

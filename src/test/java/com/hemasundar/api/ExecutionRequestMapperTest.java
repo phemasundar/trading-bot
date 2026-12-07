@@ -10,7 +10,9 @@ import com.hemasundar.options.strategies.PutCreditSpreadStrategy;
 import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.technical.ScreenerType;
+import com.hemasundar.technical.TechFilterConditions;
 import com.hemasundar.technical.TechnicalFilterChain;
+import com.hemasundar.technical.TechnicalIndicators;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import org.mockito.Mock;
@@ -50,7 +52,8 @@ public class ExecutionRequestMapperTest {
     @Test
     public void testBuildOptionsConfig_InlineAndTechnicalFilters() throws IOException {
         PutCreditSpreadStrategy strategy = mock(PutCreditSpreadStrategy.class);
-        TechnicalFilterChain chain = TechnicalFilterChain.builder().build();
+        TechnicalFilterChain chain = TechnicalFilterChain.of(
+                TechnicalIndicators.builder().build(), TechFilterConditions.builder().build());
         when(strategiesConfigLoader.getStrategy(StrategyType.PUT_CREDIT_SPREAD)).thenReturn(strategy);
         when(strategiesConfigLoader.parseTechnicalFilters(anyMap())).thenReturn(chain);
 
@@ -119,7 +122,8 @@ public class ExecutionRequestMapperTest {
 
     @Test
     public void testBuildScreenerConfigAndParams() throws IOException {
-        TechnicalFilterChain chain = TechnicalFilterChain.builder().build();
+        TechnicalFilterChain chain = TechnicalFilterChain.of(
+                TechnicalIndicators.builder().build(), TechFilterConditions.builder().build());
         when(strategiesConfigLoader.parseTechnicalFilters(anyMap())).thenReturn(chain);
         when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Map.of("top100", List.of("NVDA")));
 
