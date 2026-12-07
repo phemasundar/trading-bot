@@ -1,5 +1,20 @@
 # Database Schema & Supabase Configuration
 
+## Feature: Persistent Corporate Earnings Cache & 30-Day Actuals Backfill (2026-12-06)
+
+Migrated corporate earnings caching from an ephemeral local JSON snapshot (`earnings_cache.json`) to normalized Supabase PostgreSQL tables backed by a 6-hour Caffeine TTL cache in [`EarningsRepository.java`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/services/supabase/EarningsRepository.java):
+
+- **`public.earnings_events`** (`PRIMARY KEY (symbol, report_date)`, indexed on `report_date`): Stores upcoming and historical earnings dates, timing (`hour`), fiscal `year`/`quarter`, `eps_estimate`, `eps_actual`, `revenue_estimate`, `revenue_actual`, and `last_fetched_at`.
+- **`public.earnings_sync_status`** (`PRIMARY KEY (symbol)`): Tracks per-symbol FinnHub fetch timestamps (`last_fetched_at`), preserving negative/zero-event entries (e.g., ETFs such as `QQQ`) so unnecessary API calls are avoided within `earnings.cache-validity-days`.
+- **PostgreSQL RPCs**:
+  - `public.upsert_symbol_earnings(p_symbol, p_from_date, p_fetched_at, p_events jsonb)`: Prunes rescheduled future dates `>= p_from_date` absent from FinnHub's fresh response, retains older `< p_from_date` history indefinitely, and `ON CONFLICT (symbol, report_date)` preserves/backfills reported actuals without extra API requests.
+  - `public.get_all_earnings_cache()`: Hydrates the entire symbol map in one HTTP request into `EarningsRepository`'s Caffeine cache.
+- **30-Day FinnHub Lookback**: [`FinnHubAPIs.java`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/apis/FinnHubAPIs.java) queries `from = today - 30 days` to `+1 year`, automatically capturing `eps_actual` and `revenue_actual` once earnings dates pass.
+
+---
+
+## Feature: Supabase Disk I/O Budget Optimization & Schema Migration (2026-10-25)
+
 ## Feature: Supabase Disk I/O Budget Optimization & Schema Migration (2026-10-25)
 
 Addressed Supabase Disk I/O budget depletion and database storage growth through comprehensive database schema optimization, RPC computation migration, and application batching.

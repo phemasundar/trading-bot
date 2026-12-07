@@ -11,7 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Serialized on-disk cache structure storing per-symbol earnings calendar entries and fetch timestamps.
+ * In-memory snapshot representation of per-symbol earnings calendar entries and sync timestamps
+ * hydrated from Supabase.
  */
 @Data
 @Builder

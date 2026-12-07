@@ -164,6 +164,15 @@ public class SupabaseClient {
     }
 
     /**
+     * Returns whether a non-blank Supabase project URL is configured.
+     *
+     * @return {@code true} if remote Supabase REST calls are enabled
+     */
+    public boolean isConfigured() {
+        return StringUtils.isNotBlank(projectUrl);
+    }
+
+    /**
      * Tests connectivity to Supabase by executing a lightweight {@code GET} query.
      *
      * @return {@code true} if Supabase responds with HTTP 200

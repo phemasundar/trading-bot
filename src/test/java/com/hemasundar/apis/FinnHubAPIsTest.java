@@ -2,8 +2,8 @@ package com.hemasundar.apis;
 
 import com.hemasundar.config.properties.FinnHubConfig;
 import com.hemasundar.pojos.EarningsCalendarResponse;
+import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.utils.ApiErrorHandler;
-import com.hemasundar.utils.EarningsCacheManager;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpMethod;
@@ -43,7 +43,7 @@ public class FinnHubAPIsTest {
     private ApiErrorHandler mockApiErrorHandler;
 
     @Mock
-    private EarningsCacheManager mockEarningsCacheManager;
+    private EarningsRepository mockEarningsRepository;
 
     private MockRestServiceServer mockServer;
     private FinnHubAPIs apis;
@@ -55,7 +55,7 @@ public class FinnHubAPIsTest {
 
         RestClient.Builder builder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(builder).build();
-        apis = new FinnHubAPIs(mockConfig, mockApiErrorHandler, mockEarningsCacheManager, builder);
+        apis = new FinnHubAPIs(mockConfig, mockApiErrorHandler, mockEarningsRepository, builder);
     }
 
     @Test
@@ -64,7 +64,7 @@ public class FinnHubAPIsTest {
         earning.setSymbol("AAPL");
         earning.setDate(LocalDate.now().plusDays(1));
 
-        when(mockEarningsCacheManager.getEarningsFromCache(anyString(), any()))
+        when(mockEarningsRepository.getEarningsFromCache(anyString(), any()))
                 .thenReturn(Collections.singletonList(earning));
 
         EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
@@ -75,12 +75,14 @@ public class FinnHubAPIsTest {
 
     @Test
     public void testGetEarningsByTicker_FreshFetch() {
-        when(mockEarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
+        when(mockEarningsRepository.getEarningsFromCache(anyString(), any())).thenReturn(null);
 
         LocalDate futureDate = LocalDate.now().plusDays(5);
+        LocalDate expectedFromDate = LocalDate.now().minusDays(FinnHubAPIs.EARNINGS_LOOKBACK_DAYS);
         mockServer.expect(requestTo(containsString("/calendar/earnings")))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(queryParam("symbol", "AAPL"))
+                .andExpect(queryParam("from", expectedFromDate.toString()))
                 .andExpect(queryParam("token", "test-key"))
                 .andRespond(withSuccess(
                         "{\"earningsCalendar\": [{\"symbol\": \"AAPL\", \"date\": \"" + futureDate + "\"}]}",
@@ -91,7 +93,7 @@ public class FinnHubAPIsTest {
         assertNotNull(response);
         assertEquals(response.getEarningsCalendar().size(), 1);
         assertEquals(response.getEarningsCalendar().get(0).getDate(), futureDate);
-        verify(mockEarningsCacheManager, times(1)).updateCache(eq("AAPL"), any());
+        verify(mockEarningsRepository, times(1)).updateCache(eq("AAPL"), eq(expectedFromDate), any());
         mockServer.verify();
     }
 
@@ -108,14 +110,15 @@ public class FinnHubAPIsTest {
 
         assertNotNull(response);
         assertEquals(response.getEarningsCalendar().size(), 1);
-        verify(mockEarningsCacheManager, never()).getEarningsFromCache(anyString(), any());
-        verify(mockEarningsCacheManager, times(1)).updateCache(eq("AAPL"), any());
+        verify(mockEarningsRepository, never()).getEarningsFromCache(anyString(), any());
+        verify(mockEarningsRepository, times(1)).updateCache(
+                eq("AAPL"), eq(LocalDate.now().minusDays(FinnHubAPIs.EARNINGS_LOOKBACK_DAYS)), any());
         mockServer.verify();
     }
 
     @Test
     public void testGetEarningsByTicker_400ReturnsEmpty() {
-        when(mockEarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
+        when(mockEarningsRepository.getEarningsFromCache(anyString(), any())).thenReturn(null);
         mockServer.expect(requestTo(containsString("/calendar/earnings")))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("bad symbol"));
 
@@ -126,7 +129,7 @@ public class FinnHubAPIsTest {
 
     @Test(expectedExceptions = RuntimeException.class)
     public void testGetEarningsByTicker_Failure() {
-        when(mockEarningsCacheManager.getEarningsFromCache(anyString(), any())).thenReturn(null);
+        when(mockEarningsRepository.getEarningsFromCache(anyString(), any())).thenReturn(null);
         mockServer.expect(requestTo(containsString("/calendar/earnings")))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal Server Error"));
 

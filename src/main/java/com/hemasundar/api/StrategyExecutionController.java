@@ -16,7 +16,7 @@ import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.utils.AuthErrorUtils;
-import com.hemasundar.utils.EarningsCacheManager;
+import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.utils.SecuritiesResolver;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -69,7 +69,7 @@ public class StrategyExecutionController {
     private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final ExecutionRequestMapper executionRequestMapper;
     private final AuthErrorUtils authErrorUtils;
-    private final EarningsCacheManager earningsCacheManager;
+    private final EarningsRepository earningsRepository;
     private final TaskExecutor applicationTaskExecutor;
     private final Optional<IVDataRepository> ivDataRepository;
 
@@ -446,7 +446,7 @@ public class StrategyExecutionController {
      */
     @GetMapping("/earnings-calendar")
     public ResponseEntity<Map<String, Object>> getEarningsCalendar() {
-        EarningsCache cache = earningsCacheManager.getEarningsCache();
+        EarningsCache cache = earningsRepository.getEarningsCache();
         Map<String, List<Map<String, Object>>> eventsByDate = new TreeMap<>();
         if (cache != null && MapUtils.isNotEmpty(cache.getCache())) {
             Map<String, Map<String, Map<String, Object>>> dateEventsMap = new TreeMap<>();

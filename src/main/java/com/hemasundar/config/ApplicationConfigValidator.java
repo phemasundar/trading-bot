@@ -4,7 +4,7 @@ import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.services.supabase.IVDataRepository;
-import com.hemasundar.utils.EarningsCacheManager;
+import com.hemasundar.services.supabase.EarningsRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -26,7 +26,7 @@ public class ApplicationConfigValidator implements ApplicationRunner {
 
     private final Optional<IVDataRepository> ivDataRepository;
     private final StrategyExecutionService executionService;
-    private final EarningsCacheManager earningsCacheManager;
+    private final EarningsRepository earningsRepository;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -51,7 +51,7 @@ public class ApplicationConfigValidator implements ApplicationRunner {
      * @return error message if invalid, or empty optional if valid
      */
     public Optional<String> validateEarningsCache() {
-        if (earningsCacheManager.getCacheValidityDays() <= 0) {
+        if (earningsRepository.getCacheValidityDays() <= 0) {
             String err = AlertMessages.CONFIG_MISSING_EARNINGS_VALIDITY;
             log.error("[Config Validation] {}", err);
             executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_CONFIG, err);

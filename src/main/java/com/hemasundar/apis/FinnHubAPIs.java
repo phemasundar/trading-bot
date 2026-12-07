@@ -2,9 +2,9 @@ package com.hemasundar.apis;
 
 import com.hemasundar.config.properties.FinnHubConfig;
 import com.hemasundar.pojos.EarningsCalendarResponse;
+import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.utils.ApiErrorHandler;
 import com.hemasundar.utils.BaseURLs;
-import com.hemasundar.utils.EarningsCacheManager;
 import com.hemasundar.utils.JavaUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -27,35 +27,38 @@ import java.util.List;
 @Component
 public class FinnHubAPIs {
 
+    /** Lookback window (in days) queried alongside future dates so reported actuals backfill automatically. */
+    static final int EARNINGS_LOOKBACK_DAYS = 30;
+
     private final FinnHubConfig finnhubConfig;
     private final ApiErrorHandler apiErrorHandler;
-    private final EarningsCacheManager earningsCacheManager;
+    private final EarningsRepository earningsRepository;
     private final RestClient restClient;
 
     /**
      * Initializes the FinnHub API client with default {@link JdkClientHttpRequestFactory} transport.
      *
-     * @param finnhubConfig        FinnHub API configuration
-     * @param apiErrorHandler      shared client 4xx/error logger
-     * @param earningsCacheManager disk-backed earnings cache manager
+     * @param finnhubConfig      FinnHub API configuration
+     * @param apiErrorHandler    shared client 4xx/error logger
+     * @param earningsRepository Supabase + Caffeine earnings cache repository
      */
     @Autowired
     public FinnHubAPIs(
             FinnHubConfig finnhubConfig,
             ApiErrorHandler apiErrorHandler,
-            EarningsCacheManager earningsCacheManager) {
-        this(finnhubConfig, apiErrorHandler, earningsCacheManager,
+            EarningsRepository earningsRepository) {
+        this(finnhubConfig, apiErrorHandler, earningsRepository,
                 RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
     }
 
     FinnHubAPIs(
             FinnHubConfig finnhubConfig,
             ApiErrorHandler apiErrorHandler,
-            EarningsCacheManager earningsCacheManager,
+            EarningsRepository earningsRepository,
             RestClient.Builder restClientBuilder) {
         this.finnhubConfig = finnhubConfig;
         this.apiErrorHandler = apiErrorHandler;
-        this.earningsCacheManager = earningsCacheManager;
+        this.earningsRepository = earningsRepository;
         this.restClient = restClientBuilder
                 .defaultStatusHandler(HttpStatusCode::isError, (req, res) -> {})
                 .build();
@@ -82,7 +85,7 @@ public class FinnHubAPIs {
      */
     public EarningsCalendarResponse getEarningsByTicker(String ticker, LocalDate toDate, boolean forceRefresh) {
         if (!forceRefresh) {
-            List<EarningsCalendarResponse.EarningCalendar> cachedEarnings = earningsCacheManager
+            List<EarningsCalendarResponse.EarningCalendar> cachedEarnings = earningsRepository
                     .getEarningsFromCache(ticker, toDate);
 
             if (cachedEarnings != null) {
@@ -95,12 +98,14 @@ public class FinnHubAPIs {
 
         log.debug("Fetching fresh earnings for: {} (forceRefresh={})", ticker, forceRefresh);
 
-        LocalDate oneYearFromNow = LocalDate.now().plusYears(1);
+        LocalDate today = LocalDate.now();
+        LocalDate fromDate = today.minusDays(EARNINGS_LOOKBACK_DAYS);
+        LocalDate oneYearFromNow = today.plusYears(1);
         LocalDate fetchUntilDate = toDate.isAfter(oneYearFromNow) ? toDate : oneYearFromNow;
 
         URI uri = UriComponentsBuilder.fromHttpUrl(BaseURLs.FINNHUB_BASE_URL + "/calendar/earnings")
                 .queryParam("symbol", ticker)
-                .queryParam("from", LocalDate.now().toString())
+                .queryParam("from", fromDate.toString())
                 .queryParam("to", fetchUntilDate.toString())
                 .queryParam("token", finnhubConfig.getApiKey())
                 .build()
@@ -141,16 +146,19 @@ public class FinnHubAPIs {
         log.debug("Earnings response for {}: {}", ticker, body);
 
         EarningsCalendarResponse result = JavaUtils.convertJsonToPojo(body, EarningsCalendarResponse.class);
-        if (result != null && result.getEarningsCalendar() != null) {
-            for (var earning : result.getEarningsCalendar()) {
+        if (result != null) {
+            List<EarningsCalendarResponse.EarningCalendar> fetched = result.getEarningsCalendar() != null
+                    ? result.getEarningsCalendar()
+                    : List.of();
+            for (var earning : fetched) {
                 if (earning != null) {
                     earning.setSymbol(ticker);
                 }
             }
-            earningsCacheManager.updateCache(ticker, result.getEarningsCalendar());
+            earningsRepository.updateCache(ticker, fromDate, fetched);
 
-            List<EarningsCalendarResponse.EarningCalendar> filteredFresh = result.getEarningsCalendar().stream()
-                    .filter(e -> e.getDate() != null && !e.getDate().isAfter(toDate))
+            List<EarningsCalendarResponse.EarningCalendar> filteredFresh = fetched.stream()
+                    .filter(e -> e != null && e.getDate() != null && !e.getDate().isAfter(toDate))
                     .toList();
             return new EarningsCalendarResponse(filteredFresh);
         }
