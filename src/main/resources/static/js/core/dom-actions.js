@@ -3,8 +3,6 @@
  * Binds CSP-safe `[data-*action]` listeners and manages shared sidebar/card/section controls.
  */
 
-import { registerModuleExports } from './formatters.js';
-
 const ACTION_HANDLERS = Object.create(null);
 
 /** Displays an auto-dismissing success/info toast or persistent dismissible error toast. */
@@ -177,13 +175,6 @@ registerActions({
     'dismiss-toast': (el) => { const t = el.closest('.toast'); if (t) t.remove(); }
 });
 initDelegatedEvents();
-
-const DOM_ACTIONS_EXPORTS = {
-    registerActions, initDelegatedEvents, showToast, toggleSidebar, toggleCard, toggleSection,
-    selectAll, selectAllScreeners, setDashboardBusy, autoAdjustSelectWidth, updateToggleAllTermsButtonState
-};
-
-registerModuleExports(DOM_ACTIONS_EXPORTS);
 
 export {
     registerActions, initDelegatedEvents, showToast, toggleSidebar, toggleCard, toggleSection,

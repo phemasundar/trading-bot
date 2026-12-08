@@ -3,7 +3,7 @@ package com.hemasundar.api;
 import com.hemasundar.dto.SecuritiesGroupDto;
 import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.SecuritiesFilterConfig;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.SecuritiesResolver;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;

@@ -3,7 +3,7 @@
  * Shared catalog fetchers, filter chip toggles, card grid rendering, and Markdown/Mermaid hydration.
  */
 
-import { registerModuleExports, escapeAttr } from '../core/formatters.js';
+import { escapeAttr } from '../core/formatters.js';
 import { initMarkedMath, renderMarkdown } from './modals-help.js';
 import { API } from '../core/auth-api.js';
 
@@ -177,19 +177,6 @@ async function renderMermaidDiagrams(container) {
         }
     }
 }
-
-const LEARNING_CORE_EXPORTS = {
-    fetchLearningCatalog,
-    updateActiveChipState,
-    renderFilteredCatalogGrid,
-    renderGuideLoadingState,
-    renderGuideErrorState,
-    renderMarkdownIntoElement,
-    fetchFirstAvailableMarkdown,
-    renderMermaidDiagrams
-};
-
-registerModuleExports(LEARNING_CORE_EXPORTS);
 
 export {
     fetchLearningCatalog,

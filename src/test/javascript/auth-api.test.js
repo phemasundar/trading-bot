@@ -6,6 +6,10 @@ const {
     logout,
     normalizePath,
     isPathAllowed,
+    initLoginPage,
+    signInWithGoogle,
+    signInWithApple,
+    appState,
     API
 } = require('../../main/resources/static/app');
 
@@ -161,10 +165,10 @@ describe('Auth & REST API Client Tests', () => {
     });
 
     test('isReadOnly should return true only when role is READONLY', () => {
-        window._userRole = 'ADMIN';
+        appState.userRole = 'ADMIN';
         expect(isReadOnly()).toBe(false);
 
-        window._userRole = 'READONLY';
+        appState.userRole = 'READONLY';
         expect(isReadOnly()).toBe(true);
     });
 
@@ -196,8 +200,8 @@ describe('Auth & REST API Client Tests', () => {
     });
 
     test('applyReadOnlyRestrictions should hide admin-only elements and unallowed links', () => {
-        window._userRole = 'READONLY';
-        window._allowedPages = ['/', '/index.html', '/screeners.html', '/earnings-calendar.html', '/config.html'];
+        appState.userRole = 'READONLY';
+        appState.allowedPages = ['/', '/index.html', '/screeners.html', '/earnings-calendar.html', '/config.html'];
 
         document.body.innerHTML = `
             <div data-admin-only id="admin-panel" style="display: block;">Admin Form</div>
@@ -235,8 +239,8 @@ describe('Auth & REST API Client Tests', () => {
     });
 
     test('applyReadOnlyRestrictions should hide section when all its links are unallowed', () => {
-        window._userRole = 'READONLY';
-        window._allowedPages = ['/'];
+        appState.userRole = 'READONLY';
+        appState.allowedPages = ['/'];
 
         document.body.innerHTML = `
             <div class="sidebar">
@@ -253,7 +257,7 @@ describe('Auth & REST API Client Tests', () => {
     });
 
     test('injectUserInfo should append readonly badge when userRole is READONLY', () => {
-        window._userRole = 'READONLY';
+        appState.userRole = 'READONLY';
         document.body.innerHTML = `
             <div class="sidebar">
                 <div class="sidebar-brand">Brand</div>
@@ -350,13 +354,13 @@ describe('Auth & REST API Client Tests', () => {
             // cancelExecution success + error
             API.post = jest.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('cancel fail'));
             await cancelExecution();
-            expect(window.cancellationRequested).toBe(true);
+            expect(appState.cancellationRequested).toBe(true);
             await cancelExecution();
 
             // timer updates DOM text
             jest.useFakeTimers();
             document.body.innerHTML = `<div id="elapsed-text"></div>`;
-            window.currentExecutionTaskName = 'Scan';
+            appState.currentExecutionTaskName = 'Scan';
             startTimer(Date.now() - 5000);
             jest.advanceTimersByTime(1100);
             expect(document.getElementById('elapsed-text').textContent).toContain('Scanning'.slice(0, 4));

@@ -2,6 +2,7 @@ package com.hemasundar.pojos;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.hemasundar.utils.JavaUtils;
 import lombok.Data;
 import org.apache.commons.collections4.CollectionUtils;
 
@@ -31,7 +32,7 @@ public class MarketHoursResponse {
         if (data == null || data.getSessionHours() == null) {
             return data != null && Boolean.TRUE.equals(data.getIsOpen()) ? "OPEN" : "CLOSED";
         }
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(JavaUtils.APP_ZONE);
         SessionHours sh = data.getSessionHours();
 
         if (isWithinWindows(now, sh.getRegularMarket())) {

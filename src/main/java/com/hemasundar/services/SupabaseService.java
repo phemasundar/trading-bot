@@ -4,7 +4,7 @@ import com.hemasundar.dto.ScreenerExecutionResult;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.supabase.*;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import lombok.extern.slf4j.Slf4j;
 
 import lombok.RequiredArgsConstructor;
@@ -209,20 +209,19 @@ public class SupabaseService {
     // ==================== Custom Screener Results ====================
 
     /**
-     * Saves a custom screener execution result to the dedicated table,
-     * including the original request parameters for the "Load Filters" feature.
+     * Saves a custom screener execution result to the dedicated table.
      */
     public void saveCustomScreenerResult(ScreenerExecutionResult result,
-            List<String> securities, Map<String, Object> requestParams) throws IOException {
-        customScreenerRepository.saveCustomScreenerResult(result, securities, requestParams);
+            List<String> securities) throws IOException {
+        customScreenerRepository.saveCustomScreenerResult(result, securities);
     }
 
     /**
      * Updates an existing custom screener execution result in Supabase by its database ID.
      */
     public void updateCustomScreenerResult(Long id, ScreenerExecutionResult result,
-            List<String> securities, Map<String, Object> requestParams) throws IOException {
-        customScreenerRepository.updateCustomScreenerResult(id, result, securities, requestParams);
+            List<String> securities) throws IOException {
+        customScreenerRepository.updateCustomScreenerResult(id, result, securities);
     }
 
     /**

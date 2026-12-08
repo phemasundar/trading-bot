@@ -2,11 +2,13 @@ package com.hemasundar.apis;
 
 import com.hemasundar.config.properties.FinnHubConfig;
 import com.hemasundar.pojos.EarningsCalendarResponse;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.utils.ApiErrorHandler;
 import com.hemasundar.utils.BaseURLs;
 import com.hemasundar.utils.JavaUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatusCode;
@@ -98,7 +100,7 @@ public class FinnHubAPIs {
 
         log.debug("Fetching fresh earnings for: {} (forceRefresh={})", ticker, forceRefresh);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(JavaUtils.APP_ZONE);
         LocalDate fromDate = today.minusDays(EARNINGS_LOOKBACK_DAYS);
         LocalDate oneYearFromNow = today.plusYears(1);
         LocalDate fetchUntilDate = toDate.isAfter(oneYearFromNow) ? toDate : oneYearFromNow;
@@ -164,5 +166,40 @@ public class FinnHubAPIs {
         }
 
         return result;
+    }
+
+    /**
+     * Pulls earnings data for all given symbols, honoring cooperative cancellation/auth-failure
+     * checkpoints and updating live task progress when {@code forceRefresh} is enabled.
+     *
+     * @param symbols      stock symbols to refresh
+     * @param forceRefresh true to bypass cache freshness checks and fetch directly from FinnHub
+     * @param stateTracker optional tracker for stopping checks and live task progress updates
+     */
+    public void pullEarningsForSymbols(
+            List<String> symbols, boolean forceRefresh, ExecutionStateTracker stateTracker) {
+        if (CollectionUtils.isEmpty(symbols)) {
+            return;
+        }
+        LocalDate oneYearAhead = LocalDate.now(JavaUtils.APP_ZONE).plusYears(1);
+        for (int i = 0; i < symbols.size(); i++) {
+            if (stateTracker != null && stateTracker.isStopping()) {
+                break;
+            }
+            String symbol = symbols.get(i);
+            if (forceRefresh && stateTracker != null) {
+                stateTracker.setCurrentExecutionTask(
+                        String.format("Refreshing Earnings: %s (%d/%d)", symbol, i + 1, symbols.size()));
+            }
+            try {
+                if (forceRefresh) {
+                    getEarningsByTicker(symbol, oneYearAhead, true);
+                } else {
+                    getEarningsByTicker(symbol, oneYearAhead);
+                }
+            } catch (Exception e) {
+                log.warn("Failed to pull earnings for {}: {}", symbol, e.getMessage());
+            }
+        }
     }
 }

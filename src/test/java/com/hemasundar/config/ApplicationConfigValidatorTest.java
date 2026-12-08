@@ -2,7 +2,7 @@ package com.hemasundar.config;
 
 import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.ExecutionAlert;
-import com.hemasundar.services.StrategyExecutionService;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.services.supabase.IVDataRepository;
 import org.mockito.Mock;
@@ -23,7 +23,7 @@ public class ApplicationConfigValidatorTest {
     private IVDataRepository ivDataRepository;
 
     @Mock
-    private StrategyExecutionService executionService;
+    private ExecutionStateTracker stateTracker;
 
     @Mock
     private EarningsRepository earningsRepository;
@@ -37,7 +37,7 @@ public class ApplicationConfigValidatorTest {
     public void setup() {
         MockitoAnnotations.openMocks(this);
         validator = new ApplicationConfigValidator(
-                Optional.of(ivDataRepository), executionService, earningsRepository);
+                Optional.of(ivDataRepository), stateTracker, earningsRepository);
     }
 
     @Test
@@ -48,7 +48,7 @@ public class ApplicationConfigValidatorTest {
         List<String> errors = validator.validateConfig();
 
         assertTrue(errors.isEmpty());
-        verify(executionService, never()).addAlert(any(), anyString(), anyString());
+        verify(stateTracker, never()).addAlert(any(), anyString(), anyString());
     }
 
     @Test
@@ -60,7 +60,7 @@ public class ApplicationConfigValidatorTest {
 
         assertEquals(errors.size(), 1);
         assertEquals(errors.get(0), AlertMessages.CONFIG_MISSING_EARNINGS_VALIDITY);
-        verify(executionService).addAlert(
+        verify(stateTracker).addAlert(
                 ExecutionAlert.Severity.ERROR,
                 AlertMessages.SRC_CONFIG,
                 AlertMessages.CONFIG_MISSING_EARNINGS_VALIDITY);
@@ -75,7 +75,7 @@ public class ApplicationConfigValidatorTest {
 
         assertEquals(errors.size(), 1);
         assertEquals(errors.get(0), AlertMessages.CONFIG_MISSING_IV_RECORDS);
-        verify(executionService).addAlert(
+        verify(stateTracker).addAlert(
                 ExecutionAlert.Severity.ERROR,
                 AlertMessages.SRC_CONFIG,
                 AlertMessages.CONFIG_MISSING_IV_RECORDS);
@@ -91,11 +91,11 @@ public class ApplicationConfigValidatorTest {
         assertEquals(errors.size(), 2);
         assertTrue(errors.contains(AlertMessages.CONFIG_MISSING_EARNINGS_VALIDITY));
         assertTrue(errors.contains(AlertMessages.CONFIG_MISSING_IV_RECORDS));
-        verify(executionService).addAlert(
+        verify(stateTracker).addAlert(
                 ExecutionAlert.Severity.ERROR,
                 AlertMessages.SRC_CONFIG,
                 AlertMessages.CONFIG_MISSING_EARNINGS_VALIDITY);
-        verify(executionService).addAlert(
+        verify(stateTracker).addAlert(
                 ExecutionAlert.Severity.ERROR,
                 AlertMessages.SRC_CONFIG,
                 AlertMessages.CONFIG_MISSING_IV_RECORDS);
@@ -108,18 +108,18 @@ public class ApplicationConfigValidatorTest {
 
         validator.run(applicationArguments);
 
-        verify(executionService, never()).addAlert(any(), anyString(), anyString());
+        verify(stateTracker, never()).addAlert(any(), anyString(), anyString());
     }
 
     @Test
     public void testValidateConfig_NoSupabaseRepository() {
         when(earningsRepository.getCacheValidityDays()).thenReturn(5);
         ApplicationConfigValidator noSupabaseValidator = new ApplicationConfigValidator(
-                Optional.empty(), executionService, earningsRepository);
+                Optional.empty(), stateTracker, earningsRepository);
 
         List<String> errors = noSupabaseValidator.validateConfig();
 
         assertTrue(errors.isEmpty());
-        verify(executionService, never()).addAlert(any(), anyString(), anyString());
+        verify(stateTracker, never()).addAlert(any(), anyString(), anyString());
     }
 }

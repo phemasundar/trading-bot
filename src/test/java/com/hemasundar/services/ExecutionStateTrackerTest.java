@@ -1,11 +1,13 @@
 package com.hemasundar.services;
 
+import com.hemasundar.dto.ExecutionAlert;
 import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -121,5 +123,42 @@ public class ExecutionStateTrackerTest {
         tracker.finishGlobalExecution();
         Assert.assertTrue(tracker.tryStartGlobalExecution("Next Run"));
         Assert.assertEquals(tracker.getCurrentExecutionTask(), "Next Run");
+    }
+
+    @Test
+    public void testAlertsStatusSnapshotAndCancelExecution() {
+        Assert.assertFalse(tracker.isStopping());
+        tracker.cancelExecution();
+        Assert.assertFalse(tracker.isCancellationRequested());
+
+        Map<String, Object> idle = tracker.buildStatusSnapshot();
+        Assert.assertEquals(idle.get("running"), false);
+        Assert.assertNull(idle.get("alerts"));
+
+        tracker.startGlobalExecution("Batch Task");
+        tracker.addAlert(ExecutionAlert.Severity.ERROR, "AAPL", "Bad chain");
+        tracker.addAlert(ExecutionAlert.Severity.ERROR, "AAPL", "Bad chain");
+        tracker.addAlert(ExecutionAlert.Severity.ERROR, "MSFT", "Bad chain");
+        tracker.addAlert(ExecutionAlert.Severity.ERROR, "NVDA", "Bad chain");
+        tracker.addAlert(ExecutionAlert.Severity.ERROR, "TSLA", "Bad chain");
+        tracker.addAlert(ExecutionAlert.Severity.WARNING, "FINNHUB", "Rate limited");
+
+        Map<String, Object> running = tracker.buildStatusSnapshot();
+        Assert.assertEquals(running.get("running"), true);
+        Assert.assertEquals(running.get("currentTask"), "Batch Task");
+        List<?> alerts = (List<?>) running.get("alerts");
+        Assert.assertEquals(alerts.size(), 2);
+        ExecutionAlert grouped = (ExecutionAlert) alerts.get(0);
+        Assert.assertTrue(grouped.getSource().contains("(+1 more)"));
+
+        tracker.cancelExecution();
+        Assert.assertTrue(tracker.isCancellationRequested());
+        Assert.assertTrue(tracker.isStopping());
+
+        tracker.clearAlerts();
+        Assert.assertTrue(tracker.getAlerts().isEmpty());
+
+        tracker.finishGlobalExecution();
+        Assert.assertFalse(tracker.isExecutionRunning());
     }
 }

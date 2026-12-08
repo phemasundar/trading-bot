@@ -4,8 +4,6 @@
  * leg configurations, scalar strategy fields, and earnings filter presets.
  */
 
-import { registerModuleExports } from '../core/formatters.js';
-
 /** Supported relational comparison operators in condition builder rows. */
 const CONDITION_OPERATORS = ['>=', '<=', '>', '<', '=='];
 
@@ -356,14 +354,6 @@ const EARNINGS_PRESETS = [
     { value: 'DAYS_TO_NEXT_EARNINGS <= 14', label: 'Capture Earnings Premium (≤ 14d)', conditions: ['DAYS_TO_NEXT_EARNINGS <= 14'] },
     { value: 'CUSTOM', label: 'Custom Condition', conditions: null }
 ];
-
-const FILTER_SCHEMA_EXPORTS = {
-    CONDITION_OPERATORS, MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES,
-    STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS,
-    EARNINGS_PRESETS
-};
-
-registerModuleExports(FILTER_SCHEMA_EXPORTS);
 
 export {
     CONDITION_OPERATORS, MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES,

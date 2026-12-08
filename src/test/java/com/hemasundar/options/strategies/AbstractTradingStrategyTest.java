@@ -1,5 +1,8 @@
 package com.hemasundar.options.strategies;
 
+
+import com.hemasundar.cache.TechnicalIndicatorCache;
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.apis.FinnHubAPIs;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.dto.ExecutionLogEntry;
@@ -13,7 +16,6 @@ import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.pojos.EarningsCalendarResponse;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.SupabaseService;
-import com.hemasundar.technical.TechnicalScreener;
 import com.hemasundar.utils.MathExpressionParser;
 import com.hemasundar.utils.StrategyTestUtils;
 import org.mockito.Mock;
@@ -59,10 +61,12 @@ public class AbstractTradingStrategyTest {
 
         DummyStrategy(FinnHubAPIs finnHubAPIs, ThinkOrSwimAPIs thinkOrSwimAPIs) {
             super(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, Optional.empty());
+            setTechnicalIndicatorCache(new TechnicalIndicatorCache());
         }
 
         DummyStrategy(FinnHubAPIs finnHubAPIs, ThinkOrSwimAPIs thinkOrSwimAPIs, SupabaseService supabaseService) {
             super(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, Optional.ofNullable(supabaseService));
+            setTechnicalIndicatorCache(new TechnicalIndicatorCache());
         }
 
         @Override
@@ -258,7 +262,7 @@ public class AbstractTradingStrategyTest {
         customStrategy.getTechnicalIndicatorCache().clear();
         customStrategy.getFilterLogStore().clear();
 
-        TechnicalScreener.ScreeningResult screeningResult = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult screeningResult = ScreeningResult.builder()
                 .symbol("AAPL")
                 .historicalVolatilityRank(40.0)
                 .build();
@@ -293,7 +297,7 @@ public class AbstractTradingStrategyTest {
         DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, supabaseService);
         customStrategy.getTechnicalIndicatorCache().clear();
 
-        TechnicalScreener.ScreeningResult screeningResult = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult screeningResult = ScreeningResult.builder()
                 .symbol("AAPL")
                 .historicalVolatilityRank(40.0)
                 .build();
@@ -343,7 +347,7 @@ public class AbstractTradingStrategyTest {
         customStrategy.getFilterLogStore().clear();
         customStrategy.getTechnicalIndicatorCache().clear();
 
-        customStrategy.getTechnicalIndicatorCache().put("AAPL", TechnicalScreener.ScreeningResult.builder()
+        customStrategy.getTechnicalIndicatorCache().put("AAPL", ScreeningResult.builder()
                 .symbol("AAPL")
                 .historicalVolatilityRank(40.0)
                 .currentIV(30.0)

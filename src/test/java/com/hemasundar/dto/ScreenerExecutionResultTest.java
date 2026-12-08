@@ -1,6 +1,7 @@
 package com.hemasundar.dto;
 
-import com.hemasundar.technical.TechnicalScreener;
+
+import com.hemasundar.technical.ScreeningResult;
 import org.testng.annotations.Test;
 
 import java.time.Instant;
@@ -13,7 +14,7 @@ public class ScreenerExecutionResultTest {
 
     @Test
     public void testScreenerExecutionResultPOJO() {
-        List<TechnicalScreener.ScreeningResult> results = new ArrayList<>();
+        List<ScreeningResult> results = new ArrayList<>();
         Instant now = Instant.now();
         
         ScreenerExecutionResult result = ScreenerExecutionResult.builder()

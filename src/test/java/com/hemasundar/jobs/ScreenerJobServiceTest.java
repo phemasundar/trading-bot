@@ -1,6 +1,8 @@
 package com.hemasundar.jobs;
 
+import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.options.models.OptionsConfig;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.ScreenerExecutionService;
 import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.technical.ScreenerConfig;
@@ -23,12 +25,15 @@ public class ScreenerJobServiceTest {
     @Mock
     private ScreenerExecutionService screenerExecutionService;
 
+    @Mock
+    private ExecutionStateTracker executionStateTracker;
+
     private ScreenerJobService screenerJobService;
 
     @BeforeMethod
     public void setup() {
         MockitoAnnotations.openMocks(this);
-        screenerJobService = new ScreenerJobService(strategyExecutionService, screenerExecutionService);
+        screenerJobService = new ScreenerJobService(strategyExecutionService, screenerExecutionService, executionStateTracker);
     }
 
     @Test
@@ -72,12 +77,12 @@ public class ScreenerJobServiceTest {
         when(strategyExecutionService.getEnabledStrategies()).thenReturn(List.of(strategy));
         when(screenerExecutionService.getEnabledScreeners()).thenReturn(Collections.emptyList());
 
-        com.hemasundar.dto.ExecutionAlert errorAlert = com.hemasundar.dto.ExecutionAlert.builder()
-                .severity(com.hemasundar.dto.ExecutionAlert.Severity.ERROR)
+        ExecutionAlert errorAlert = ExecutionAlert.builder()
+                .severity(ExecutionAlert.Severity.ERROR)
                 .source("Supabase")
                 .message("Save historical trades failed")
                 .build();
-        when(strategyExecutionService.getAlerts()).thenReturn(List.of(errorAlert));
+        when(executionStateTracker.getAlerts()).thenReturn(List.of(errorAlert));
 
         screenerJobService.runScheduledScreeners();
     }

@@ -21,6 +21,10 @@ export * from './js/components/custom-cards.js';
 export * from './js/components/strategy-cards.js';
 export * from './js/components/screener-table.js';
 export * from './js/components/condition-builder.js';
+export * from './js/components/tech-filters-form.js';
+export * from './js/components/log-tree-renderer.js';
+export * from './js/components/security-card.js';
+export * from './js/components/strategy-form-hydrator.js';
 export * from './js/components/learning-core.js';
 
 // ── Page Controllers ──

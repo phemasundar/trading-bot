@@ -1,16 +1,18 @@
+const executionStream = require('../../main/resources/static/js/core/execution-stream');
 const {
     formatTechFilterValue,
     renderFilterGrid,
+    renderTechFiltersGrid,
+    renderFundamentalFiltersGrid,
     onFilterColumnChange,
     applyDashboardFilter,
     clearDashboardFilter,
+    appState,
     CardStore,
     renderTermGroups,
     computeTermDteRange,
     loadOptionsStrategies,
-    loadStrategies,
     loadOptionsResults,
-    loadResults,
     executeSelected,
     loadCustomCardsList,
     reexecuteSingleCustomCard,
@@ -23,7 +25,7 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
         jest.restoreAllMocks();
-        window.appConfig = null;
+        appState.appConfig = null;
     });
 
     test('formatTechFilterValue, renderFilterGrid, onFilterColumnChange, and applyDashboardFilter edge cases', () => {
@@ -35,7 +37,7 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         expect(formatTechFilterValue({ condition: 'CUSTOM_RANGE', min: 30, max: 70 })).toBe('Custom Range (30 - 70)');
         expect(formatTechFilterValue({ type: 'CUSTOM_RANGE', min: 20 })).toContain('Custom Range (20 - )');
         expect(formatTechFilterValue({ type: 'OVERSOLD', min: 10, max: 30 })).toContain('min: 10, max: 30');
-        expect(formatTechFilterValue({ rules: ['A', 'B'] })).toBe('A, B');
+        expect(formatTechFilterValue({ rules: ['A', 'B'] })).toBe('rules: A, B');
         expect(formatTechFilterValue({ config: { period: 14, stdDev: 2 } })).toContain('Period: 14');
         expect(formatTechFilterValue({ config: 'customCfg', period: 20 })).toContain('Config: customCfg');
         expect(formatTechFilterValue({ period: 50 })).toBe('Period: 50');
@@ -103,7 +105,7 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         expect(document.getElementById('tg-short').classList.contains('hidden')).toBe(true);
     });
 
-    test('computeTermDteRange, renderTermGroups, loadStrategies, loadOptionsResults, loadResults, and executeSelected error branches', async () => {
+    test('computeTermDteRange, renderTermGroups, loadOptionsStrategies, loadOptionsResults, and executeSelected error branches', async () => {
         expect(computeTermDteRange([{ filterConfig: { conditions: ['DTE <= 45'] } }])).toBe('0 - 45');
         expect(computeTermDteRange([{ filterConfig: { conditions: ['DTE >= 30'] } }])).toBe('30+');
         expect(computeTermDteRange([])).toBe('');
@@ -111,33 +113,17 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         document.body.innerHTML = `
             <div id="strategy-checkboxes"></div>
             <span id="strategy-count-badge"></span>
-            <div id="screener-checkboxes"></div>
-            <span id="screener-count-badge"></span>
             <div id="results-container"></div>
-            <div id="screener-results-container"></div>
             <button id="execute-btn"></button>
             <div id="progress-container"></div>
         `;
 
-        API.get = jest.fn()
-            .mockRejectedValueOnce(new Error('Strat fail'))
-            .mockResolvedValueOnce([]);
-        await loadStrategies();
-        expect(document.getElementById('strategy-checkboxes').textContent).toContain('Failed to load strategies');
-        expect(document.getElementById('screener-checkboxes').textContent).toContain('No screeners configured');
-
-        API.get = jest.fn()
-            .mockRejectedValueOnce(new Error('Scr fail'));
+        API.get = jest.fn().mockRejectedValueOnce(new Error('Strat fail'));
         await loadOptionsStrategies();
+        expect(document.getElementById('strategy-checkboxes').textContent).toContain('Failed to load strategies');
 
         API.get = jest.fn().mockRejectedValueOnce(new Error('Results err'));
         await loadOptionsResults();
-        expect(document.getElementById('results-container').textContent).toContain('Failed to load results');
-
-        API.get = jest.fn()
-            .mockRejectedValueOnce(new Error('Load err'))
-            .mockResolvedValueOnce([]);
-        await loadResults();
         expect(document.getElementById('results-container').textContent).toContain('Failed to load results');
 
         document.getElementById('strategy-checkboxes').innerHTML = '<input type="checkbox" value="0" checked>';
@@ -210,12 +196,8 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
             isProgressActiveFn: () => false
         });
 
-        // Fallback startPolling inside executeAllCustomCards + card header toggle on renderConfig + renderTermGroups header click
-        const savedPollUntil = window.pollUntilComplete;
-        const savedSP = window.startPolling;
-        delete window.pollUntilComplete;
-        window.pollUntilComplete = undefined;
-        window.startPolling = jest.fn(cb => cb());
+        // Poll via executionStream.pollUntilComplete inside executeAllCustomCards + card header toggle on renderConfig + renderTermGroups header click
+        const pollUntilSpy = jest.spyOn(executionStream, 'pollUntilComplete').mockResolvedValueOnce(true);
         document.body.innerHTML = `
             <div id="cc-container"><div class="card"><button class="run-btn"></button></div></div>
             <button id="cc-exec-all"></button>
@@ -234,8 +216,7 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
             isProgressActiveFn: () => false
         });
         expect(reloaded).toBe(true);
-        window.pollUntilComplete = savedPollUntil;
-        window.startPolling = savedSP;
+        expect(pollUntilSpy).toHaveBeenCalledTimes(1);
 
         const { renderConfig } = require('../../main/resources/static/app');
         const cfgOut = document.getElementById('config-out');
@@ -255,7 +236,6 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         document.body.innerHTML = `
             <div data-tech-filters data-tech-title="Tech Filters" data-tech-subtitle="Sub" data-tech-content-id="tf-body"></div>
             <div id="strategy-checkboxes"><input type="checkbox" value="0" checked data-type="strategy"></div>
-            <div id="screener-checkboxes"></div>
             <button id="execute-btn"></button>
             <div id="progress-container"></div>
             <div id="results-container"></div>
@@ -266,13 +246,182 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         rsiSel.dispatchEvent(new Event('change', { bubbles: true }));
         expect(document.getElementById('rsi-custom-range-inputs').style.display).toBe('flex');
 
-        const savedSP2 = window.startPolling;
-        window.startPolling = jest.fn(cb => cb());
+        const startPollingSpy = jest.spyOn(executionStream, 'startPolling').mockImplementation(cb => cb());
         API.get = jest.fn().mockResolvedValueOnce({ running: true, startTimeMs: Date.now() }).mockResolvedValue([]);
         await checkExecutionStatus();
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Started' });
         await executeSelected();
-        expect(window.startPolling).toHaveBeenCalledTimes(2);
-        window.startPolling = savedSP2;
+        expect(startPollingSpy).toHaveBeenCalledTimes(2);
+    });
+
+    test('renderFilterGrid and renderTechFiltersGrid format grids', () => {
+        const filterHtml = renderFilterGrid({ minDTE: 30, maxDTE: 45 });
+        expect(filterHtml).toContain('Min D T E');
+        expect(filterHtml).toContain('30');
+
+        const techHtml = renderTechFiltersGrid({ RSI: { condition: 'OVERSOLD' } });
+        expect(techHtml).toContain('RSI');
+        expect(techHtml).toContain('Oversold (<30)');
+    });
+
+    test('renderFundamentalFiltersGrid formats fundamental grid', () => {
+        const fundHtml = renderFundamentalFiltersGrid({ MARKET_CAP: 'market_cap_b > 100' });
+        expect(fundHtml).toContain('MARKET_CAP');
+        expect(fundHtml).toContain('market_cap_b > 100');
+    });
+
+    test('formatTechFilterValue formats various indicator filter shapes without [object Object]', () => {
+        // null/empty/primitives
+        expect(formatTechFilterValue(null)).toBeNull();
+        expect(formatTechFilterValue(undefined)).toBeNull();
+        expect(formatTechFilterValue('')).toBeNull();
+        expect(formatTechFilterValue(true)).toBe('Yes');
+        expect(formatTechFilterValue(false)).toBe('No');
+        expect(formatTechFilterValue('OVERSOLD')).toBe('OVERSOLD');
+        expect(formatTechFilterValue(42)).toBe('42');
+
+        // array of strings
+        expect(formatTechFilterValue(['SMA50 >= SMA200', 'EMA9 >= EMA21'])).toBe('SMA50 >= SMA200, EMA9 >= EMA21');
+
+        // indicator with config and conditions
+        const hv = formatTechFilterValue({
+            config: { period: 20 },
+            conditions: ['HV_RANK >= 25']
+        });
+        expect(hv).toBe('HV_RANK >= 25 (Period: 20)');
+        expect(hv).not.toContain('[object Object]');
+
+        // indicator with condition and default config
+        const rsiCross = formatTechFilterValue({
+            config: 'default',
+            condition: 'BULLISH_CROSSOVER'
+        });
+        expect(rsiCross).toBe('Bullish Crossover (RSI ↑30)');
+        expect(rsiCross).not.toContain('[object Object]');
+
+        // indicator with CUSTOM_RANGE condition object
+        const rsiRange = formatTechFilterValue({
+            condition: {
+                type: 'CUSTOM_RANGE',
+                min: 30,
+                max: 70
+            }
+        });
+        expect(rsiRange).toBe('Custom Range (30 - 70)');
+        expect(rsiRange).not.toContain('[object Object]');
+
+        // indicator with conditions containing object
+        const volObj = formatTechFilterValue({
+            conditions: [{ type: 'MIN_VOLUME', min: 1000000 }]
+        });
+        expect(volObj).toBe('MIN_VOLUME (min: 1000000)');
+        expect(volObj).not.toContain('[object Object]');
+
+        // indicator with lookbackDays and conditions
+        const priceDrop = formatTechFilterValue({
+            lookbackDays: 5,
+            conditions: ['PRICE_DROP <= -3']
+        });
+        expect(priceDrop).toBe('PRICE_DROP <= -3 (Lookback: 5d)');
+        expect(priceDrop).not.toContain('[object Object]');
+
+        // arbitrary object fallback
+        const customObj = formatTechFilterValue({ foo: 'bar', count: 10 });
+        expect(customObj).toBe('foo: bar, count: 10');
+        expect(customObj).not.toContain('[object Object]');
+    });
+
+    test('renderFilterGrid properly renders technicalFilters block without [object Object]', () => {
+        const filterConfig = {
+            minDTE: 30,
+            maxDTE: 45,
+            maxLossLimit: 2000,
+            minReturnOnRisk: 24,
+            shortLeg: {
+                maxDelta: 0.2,
+                minOpenInterest: 500
+            },
+            technicalFilters: {
+                HISTORICAL_VOLATILITY: {
+                    config: { period: 20 },
+                    conditions: ['HV_RANK >= 25']
+                },
+                RSI: {
+                    config: 'default',
+                    condition: 'BULLISH_CROSSOVER'
+                },
+                BOLLINGER_BAND: {
+                    config: 'default',
+                    condition: 'LOWER_BAND'
+                },
+                VOLUME: {
+                    conditions: ['VOLUME >= 1000000']
+                }
+            },
+            technicalFilterSummary: 'RSI: BULLISH_CROSSOVER | BB: LOWER_BAND | HV_RANK >= 25'
+        };
+
+        const html = renderFilterGrid(filterConfig);
+
+        // Technical Filters section should exist
+        expect(html).toContain('🔬 Technical Filters');
+        expect(html).toContain('Historical Volatility');
+        expect(html).toContain('HV_RANK >= 25 (Period: 20)');
+        expect(html).toContain('RSI');
+        expect(html).toContain('Bullish Crossover (RSI ↑30)');
+        expect(html).toContain('Bollinger Band');
+        expect(html).toContain('At/below lower band');
+        expect(html).toContain('Volume Rules');
+        expect(html).toContain('VOLUME >= 1000000');
+
+        // Duplicate summary item in rootHtml should be omitted when detailed technicalFilters exists
+        expect(html).not.toContain('<span class="config-item-label" style="color:var(--accent)">🔬 Tech Filters</span>');
+
+        // CRITICAL: MUST NEVER contain [object Object]
+        expect(html).not.toContain('[object Object]');
+    });
+
+    test('renderFilterGrid skips technicalFilterSummary without rendering fallback', () => {
+        const filterConfig = {
+            minDTE: 30,
+            technicalFilterSummary: 'RSI: BULLISH_CROSSOVER | BB: LOWER_BAND'
+        };
+        const html = renderFilterGrid(filterConfig);
+        expect(html).not.toContain('Tech Filters');
+        expect(html).not.toContain('RSI: BULLISH_CROSSOVER');
+    });
+
+    test('renderFilterGrid renders string preset for technicalFilters', () => {
+        const filterConfig = {
+            minDTE: 30,
+            technicalFilters: 'oversold'
+        };
+        const html = renderFilterGrid(filterConfig);
+        expect(html).toContain('🔬 Tech Filters (Preset)');
+        expect(html).toContain('oversold');
+        expect(html).not.toContain('[object Object]');
+    });
+
+    test('renderFilterGrid skips earningsFilterExpressions and displays earningsFilters cleanly', () => {
+        const filterConfig = {
+            minDTE: 25,
+            maxDTE: 70,
+            earningsFilterExpressions: [
+                {
+                    operator: 'GREATER_THAN_OR_EQUAL',
+                    rightScale: 1,
+                    leftVariable: 'DAYS_TO_NEXT_EARNINGS',
+                    rightVariable: 'DTE'
+                }
+            ],
+            earningsFilters: {
+                conditions: ['DAYS_TO_NEXT_EARNINGS >= DTE']
+            }
+        };
+        const html = renderFilterGrid(filterConfig);
+        expect(html).not.toContain('Earnings Filter Expressions');
+        expect(html).not.toContain('operator:');
+        expect(html).toContain('📅 Earnings Filters');
+        expect(html).toContain('DAYS_TO_NEXT_EARNINGS >= DTE');
     });
 });

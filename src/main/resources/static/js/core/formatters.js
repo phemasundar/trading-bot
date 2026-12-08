@@ -1,9 +1,7 @@
 /**
- * @fileoverview Core Value Formatters, HTML Escapers & Test Export Registry.
+ * @fileoverview Core Value Formatters & HTML Escapers.
  * Pure formatting helpers for HTML attributes, timestamps, volumes, breakevens, option legs, and Greek pills.
  */
-
-import { isNodeTestEnv } from './state.js';
 
 /** Escapes HTML special characters for safe embedding inside double-quoted attributes. */
 function escapeAttr(str) {
@@ -180,26 +178,8 @@ function renderGreeksPills(greeks) {
     return `<span class="greek-pills">${pills}</span>`;
 }
 
-/**
- * Registers module symbols onto `globalThis`/`window` only in Node/Jest test environments.
- */
-function registerModuleExports(exportsObj) {
-    if (!isNodeTestEnv()) return;
-    if (typeof globalThis !== 'undefined') Object.assign(globalThis, exportsObj);
-    if (typeof window !== 'undefined') Object.assign(window, exportsObj);
-}
-
-const FORMATTER_EXPORTS = {
-    registerModuleExports, escapeAttr, escapeHtmlContent, escapeHtml, decodeAttr, timeAgo,
-    formatDuration, formatLargeNumber, formatVolume, formatMarketCap, formatCompanyName,
-    formatRevenue, formatHourBadge, rsiValue, formatLegs, formatBreakeven, formatExpiryDate,
-    renderGreeksPills
-};
-
-registerModuleExports(FORMATTER_EXPORTS);
-
 export {
-    registerModuleExports, escapeAttr, escapeHtmlContent, escapeHtml, decodeAttr, timeAgo,
+    escapeAttr, escapeHtmlContent, escapeHtml, decodeAttr, timeAgo,
     formatDuration, formatLargeNumber, formatVolume, formatMarketCap, formatCompanyName,
     formatRevenue, formatHourBadge, rsiValue, formatLegs, formatBreakeven, formatExpiryDate,
     renderGreeksPills

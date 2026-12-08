@@ -2,7 +2,7 @@ package com.hemasundar.services;
 
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.services.supabase.*;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.Assert;
@@ -119,9 +119,8 @@ public class SupabaseServiceTest {
     public void testSaveCustomScreenerResult() throws IOException {
         com.hemasundar.dto.ScreenerExecutionResult result = mock(com.hemasundar.dto.ScreenerExecutionResult.class);
         List<String> secs = List.of("AAPL");
-        Map<String, Object> params = Map.of("type", "RSI");
-        supabaseService.saveCustomScreenerResult(result, secs, params);
-        verify(customScreenerRepository).saveCustomScreenerResult(result, secs, params);
+        supabaseService.saveCustomScreenerResult(result, secs);
+        verify(customScreenerRepository).saveCustomScreenerResult(result, secs);
     }
 
     @Test

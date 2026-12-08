@@ -3,7 +3,7 @@
  * Renders expandable strategy result cards, computes DTE horizon headers, and toggles term-type groups.
  */
 
-import { registerModuleExports, timeAgo, formatDuration, renderGreeksPills } from '../core/formatters.js';
+import { timeAgo, formatDuration, renderGreeksPills } from '../core/formatters.js';
 import { registerActions, toggleCard, updateToggleAllTermsButtonState } from '../core/dom-actions.js';
 import { renderDocInfoBtn } from './modals-help.js';
 import { renderFilterDetailsSection, attachFilterDetailsToggle } from './filter-panel.js';
@@ -281,15 +281,6 @@ registerActions({
     'confirm-delete-custom-result': (el) => confirmDeleteCustomResult(el.dataset.resultId, el.closest('.card')),
     'toggle-all-terms': () => toggleAllTermGroups()
 });
-
-const STRATEGY_CARDS_EXPORTS = {
-    buildResultCard,
-    renderTermGroups,
-    computeTermDteRange,
-    toggleAllTermGroups
-};
-
-registerModuleExports(STRATEGY_CARDS_EXPORTS);
 
 export {
     buildResultCard,

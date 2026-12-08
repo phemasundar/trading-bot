@@ -9,6 +9,7 @@ import lombok.experimental.UtilityClass;
 
 import java.io.File;
 import java.io.InputStream;
+import java.time.ZoneId;
 import java.util.Map;
 
 /**
@@ -16,6 +17,9 @@ import java.util.Map;
  */
 @UtilityClass
 public class JavaUtils {
+    /** Application-wide local timezone (Dallas, TX — CDT/CST). */
+    public static final ZoneId APP_ZONE = ZoneId.of("America/Chicago");
+
     private static final ObjectMapper JSON_MAPPER = new ObjectMapper()
             .registerModule(new JavaTimeModule())
             .findAndRegisterModules();

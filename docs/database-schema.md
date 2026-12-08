@@ -1,5 +1,15 @@
 # Database Schema & Supabase Configuration
 
+## Feature: Unified `filter_config`, JSONB Normalization & RLS Hardening (2026-12-07)
+
+Unified screener filter configuration persistence and hardened Row-Level Security across Supabase tables:
+
+- **`latest_screener_results` & `custom_screener_results`**: Standardized both tables on `filter_config JSONB` (`ScreenerResultRepository`, `CustomScreenerRepository`, `ExecutionRequestMapper`). Removed `custom_screener_results.request_params` (migrated all existing rows into `filter_config`) and stripped redundant `formattedSummary` keys from saved `latest_screener_results.results` JSONB arrays.
+- **`historical_trades` JSONB Normalization**: Normalized legacy `expectedMove*` payload keys to canonical field names, added explicit `costSavingsPercent` where omitted, and normalized `"EM Reason:"` labels to `"EM tier selection notes:"`.
+- **Service Role RLS Policies**: Added `"Service Role Full Access"` policies (`TO service_role USING (true) WITH CHECK (true)`) across `custom_execution_results`, `custom_screener_results`, `historical_trades`, `latest_screener_results`, and `latest_security_indicators`.
+
+---
+
 ## Feature: Persistent Corporate Earnings Cache & 30-Day Actuals Backfill (2026-12-06)
 
 Migrated corporate earnings caching from an ephemeral local JSON snapshot (`earnings_cache.json`) to normalized Supabase PostgreSQL tables backed by a 6-hour Caffeine TTL cache in [`EarningsRepository.java`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/services/supabase/EarningsRepository.java):
@@ -499,8 +509,8 @@ Resolved the "infinite loop" bug where users were being kicked back to the login
 - **`BearerTokenFilter.java`** [STABILIZED]: Refined JWT verification with better error handling for signature, expiration, and issuer mismatches.
 - **`app.js`** [SYNCHRONIZED]: Moved all authorized API calls inside the page initialization flow to ensure they wait for `initAuth()` to complete.
 - **`login.html`** [POLISHED]: Cleared legacy redirect reasons and simplified the loading state.
-- **`AUTH_SETUP_GUIDE.md`** [NEW]: Comprehensive guide for Google Cloud Console and Supabase Auth configuration.
-- **`ReadMe.md` & `SUPABASE_SETUP_GUIDE.md`** [MODIFIED]: Added links to the new auth guide and updated outdated authentication descriptions.
+- **`docs/auth-setup.md`** [NEW]: Comprehensive guide for Google Cloud Console and Supabase Auth configuration.
+- **`ReadMe.md` & `docs/database-schema.md`** [MODIFIED]: Added links to the new auth guide and updated outdated authentication descriptions.
 
 ## DTO Immutability & Service Extraction (2026-03-22)
 
@@ -626,7 +636,7 @@ Added full Docker + GitHub Actions CI/CD pipeline to deploy the Vaadin web app t
 - **`application-production.properties`** [NEW]: Sets `vaadin.productionMode=true` when `spring.profiles.active=production`.
 - **`application.properties`** [MODIFIED]: Replaced hardcoded Supabase keys with `${ENV_VAR:default}` expressions. Local dev still works without env vars.
 - **`.github/workflows/deploy-cloud-run.yml`** [NEW]: Full CI/CD pipeline — triggered on push to `main`. Authenticates to GCP, builds image, pushes to Artifact Registry, deploys to Cloud Run.
-- **`CLOUD_RUN_DEPLOYMENT.md`** [NEW]: Detailed step-by-step GCP console setup guide (project, APIs, Artifact Registry, Service Account, GitHub Secrets).
+- **`docs/deployment.md`** [NEW]: Detailed step-by-step GCP console setup guide (project, APIs, Artifact Registry, Service Account, GitHub Secrets).
 - **`README.md`** [MODIFIED]: Added Google Cloud Run deployment section with secrets table and URL info.
 
 ### Required GitHub Secrets
@@ -879,7 +889,7 @@ CREATE TABLE public.iv_data (
 ### Files Created
 
 - `SupabaseService.java`: REST API client for Supabase
-- `SUPABASE_SETUP_GUIDE.md`: Complete setup documentation
+- `docs/database-schema.md`: Complete setup documentation
 
 ### Files Modified
 
@@ -898,7 +908,7 @@ CREATE TABLE public.iv_data (
 
 ### Setup Instructions
 
-See `SUPABASE_SETUP_GUIDE.md` for complete setup instructions including:
+See `docs/database-schema.md` for complete setup instructions including:
 
 - Account creation
 - Database table creation

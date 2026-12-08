@@ -2,9 +2,10 @@ package com.hemasundar.jobs;
 
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.options.models.OptionsConfig;
-import com.hemasundar.technical.ScreenerConfig;
-import com.hemasundar.services.StrategyExecutionService;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.ScreenerExecutionService;
+import com.hemasundar.services.StrategyExecutionService;
+import com.hemasundar.technical.ScreenerConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,8 @@ public class ScreenerJobService {
     private final StrategyExecutionService strategyExecutionService;
 
     private final ScreenerExecutionService screenerExecutionService;
+
+    private final ExecutionStateTracker executionStateTracker;
 
     /**
      * Runs all enabled options strategies followed by all enabled technical screeners,
@@ -59,7 +62,7 @@ public class ScreenerJobService {
         }
 
         // 3. Check for any ERROR severity alerts recorded during execution
-        List<ExecutionAlert> errorAlerts = strategyExecutionService.getAlerts().stream()
+        List<ExecutionAlert> errorAlerts = executionStateTracker.getAlerts().stream()
                 .filter(a -> a.getSeverity() == ExecutionAlert.Severity.ERROR)
                 .toList();
         if (!errorAlerts.isEmpty()) {

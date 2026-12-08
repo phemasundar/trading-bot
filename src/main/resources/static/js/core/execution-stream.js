@@ -4,7 +4,7 @@
  * status/log events via `/api/events/stream` with automatic 3-second polling fallback.
  */
 
-import { registerModuleExports, escapeAttr } from './formatters.js';
+import { escapeAttr } from './formatters.js';
 import { registerActions, showToast } from './dom-actions.js';
 import { API } from './auth-api.js';
 import { appState } from './state.js';
@@ -376,14 +376,6 @@ registerActions({
     'dismiss-single-alert': (el) => dismissSingleAlert(el),
     'cancel-execution': () => cancelExecution()
 });
-
-const EXECUTION_STREAM_EXPORTS = {
-    startTimer, stopTimer, cancelExecution, showErrorPanel, dismissErrorPanel, dismissSingleAlert,
-    dismissAllAlerts, parseSseFrames, openEventStream, stopPolling, startPolling, pollUntilComplete,
-    resetPollingAndStreams
-};
-
-registerModuleExports(EXECUTION_STREAM_EXPORTS);
 
 export {
     startTimer, stopTimer, cancelExecution, showErrorPanel, dismissErrorPanel, dismissSingleAlert,

@@ -4,7 +4,7 @@ import com.hemasundar.dto.SecuritiesDataRequest;
 import com.hemasundar.dto.SecuritiesGroupDto;
 import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.SecuritiesFilterConfig;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.SecuritiesResolver;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

@@ -1,7 +1,7 @@
 package com.hemasundar.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.hemasundar.technical.TechnicalScreener;
+import com.hemasundar.technical.ScreeningResult;
 import lombok.Builder;
 import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
@@ -21,20 +21,12 @@ public class ScreenerExecutionResult {
     private String screenerName;
     private long executionTimeMs;
     private int resultsFound;
-    private List<TechnicalScreener.ScreeningResult> results;
+    private List<ScreeningResult> results;
     private Instant updatedAt;
 
     /**
-     * The original request parameters that produced this result.
-     * Populated only for custom screener executions so the UI can offer
-     * a "Load Filters" button. Null for scheduled global screener results.
-     */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    private Map<String, Object> requestParams;
-
-    /**
-     * The filter configuration for this screener.
-     * Populated for both standard and custom screeners so the UI can display Filter Details.
+     * Filter configuration for this screener (parameters, target securities, technical/fundamental rules).
+     * Persisted in JSONB column {@code filter_config} for both standard and custom screeners.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Map<String, Object> filterConfig;

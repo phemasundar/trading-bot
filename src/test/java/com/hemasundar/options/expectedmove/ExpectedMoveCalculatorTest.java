@@ -20,12 +20,14 @@ public class ExpectedMoveCalculatorTest {
     private static final ZoneId MARKET_ZONE = ZoneId.of("America/New_York");
     private Clock fixedClock;
     private ExpectedMoveCalculator calculator;
+    private OptionChainQuoteValidator quoteValidator;
 
     @BeforeMethod
     public void setUp() {
         ZonedDateTime fixedNow = ZonedDateTime.of(2026, 11, 26, 10, 0, 0, 0, MARKET_ZONE);
         fixedClock = Clock.fixed(fixedNow.toInstant(), MARKET_ZONE);
         calculator = new ExpectedMoveCalculator(fixedClock);
+        quoteValidator = new OptionChainQuoteValidator(fixedClock);
     }
 
     @Test
@@ -216,12 +218,12 @@ public class ExpectedMoveCalculatorTest {
                 "Unexpected Tier 2 fail reason: " + multiFailRes.getReason());
 
         // Direct validateContract checks
-        assertEquals(calculator.validateContract(null, 500.0, true, 0.05, 0.15), "missing contract");
+        assertEquals(quoteValidator.validateContract(null, 500.0, true, 0.05, 0.15), "missing contract");
         OptionChainResponse.OptionData inverted = new OptionChainResponse.OptionData();
         inverted.setStrikePrice(500.0);
         inverted.setBid(2.0);
         inverted.setAsk(1.5);
-        assertEquals(calculator.validateContract(inverted, 500.0, true, 0.05, 0.15),
+        assertEquals(quoteValidator.validateContract(inverted, 500.0, true, 0.05, 0.15),
                 "inverted quote (bid $2.00 > ask $1.50)");
     }
 
@@ -267,7 +269,7 @@ public class ExpectedMoveCalculatorTest {
         liveQuote.setAskPrice(102.60);
         QuoteData quoteData = new QuoteData();
         quoteData.setQuote(liveQuote);
-        assertEquals(calculator.resolveSpotPrice(chain, quoteData), 102.50, 0.001);
+        assertEquals(quoteValidator.resolveSpotPrice(chain, quoteData), 102.50, 0.001);
 
         // Wide stub after-hours equity quote (> 5% spread) falls back to mark/lastPrice
         Quote wideQuote = new Quote();
@@ -276,12 +278,12 @@ public class ExpectedMoveCalculatorTest {
         wideQuote.setMark(102.0);
         QuoteData wideQuoteData = new QuoteData();
         wideQuoteData.setQuote(wideQuote);
-        assertEquals(calculator.resolveSpotPrice(chain, wideQuoteData), 102.0, 0.001);
+        assertEquals(quoteValidator.resolveSpotPrice(chain, wideQuoteData), 102.0, 0.001);
 
         // Underlying map fallback on OptionChainResponse
         OptionChainResponse mapChain = StrategyTestUtils.createMockChain("MSFT", 0.0);
         mapChain.setUnderlying(Map.of("bid", 400.0, "ask", 400.20));
-        assertEquals(calculator.resolveSpotPrice(mapChain, null), 400.10, 0.001);
+        assertEquals(quoteValidator.resolveSpotPrice(mapChain, null), 400.10, 0.001);
 
         // Tie-breaker: spot = 102.50 sits halfway between 100 and 105; 105 has tighter spread
         String expiry = "2026-12-26";
@@ -290,17 +292,17 @@ public class ExpectedMoveCalculatorTest {
         StrategyTestUtils.addOption(chain, expiry, 30, 105.0, 1.90, 2.00, 0.45, false);
         StrategyTestUtils.addOption(chain, expiry, 30, 105.0, 4.40, 4.50, -0.55, true); // combined spread = 0.20
 
-        List<StrikeRow> rows = calculator.buildStrikeRows(chain, expiry);
+        List<StrikeRow> rows = quoteValidator.buildStrikeRows(chain, expiry);
         assertEquals(rows.size(), 2);
-        assertEquals(calculator.findAtmIndex(rows, 102.50), 1, "Tighter spread strike 105.0 should win midpoint tie");
+        assertEquals(quoteValidator.findAtmIndex(rows, 102.50), 1, "Tighter spread strike 105.0 should win midpoint tie");
     }
 
     @Test
     public void testIntrinsicParityAndNormalizeIvGuardrails() {
         OptionChainResponse chain = StrategyTestUtils.createMockChain("TSLA", 250.0);
         StrategyTestUtils.addOption(chain, "2026-12-26", 30, 200.0, 40.0, 41.0, 0.90, false); // intrinsic = 50, mid = 40.5 -> fails parity!
-        List<StrikeRow> rows = calculator.buildStrikeRows(chain, "2026-12-26");
-        assertFalse(calculator.isValidContract(rows.get(0).call(), 250.0, true, 0.01, 0.25));
+        List<StrikeRow> rows = quoteValidator.buildStrikeRows(chain, "2026-12-26");
+        assertFalse(quoteValidator.isValidContract(rows.get(0).call(), 250.0, true, 0.01, 0.25));
 
         assertNull(ExpectedMoveCalculator.normalizeIvToDecimal(null));
         assertNull(ExpectedMoveCalculator.normalizeIvToDecimal(-999.0));

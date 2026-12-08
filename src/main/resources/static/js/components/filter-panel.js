@@ -3,7 +3,6 @@
  * Renders collapsible option, technical, and fundamental filter summaries inside cards.
  */
 
-import { registerModuleExports } from '../core/formatters.js';
 import { appState } from '../core/state.js';
 
 // ── Filter Details Shared UI ──
@@ -55,29 +54,6 @@ function attachFilterDetailsToggle(card) {
             if (arrowEl) arrowEl.classList.toggle('open');
         });
     }
-}
-
-/**
- * Resolves static screener configuration metadata for a screener result from `appConfig`.
- *
- * @param {Object} result - Screener result DTO
- * @returns {Object|null} normalized filter config object or null
- */
-function getScreenerConfigFallback(result) {
-    if (!result) return null;
-    const name = result.screenerName || result.screenerId || '';
-    const screeners = (appState.appConfig && appState.appConfig.technicalScreeners)
-        || (typeof window !== 'undefined' && window.screenerConfigs) || [];
-    const matched = screeners.find(s => (s.alias && s.alias === name) || s.screenerType === name || s.name === name);
-    if (!matched) return null;
-    const cfg = {};
-    if (matched.screenerType) cfg.screenerType = matched.screenerType;
-    if (matched.alias) cfg.alias = matched.alias;
-    if (matched.securitiesFile) cfg.securitiesFile = matched.securitiesFile;
-    if (matched.securities) cfg.securities = matched.securities;
-    if (matched.technicalFilters) cfg.technicalFilters = matched.technicalFilters;
-    if (matched.fundamentalFilters) cfg.fundamentalFilters = matched.fundamentalFilters;
-    return cfg;
 }
 
 // ── Filter Params Formatter ──
@@ -144,8 +120,6 @@ function formatTechFilterValue(val) {
             const rangeParts = [val.min !== undefined ? `min: ${val.min}` : '', val.max !== undefined ? `max: ${val.max}` : ''].filter(Boolean);
             const condLabel = TECH_CONDITION_LABELS[val.type] || val.type;
             condStr = `${condLabel} (${rangeParts.join(', ')})`;
-        } else if (val.rules !== undefined && val.rules !== null) {
-            condStr = Array.isArray(val.rules) ? val.rules.join(', ') : String(val.rules);
         } else if (val.min !== undefined && val.max !== undefined) {
             condStr = `${val.min} - ${val.max}`;
         }
@@ -390,16 +364,8 @@ function renderFundamentalFiltersGrid(fundamentalFilters) {
     return `<div class="nested-section"><div class="nested-heading">📊 Fundamental Filters</div><div class="config-grid">${parts.join('')}</div></div>`;
 }
 
-const FILTER_PANEL_EXPORTS = {
-    TECH_FILTER_LABELS, TECH_CONDITION_LABELS, SCREENER_TYPE_LABELS,
-    formatTechFilterValue, renderFilterGrid, renderTechFiltersGrid, renderFundamentalFiltersGrid,
-    renderFilterDetailsSection, attachFilterDetailsToggle, getScreenerConfigFallback
-};
-
-registerModuleExports(FILTER_PANEL_EXPORTS);
-
 export {
     TECH_FILTER_LABELS, TECH_CONDITION_LABELS, SCREENER_TYPE_LABELS,
     formatTechFilterValue, renderFilterGrid, renderTechFiltersGrid, renderFundamentalFiltersGrid,
-    renderFilterDetailsSection, attachFilterDetailsToggle, getScreenerConfigFallback
+    renderFilterDetailsSection, attachFilterDetailsToggle
 };

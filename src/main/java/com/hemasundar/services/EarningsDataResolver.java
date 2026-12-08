@@ -2,6 +2,7 @@ package com.hemasundar.services;
 
 import com.hemasundar.apis.FinnHubAPIs;
 import com.hemasundar.pojos.EarningsCalendarResponse;
+import com.hemasundar.utils.JavaUtils;
 import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -36,7 +37,7 @@ public class EarningsDataResolver {
     public static Map<String, Double> resolve(String symbol, String expiryDate, FinnHubAPIs finnHubAPIs) {
         Map<String, Double> variables = new HashMap<>();
         
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(JavaUtils.APP_ZONE);
         LocalDate expiry = LocalDate.parse(expiryDate);
         long dte = ChronoUnit.DAYS.between(today, expiry);
         if (dte < 0) dte = 0;

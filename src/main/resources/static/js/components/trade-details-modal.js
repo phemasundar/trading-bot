@@ -4,7 +4,7 @@
  * live IV rank context, and historical trade similarity modals.
  */
 
-import { registerModuleExports, escapeHtmlContent, decodeAttr } from '../core/formatters.js';
+import { escapeHtmlContent, decodeAttr } from '../core/formatters.js';
 import { registerActions } from '../core/dom-actions.js';
 import { createModalOverlay } from './modals-help.js';
 import { API } from '../core/auth-api.js';
@@ -173,8 +173,7 @@ function initTradeRowClicks() {
                     renderedDetails += `\n${emLine}`;
                 }
             } else if (cachedTrade.expectedMoveReason
-                    && !renderedDetails.includes('EM tier selection notes:')
-                    && !renderedDetails.includes('EM Reason:')) {
+                    && !renderedDetails.includes('EM tier selection notes:')) {
                 renderedDetails += `\nEM tier selection notes: ${String(cachedTrade.expectedMoveReason).trim()}`;
             }
         }
@@ -309,12 +308,6 @@ if (typeof document !== 'undefined') {
 registerActions({
     'show-trade-history': (el, e) => showTradeHistoryModal(el.dataset.strategyId, el.dataset.trade, e)
 });
-
-const TRADE_DETAILS_MODAL_EXPORTS = {
-    renderOptionDataTable, formatExpectedMoveDetail, initTradeRowClicks, showTradeHistoryModal
-};
-
-registerModuleExports(TRADE_DETAILS_MODAL_EXPORTS);
 
 export {
     renderOptionDataTable, formatExpectedMoveDetail, initTradeRowClicks, showTradeHistoryModal

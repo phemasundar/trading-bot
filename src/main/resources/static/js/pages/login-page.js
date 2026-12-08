@@ -3,7 +3,6 @@
  * Manages Google/Apple OAuth sign-in triggers, `/api/status` JWT verification, and access error display.
  */
 
-import { registerModuleExports } from '../core/formatters.js';
 import { registerActions } from '../core/dom-actions.js';
 
 let _loginClient = null;
@@ -132,13 +131,6 @@ registerActions({
     'sign-in-google': () => signInWithGoogle(),
     'sign-in-apple': () => signInWithApple()
 });
-
-const LOGIN_PAGE_EXPORTS = {
-    initLoginPage, verifyLoginAccess, signInWithGoogle, signInWithApple,
-    showLoginError, showLoginLoading
-};
-
-registerModuleExports(LOGIN_PAGE_EXPORTS);
 
 export {
     initLoginPage, verifyLoginAccess, signInWithGoogle, signInWithApple,

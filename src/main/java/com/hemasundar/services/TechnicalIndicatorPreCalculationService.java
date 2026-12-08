@@ -5,7 +5,7 @@ import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.options.models.OptionsConfig;
 import com.hemasundar.technical.*;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.SecuritiesResolver;
 import lombok.Getter;

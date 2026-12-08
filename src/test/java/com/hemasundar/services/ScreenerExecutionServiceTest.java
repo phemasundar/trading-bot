@@ -9,6 +9,7 @@ import com.hemasundar.technical.PriceDropScreener;
 import com.hemasundar.technical.RelationalOperator;
 import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.technical.ScreenerType;
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.technical.TechFilterConditions;
 import com.hemasundar.technical.TechnicalFilterChain;
 import com.hemasundar.technical.TechnicalIndicators;
@@ -16,11 +17,8 @@ import com.hemasundar.technical.TechnicalScreener;
 import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
-import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
@@ -35,45 +33,35 @@ public class ScreenerExecutionServiceTest {
 
     @Mock
     private TechnicalScreener technicalScreener;
-
     @Mock
     private PriceDropScreener priceDropScreener;
-
-    private ScreenerExecutionService screenerExecutionService;
-
     @Mock
     private TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService;
-
     @Mock
     private SupabaseService supabaseService;
-
     @Mock
-    private com.hemasundar.utils.SecuritiesResolver securitiesResolver;
-
+    private SecuritiesResolver securitiesResolver;
     @Mock
-    private StrategyExecutionService strategyExecutionService;
-
+    private ExecutionStateTracker executionStateTracker;
     @Mock
-    private com.hemasundar.apis.ThinkOrSwimAPIs ThinkOrSwimAPIs;
-
+    private ThinkOrSwimAPIs thinkOrSwimAPIs;
     @Mock
-    private com.hemasundar.utils.TelegramUtils telegramUtils;
-
+    private TelegramUtils telegramUtils;
     @Mock
-    private com.hemasundar.config.StrategiesConfigLoader strategiesConfigLoader;
-
+    private StrategiesConfigLoader strategiesConfigLoader;
     @Mock
-    private com.hemasundar.utils.SchwabApiExecutor schwabApiExecutor;
+    private SchwabApiExecutor schwabApiExecutor;
+
+    private ScreenerExecutionService screenerExecutionService;
 
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-        // Explicit initialization to ensure all mocks are correctly injected into final fields
         screenerExecutionService = new ScreenerExecutionService(
                 supabaseService,
                 securitiesResolver,
-                strategyExecutionService,
-                ThinkOrSwimAPIs,
+                executionStateTracker,
+                thinkOrSwimAPIs,
                 telegramUtils,
                 technicalScreener,
                 priceDropScreener,
@@ -81,7 +69,7 @@ public class ScreenerExecutionServiceTest {
                 schwabApiExecutor,
                 technicalIndicatorPreCalculationService
         );
-        
+
         when(schwabApiExecutor.executeParallel(anyList(), any(), any())).thenAnswer(inv -> {
             List<String> symbols = inv.getArgument(0);
             java.util.function.Function<String, Object> func = inv.getArgument(1);
@@ -93,21 +81,17 @@ public class ScreenerExecutionServiceTest {
         });
     }
 
-    @AfterMethod
-    public void tearDown() {
-    }
-
     @Test
     public void testExecuteScreeners_PriceDrop() throws IOException {
         ScreenerConfig config = ScreenerConfig.builder()
                 .alias("Price Drop Test")
                 .screenerType(ScreenerType.PRICE_DROP)
                 .securities(List.of("AAPL"))
-                .filterChain(com.hemasundar.technical.TechnicalFilterChain.of(com.hemasundar.technical.TechnicalIndicators.builder().build(), com.hemasundar.technical.TechFilterConditions.builder().build()))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
 
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), anyInt(), any(), any()))
-                .thenReturn(List.of(TechnicalScreener.ScreeningResult.builder().symbol("AAPL").build()));
+                .thenReturn(List.of(ScreeningResult.builder().symbol("AAPL").build()));
 
         screenerExecutionService.executeScreeners(Set.of(0), List.of(config));
 
@@ -121,11 +105,11 @@ public class ScreenerExecutionServiceTest {
                 .alias("52W High Drop Test")
                 .screenerType(ScreenerType.HIGH_52W_DROP)
                 .securities(List.of("TSLA"))
-                .filterChain(com.hemasundar.technical.TechnicalFilterChain.of(com.hemasundar.technical.TechnicalIndicators.builder().build(), com.hemasundar.technical.TechFilterConditions.builder().build()))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
 
         when(priceDropScreener.screen52WeekHighDrop(anyList(), anyList(), any(), any()))
-                .thenReturn(List.of(TechnicalScreener.ScreeningResult.builder().symbol("TSLA").build()));
+                .thenReturn(List.of(ScreeningResult.builder().symbol("TSLA").build()));
 
         screenerExecutionService.executeScreeners(Set.of(0), List.of(config));
 
@@ -152,16 +136,16 @@ public class ScreenerExecutionServiceTest {
                 .alias("Custom Screener Test")
                 .screenerType(ScreenerType.PRICE_DROP)
                 .securities(List.of("AAPL"))
-                .filterChain(com.hemasundar.technical.TechnicalFilterChain.of(com.hemasundar.technical.TechnicalIndicators.builder().build(), com.hemasundar.technical.TechFilterConditions.builder().build()))
+                .filterConfig(Map.of("alias", "Custom Screener Test"))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
-        Map<String, Object> requestParams = Map.of("alias", "Custom Screener Test");
 
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), anyInt(), any(), any()))
-                .thenReturn(List.of(TechnicalScreener.ScreeningResult.builder().symbol("AAPL").build()));
+                .thenReturn(List.of(ScreeningResult.builder().symbol("AAPL").build()));
 
-        screenerExecutionService.executeCustomScreener(config, requestParams);
+        screenerExecutionService.executeCustomScreener(config);
 
-        verify(supabaseService, times(1)).saveCustomScreenerResult(any(ScreenerExecutionResult.class), anyList(), eq(requestParams));
+        verify(supabaseService, times(1)).saveCustomScreenerResult(any(ScreenerExecutionResult.class), anyList());
     }
 
     @Test
@@ -170,16 +154,16 @@ public class ScreenerExecutionServiceTest {
                 .alias("Custom Screener Test")
                 .screenerType(ScreenerType.PRICE_DROP)
                 .securities(List.of("AAPL"))
-                .filterChain(com.hemasundar.technical.TechnicalFilterChain.of(com.hemasundar.technical.TechnicalIndicators.builder().build(), com.hemasundar.technical.TechFilterConditions.builder().build()))
+                .filterConfig(Map.of("alias", "Custom Screener Test"))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
-        Map<String, Object> requestParams = Map.of("alias", "Custom Screener Test");
 
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), anyInt(), any(), any()))
-                .thenReturn(List.of(TechnicalScreener.ScreeningResult.builder().symbol("AAPL").build()));
+                .thenReturn(List.of(ScreeningResult.builder().symbol("AAPL").build()));
 
-        screenerExecutionService.executeCustomScreener(config, requestParams, 42L);
+        screenerExecutionService.executeCustomScreener(config, 42L);
 
-        verify(supabaseService, times(1)).updateCustomScreenerResult(eq(42L), any(ScreenerExecutionResult.class), anyList(), eq(requestParams));
+        verify(supabaseService, times(1)).updateCustomScreenerResult(eq(42L), any(ScreenerExecutionResult.class), anyList());
     }
 
     @Test
@@ -188,26 +172,24 @@ public class ScreenerExecutionServiceTest {
                 .alias("Custom Screener 1")
                 .screenerType(ScreenerType.PRICE_DROP)
                 .securities(List.of("AAPL"))
-                .filterChain(com.hemasundar.technical.TechnicalFilterChain.of(com.hemasundar.technical.TechnicalIndicators.builder().build(), com.hemasundar.technical.TechFilterConditions.builder().build()))
+                .filterConfig(Map.of("alias", "Custom Screener 1"))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
         ScreenerConfig config2 = ScreenerConfig.builder()
                 .alias("Custom Screener 2")
                 .screenerType(ScreenerType.PRICE_DROP)
                 .securities(List.of("MSFT"))
-                .filterChain(com.hemasundar.technical.TechnicalFilterChain.of(com.hemasundar.technical.TechnicalIndicators.builder().build(), com.hemasundar.technical.TechFilterConditions.builder().build()))
+                .filterConfig(Map.of("alias", "Custom Screener 2"))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
 
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), anyInt(), any(), any()))
-                .thenReturn(List.of(TechnicalScreener.ScreeningResult.builder().symbol("AAPL").build()));
+                .thenReturn(List.of(ScreeningResult.builder().symbol("AAPL").build()));
 
-        screenerExecutionService.executeCustomScreeners(
-                List.of(config1, config2),
-                List.of(Map.of("alias", "Custom Screener 1"), Map.of("alias", "Custom Screener 2")),
-                List.of(51L, 52L)
-        );
+        screenerExecutionService.executeCustomScreeners(List.of(config1, config2), List.of(51L, 52L));
 
-        verify(supabaseService).updateCustomScreenerResult(eq(51L), any(), anyList(), anyMap());
-        verify(supabaseService).updateCustomScreenerResult(eq(52L), any(), anyList(), anyMap());
+        verify(supabaseService).updateCustomScreenerResult(eq(51L), any(), anyList());
+        verify(supabaseService).updateCustomScreenerResult(eq(52L), any(), anyList());
     }
 
     @Test
@@ -216,33 +198,31 @@ public class ScreenerExecutionServiceTest {
                 .alias("Custom Screener 1")
                 .screenerType(ScreenerType.PRICE_DROP)
                 .securities(List.of("AAPL"))
-                .filterChain(com.hemasundar.technical.TechnicalFilterChain.of(com.hemasundar.technical.TechnicalIndicators.builder().build(), com.hemasundar.technical.TechFilterConditions.builder().build()))
+                .filterConfig(Map.of("alias", "Custom Screener 1"))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
         ScreenerConfig config2 = ScreenerConfig.builder()
                 .alias("Custom Screener 2")
                 .screenerType(ScreenerType.PRICE_DROP)
                 .securities(List.of("MSFT"))
-                .filterChain(com.hemasundar.technical.TechnicalFilterChain.of(com.hemasundar.technical.TechnicalIndicators.builder().build(), com.hemasundar.technical.TechFilterConditions.builder().build()))
+                .filterConfig(Map.of("alias", "Custom Screener 2"))
+                .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
 
-        when(strategyExecutionService.isCancellationRequested()).thenReturn(false, true);
+        when(executionStateTracker.isCancellationRequested()).thenReturn(false, true);
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), anyInt(), any(), any()))
-                .thenReturn(List.of(TechnicalScreener.ScreeningResult.builder().symbol("AAPL").build()));
+                .thenReturn(List.of(ScreeningResult.builder().symbol("AAPL").build()));
 
-        screenerExecutionService.executeCustomScreeners(
-                List.of(config1, config2),
-                List.of(Map.of("alias", "Custom Screener 1"), Map.of("alias", "Custom Screener 2")),
-                Arrays.asList(51L, 52L)
-        );
+        screenerExecutionService.executeCustomScreeners(List.of(config1, config2), Arrays.asList(51L, 52L));
 
-        verify(supabaseService).updateCustomScreenerResult(eq(51L), any(), anyList(), anyMap());
-        verify(supabaseService, never()).updateCustomScreenerResult(eq(52L), any(), anyList(), anyMap());
+        verify(supabaseService).updateCustomScreenerResult(eq(51L), any(), anyList());
+        verify(supabaseService, never()).updateCustomScreenerResult(eq(52L), any(), anyList());
     }
 
     @Test
     public void testExecuteCustomScreeners_EmptyList() throws IOException {
-        screenerExecutionService.executeCustomScreeners(Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
-        verify(supabaseService, never()).updateCustomScreenerResult(anyLong(), any(), anyList(), anyMap());
+        screenerExecutionService.executeCustomScreeners(Collections.emptyList(), Collections.emptyList());
+        verify(supabaseService, never()).updateCustomScreenerResult(anyLong(), any(), anyList());
     }
 
     @Test
@@ -310,7 +290,7 @@ public class ScreenerExecutionServiceTest {
         when(technicalScreener.screenStocks(anyList(), any(), any(), any(), any()))
                 .thenThrow(new RuntimeException("API down"));
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), eq(5), any(), any()))
-                .thenReturn(List.of(TechnicalScreener.ScreeningResult.builder().symbol("MSFT").build()));
+                .thenReturn(List.of(ScreeningResult.builder().symbol("MSFT").build()));
         doThrow(new RuntimeException("tg fail")).when(telegramUtils).sendTechnicalScreenerAlert(anyString(), anyList());
         doThrow(new RuntimeException("db fail")).when(supabaseService).saveScreenerResult(any());
 
@@ -318,14 +298,13 @@ public class ScreenerExecutionServiceTest {
                 Set.of(0, 1, 2),
                 List.of(emptySecConfig, failingTechConfig, customDropConfig));
 
-        verify(strategyExecutionService, times(3))
+        verify(executionStateTracker, times(3))
                 .addAlert(eq(ExecutionAlert.Severity.WARNING), anyString(), anyString());
-        verify(strategyExecutionService, times(1))
+        verify(executionStateTracker, times(1))
                 .addAlert(eq(ExecutionAlert.Severity.ERROR), anyString(), anyString());
 
-        when(strategyExecutionService.isCancellationRequested()).thenReturn(true);
+        when(executionStateTracker.isCancellationRequested()).thenReturn(true);
         screenerExecutionService.executeScreeners(Set.of(0), List.of(customDropConfig));
         verify(priceDropScreener, times(1)).screenPriceDrop(anyList(), anyList(), eq(5), any(), any());
     }
 }
-

@@ -1,0 +1,424 @@
+/* ═══════════════════════════════════════════════
+   EXECUTION LOGS PAGE (logs.html)
+   ═══════════════════════════════════════════════ */
+
+/* Page header row */
+.page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.page-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Execution running badge */
+.execution-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: rgba(99, 102, 241, 0.12);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    border-radius: 20px;
+    font-size: 0.78rem;
+    color: var(--primary);
+    font-weight: 500;
+}
+
+.execution-badge.hidden {
+    display: none;
+}
+
+.pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary);
+    animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.4; transform: scale(0.7); }
+}
+
+/* Empty state */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 48px 24px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.empty-state-icon {
+    font-size: 2.5rem;
+    margin-bottom: 4px;
+}
+
+/* ── Log Group (Strategy level) ── */
+
+.log-group {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+
+.log-group-header {
+    padding: 14px 16px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.log-group-header:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.log-group-name {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text-primary);
+}
+
+.log-group-body {
+    display: none;
+    border-top: 1px solid var(--border);
+    padding: 0;
+}
+
+.log-group-body.open {
+    display: block;
+}
+
+/* ── Log Symbol List ── */
+
+.log-symbol-list {
+    padding: 8px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.log-symbol-block {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    overflow: hidden;
+}
+
+.log-symbol-header {
+    padding: 10px 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.log-symbol-header:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.log-symbol-name {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+}
+
+.log-final-count {
+    font-size: 0.78rem;
+    color: var(--success);
+    font-weight: 500;
+}
+
+.log-reduction {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: rgba(239, 68, 68, 0.1);
+    border-radius: 12px;
+    padding: 1px 7px;
+}
+
+.log-symbol-body {
+    display: none;
+    border-top: 1px solid var(--border);
+}
+
+.log-symbol-body.open {
+    display: block;
+}
+
+/* ── Filter Table inside symbol block ── */
+
+.log-filter-table {
+    width: 100%;
+    margin: 0;
+    font-size: 0.82rem;
+    border-radius: 0;
+}
+
+.log-filter-table thead th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.log-filter-table tbody td {
+    padding: 7px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    vertical-align: middle;
+}
+
+.log-filter-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* ── Pass Rate Progress Bar ── */
+
+.log-flow-bar {
+    display: inline-block;
+    width: 60px;
+    height: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 3px;
+    overflow: hidden;
+    vertical-align: middle;
+    margin-right: 4px;
+}
+
+.log-flow-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s ease;
+}
+
+.log-flow-pct {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    vertical-align: middle;
+}
+
+/* ── Log Symbol Content wrapper ── */
+.log-symbol-content {
+    display: flex;
+    flex-direction: column;
+}
+
+/* ── Log Expiry Sub-blocks (third level) ── */
+.log-expiry-list {
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.log-expiry-block {
+    background: rgba(255, 255, 255, 0.015);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: calc(var(--radius) - 4px);
+    overflow: hidden;
+}
+
+.log-expiry-header {
+    padding: 8px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.log-expiry-header:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.log-expiry-date {
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    letter-spacing: 0.02em;
+}
+
+.log-expiry-body {
+    display: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.log-expiry-body.open {
+    display: block;
+}
+
+/* "Other (symbol-level)" block — visually de-emphasised */
+.log-expiry-other {
+    background: rgba(255, 255, 255, 0.008);
+    border-color: rgba(255, 255, 255, 0.04);
+    opacity: 0.85;
+}
+
+.log-expiry-other .log-expiry-date {
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+/* ── Strategy Stock Screening Funnel ── */
+.log-screening-wrapper {
+    padding: 10px 12px 6px;
+}
+
+.log-screening-card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    overflow: hidden;
+}
+
+.log-screening-header {
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.015);
+    border-bottom: 1px solid var(--border);
+}
+
+.log-screening-icon {
+    font-size: 1rem;
+}
+
+.log-screening-title {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+}
+
+.log-screening-table-container {
+    overflow-x: auto;
+}
+
+.log-screening-footer {
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.01);
+}
+
+.log-qualified-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.log-footer-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.log-badges-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.log-stock-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.log-stock-badge.passed {
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--success);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.log-stock-badge.passed:hover {
+    background: rgba(16, 185, 129, 0.22);
+    transform: translateY(-1px);
+}
+
+.log-eliminated-block {
+    margin-top: 4px;
+    border: 1px solid rgba(239, 68, 68, 0.15);
+    border-radius: calc(var(--radius) - 4px);
+    overflow: hidden;
+    background: rgba(239, 68, 68, 0.02);
+}
+
+.log-eliminated-header {
+    padding: 8px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.log-eliminated-header:hover {
+    background: rgba(239, 68, 68, 0.06);
+}
+
+.log-eliminated-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.log-eliminated-body {
+    display: none;
+    border-top: 1px solid rgba(239, 68, 68, 0.15);
+}
+
+.log-eliminated-body.open {
+    display: block;
+}
+
+.log-eliminated-table tbody td {
+    padding: 6px 12px;
+}
+
+.log-section-divider {
+    padding: 10px 14px 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.log-section-divider-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.log-empty-qual-msg {
+    padding: 16px 20px;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-style: italic;
+}

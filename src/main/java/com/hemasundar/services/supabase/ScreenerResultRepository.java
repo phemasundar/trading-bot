@@ -1,17 +1,21 @@
 package com.hemasundar.services.supabase;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.ScreenerExecutionResult;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.MapUtils;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Repository for persisting and retrieving latest technical screener results
@@ -39,6 +43,9 @@ public class ScreenerResultRepository {
         payloadNode.put("execution_time_ms", result.getExecutionTimeMs());
         payloadNode.put("results_found", result.getResultsFound());
         payloadNode.set("results", mapper.valueToTree(result.getResults()));
+        if (MapUtils.isNotEmpty(result.getFilterConfig())) {
+            payloadNode.set("filter_config", mapper.valueToTree(result.getFilterConfig()));
+        }
         payloadNode.put("updated_at", Instant.now().toString());
 
         SupabaseClient.postJson(
@@ -73,12 +80,19 @@ public class ScreenerResultRepository {
             List<ScreeningResult> results = mapper.readerForListOf(ScreeningResult.class).readValue(node.get("results"));
             Instant updatedAt = Instant.parse(node.get("updated_at").asText());
 
+            Map<String, Object> filterConfig = null;
+            JsonNode filterConfigNode = node.get("filter_config");
+            if (filterConfigNode != null && !filterConfigNode.isNull()) {
+                filterConfig = mapper.convertValue(filterConfigNode, new TypeReference<HashMap<String, Object>>() {});
+            }
+
             return ScreenerExecutionResult.builder()
                     .screenerId(screenerId)
                     .screenerName(screenerName)
                     .executionTimeMs(executionTimeMs)
                     .resultsFound(resultsFound)
                     .results(results)
+                    .filterConfig(filterConfig)
                     .updatedAt(updatedAt)
                     .build();
         } catch (Exception e) {

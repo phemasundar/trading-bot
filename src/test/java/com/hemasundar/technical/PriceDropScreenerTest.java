@@ -62,7 +62,7 @@ public class PriceDropScreenerTest {
         
         Mockito.when(ThinkOrSwimAPIs.getQuotes(anyList())).thenReturn(quotes);
         
-        List<TechnicalScreener.ScreeningResult> results = priceDropScreener.screenPriceDrop(
+        List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
                 List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null);
         
         assertEquals(results.size(), 1);
@@ -86,7 +86,7 @@ public class PriceDropScreenerTest {
         
         Mockito.when(ThinkOrSwimAPIs.getQuotes(anyList())).thenReturn(quotes);
         
-        List<TechnicalScreener.ScreeningResult> results = priceDropScreener.screenPriceDrop(
+        List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
                 List.of("MSFT"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null);
         
         assertEquals(results.size(), 0);
@@ -107,7 +107,7 @@ public class PriceDropScreenerTest {
         
         Mockito.when(ThinkOrSwimAPIs.getQuotes(anyList())).thenReturn(quotes);
         
-        List<TechnicalScreener.ScreeningResult> results = priceDropScreener.screen52WeekHighDrop(
+        List<ScreeningResult> results = priceDropScreener.screen52WeekHighDrop(
                 List.of("TSLA"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("15.0").build()), null);
         
         assertEquals(results.size(), 1);
@@ -139,7 +139,7 @@ public class PriceDropScreenerTest {
         Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory(anyString(), anyInt()))
                 .thenReturn(history);
         
-        List<TechnicalScreener.ScreeningResult> results = priceDropScreener.screenPriceDrop(
+        List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
                 List.of("NVDA"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("5.0").build()), 5, null);
         
         assertEquals(results.size(), 1);
@@ -151,7 +151,7 @@ public class PriceDropScreenerTest {
     public void testScreenPriceDrop_ApiErrorGraceful() {
         Mockito.when(ThinkOrSwimAPIs.getQuotes(anyList())).thenThrow(new RuntimeException("API Down"));
         
-        List<TechnicalScreener.ScreeningResult> results = priceDropScreener.screenPriceDrop(
+        List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
                 List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null);
         
         assertEquals(results.size(), 0);
@@ -181,7 +181,7 @@ public class PriceDropScreenerTest {
         Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory(anyString(), anyInt()))
                 .thenReturn(history);
         
-        List<TechnicalScreener.ScreeningResult> results = priceDropScreener.screenPriceDrop(
+        List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
                 List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("10.0").build()), 21, null);
         
         assertEquals(results.size(), 1);
@@ -213,7 +213,7 @@ public class PriceDropScreenerTest {
         Mockito.when(ThinkOrSwimAPIs.getYearlyPriceHistory(anyString(), anyInt()))
                 .thenReturn(history);
         
-        List<TechnicalScreener.ScreeningResult> results = priceDropScreener.screenPriceDrop(
+        List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
                 List.of("MSFT"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("15.0").build()), 63, null);
         
         assertEquals(results.size(), 1);

@@ -3,7 +3,6 @@
  * Renders deep-dive Markdown guides with KaTeX math equations and Mermaid flowcharts.
  */
 
-import { registerModuleExports } from '../core/formatters.js';
 import {
     renderGuideLoadingState, renderGuideErrorState, renderMarkdownIntoElement,
     fetchFirstAvailableMarkdown, renderMermaidDiagrams
@@ -18,7 +17,7 @@ async function initVolatilityPage() {
         renderGuideLoadingState(contentEl, 'Loading Volatility guide...');
 
         const markdownText = await fetchFirstAvailableMarkdown(
-            ['/descriptions/Volatility.md', '/descriptions/volatility.md'],
+            ['/descriptions/Volatility.md'],
             (status) => `Volatility guide not found (HTTP ${status})`
         );
 
@@ -49,7 +48,7 @@ async function initExpectedMovePage() {
         renderGuideLoadingState(contentEl, 'Loading Expected Move guide...');
 
         const markdownText = await fetchFirstAvailableMarkdown(
-            ['/descriptions/expected-move.md', '/descriptions/ExpectedMove.md'],
+            ['/descriptions/expected-move.md'],
             (status) => `Expected Move guide not found (HTTP ${status})`
         );
 
@@ -71,7 +70,5 @@ async function initExpectedMovePage() {
         );
     }
 }
-
-registerModuleExports({ initVolatilityPage, initExpectedMovePage });
 
 export { initVolatilityPage, initExpectedMovePage };

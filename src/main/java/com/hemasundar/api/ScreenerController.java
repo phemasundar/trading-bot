@@ -4,8 +4,9 @@ import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.CustomScreenerRequest;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.ScreenerExecutionResult;
+import com.hemasundar.services.ExecutionStateTracker;
+import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.ScreenerExecutionService;
-import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.ScreenerConfig;
 import jakarta.validation.Valid;
@@ -40,7 +41,8 @@ import java.util.stream.IntStream;
 public class ScreenerController {
 
     private final ScreenerExecutionService screenerExecutionService;
-    private final StrategyExecutionService executionService;
+    private final ExecutionStateTracker stateTracker;
+    private final FilterLogStore filterLogStore;
     private final SupabaseService supabaseService;
     private final ExecutionRequestMapper executionRequestMapper;
     private final TaskExecutor applicationTaskExecutor;
@@ -83,7 +85,7 @@ public class ScreenerController {
                     .header("Cache-Control", "no-cache, no-store, must-revalidate")
                     .body(screenerExecutionService.getLatestScreenerResults());
         } catch (Exception e) {
-            executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
+            stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
                     "Failed to load screener results: " + e.getMessage());
             throw e;
         }
@@ -105,7 +107,7 @@ public class ScreenerController {
                     .header("Cache-Control", "no-cache, no-store, must-revalidate")
                     .body(results);
         } catch (Exception e) {
-            executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
+            stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
                     "Failed to load custom screener results: " + e.getMessage());
             throw e;
         }
@@ -127,15 +129,14 @@ public class ScreenerController {
         log.info("REST: Custom screener {} on {} securities",
                 screenerConfig.getScreenerType().getDisplayName(), screenerConfig.getSecurities().size());
 
-        Map<String, Object> requestParams = executionRequestMapper.buildScreenerRequestParams(request);
         Long customResultId = request.getCustomResultId();
 
         submitExecution("Custom Screener: " + screenerConfig.getName(), () -> {
             try {
-                screenerExecutionService.executeCustomScreener(screenerConfig, requestParams, customResultId);
+                screenerExecutionService.executeCustomScreener(screenerConfig, customResultId);
             } catch (Exception e) {
                 log.error("Custom screener execution failed", e);
-                executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
+                stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
                         String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
             }
         });
@@ -168,12 +169,10 @@ public class ScreenerController {
         }
 
         List<ScreenerConfig> configs = new ArrayList<>();
-        List<Map<String, Object>> requestParamsList = new ArrayList<>();
         List<Long> customResultIds = new ArrayList<>();
 
         for (CustomScreenerRequest req : executionRequests) {
             configs.add(executionRequestMapper.buildScreenerConfig(req));
-            requestParamsList.add(executionRequestMapper.buildScreenerRequestParams(req));
             customResultIds.add(req.getCustomResultId());
         }
 
@@ -181,10 +180,10 @@ public class ScreenerController {
 
         submitExecution("Custom Screener Batch (1 of " + configs.size() + ")", () -> {
             try {
-                screenerExecutionService.executeCustomScreeners(configs, requestParamsList, customResultIds);
+                screenerExecutionService.executeCustomScreeners(configs, customResultIds);
             } catch (Exception e) {
                 log.error("Custom screener batch execution failed", e);
-                executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
+                stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
                         String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
             }
         });
@@ -195,7 +194,7 @@ public class ScreenerController {
     }
 
     private void submitExecution(String initialTask, Runnable task) {
-        AsyncExecutionHelper.submitExecution(applicationTaskExecutor, executionService, initialTask, task);
+        AsyncExecutionHelper.submitExecution(applicationTaskExecutor, stateTracker, filterLogStore, initialTask, task);
     }
 
     /**
@@ -212,7 +211,7 @@ public class ScreenerController {
     }
 
     private void ensureNotRunning() {
-        if (executionService.isExecutionRunning()) {
+        if (stateTracker.isExecutionRunning()) {
             throw new IllegalArgumentException("An execution is already running");
         }
     }

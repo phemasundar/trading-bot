@@ -3,7 +3,7 @@
  * Renders strategy trade tables, manages column sorting via `CardStore`, and injects live daily price changes.
  */
 
-import { registerModuleExports, escapeAttr, escapeHtmlContent, formatCompanyName, formatLegs, formatBreakeven, formatExpiryDate } from '../core/formatters.js';
+import { escapeAttr, escapeHtmlContent, formatCompanyName, formatLegs, formatBreakeven, formatExpiryDate } from '../core/formatters.js';
 import { registerActions } from '../core/dom-actions.js';
 import { API } from '../core/auth-api.js';
 import { initResultsFilterBars, getActiveFilterForElement, applyFilterToCardRows } from './results-filter-bar.js';
@@ -32,16 +32,7 @@ function createSortableHeaderFn(cardId, state) {
  * @returns {number|null} cost savings percent or null
  */
 function getTradeCostSavings(t) {
-    if (typeof t.costSavingsPercent === 'number') {
-        return t.costSavingsPercent;
-    }
-    if (t.tradeDetails) {
-        const match = t.tradeDetails.match(/([+-]?\d+(?:\.\d+)?)%\s+cheaper/i);
-        if (match) {
-            return parseFloat(match[1]);
-        }
-    }
-    return null;
+    return typeof t.costSavingsPercent === 'number' ? t.costSavingsPercent : null;
 }
 
 /** Computes or parses a trade's annualized Return-on-Risk (CAGR) percentage */
@@ -385,14 +376,10 @@ function handleTableSort(cardId, column) {
     }
 
     const data = indexedData.map(entry => entry.item);
-    const buildDropFn = (typeof window !== 'undefined' && typeof window.buildDropScreenerTable === 'function')
-        ? window.buildDropScreenerTable : uiHooks.buildDropScreenerTable;
-    const buildScreenerFn = (typeof window !== 'undefined' && typeof window.buildScreenerTable === 'function')
-        ? window.buildScreenerTable : uiHooks.buildScreenerTable;
-    if (tableType === 'drop' && typeof buildDropFn === 'function') {
-        contentDiv.innerHTML = buildDropFn(data, cardId);
-    } else if (tableType === 'screener' && typeof buildScreenerFn === 'function') {
-        contentDiv.innerHTML = buildScreenerFn(data, cardId);
+    if (tableType === 'drop' && typeof uiHooks.buildDropScreenerTable === 'function') {
+        contentDiv.innerHTML = uiHooks.buildDropScreenerTable(data, cardId);
+    } else if (tableType === 'screener' && typeof uiHooks.buildScreenerTable === 'function') {
+        contentDiv.innerHTML = uiHooks.buildScreenerTable(data, cardId);
     } else {
         const actualStrategyId = CardStore.getStrategyId(cardId);
         const strategyType = CardStore.getStrategyType(cardId);
@@ -496,15 +483,6 @@ if (typeof document !== 'undefined') {
 registerActions({
     'sort-table': (el) => handleTableSort(el.dataset.cardId, el.dataset.sortKey)
 });
-
-const TRADE_TABLE_EXPORTS = {
-    CardStore, TABLE_SORT_COLLATOR, SCREENER_SORT_EXTRACTORS, createSortableHeaderFn,
-    computeTradeRorCagr, compareTableRows, reorderExistingTableRows, AVAILABLE_TRADE_COLUMNS,
-    DEFAULT_STRATEGY_COLUMNS, loadStrategyColumnsConfig, getTradeColumns, getTradeCostSavings,
-    buildTradeTable, handleTableSort, injectTodayPerformance, fetchAndInjectTodayPerformance
-};
-
-registerModuleExports(TRADE_TABLE_EXPORTS);
 
 export {
     TABLE_SORT_COLLATOR, SCREENER_SORT_EXTRACTORS, createSortableHeaderFn,

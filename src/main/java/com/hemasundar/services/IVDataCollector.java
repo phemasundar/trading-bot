@@ -6,6 +6,7 @@ import com.hemasundar.options.models.OptionChainResponse.ExpirationDateKey;
 import com.hemasundar.options.models.OptionType;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.pojos.QuotesResponse;
+import com.hemasundar.utils.JavaUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
@@ -493,11 +494,11 @@ public class IVDataCollector {
      */
     private LocalDate getMarketDateFromTimestamp(long timestampMillis) {
         if (timestampMillis <= 0) {
-            return LocalDate.now();
+            return LocalDate.now(JavaUtils.APP_ZONE);
         }
 
         return Instant.ofEpochMilli(timestampMillis)
-                .atZone(ZoneId.systemDefault())
+                .atZone(JavaUtils.APP_ZONE)
                 .toLocalDate();
     }
 }

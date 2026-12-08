@@ -1,7 +1,10 @@
 package com.hemasundar.events;
 
+import com.hemasundar.dto.AlertMessages;
+import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.supabase.TradeHistoryRepository;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -22,14 +25,14 @@ public class TradeHistoryEventListenerTest {
     private TradeHistoryRepository tradeHistoryRepository;
 
     @Mock
-    private com.hemasundar.services.StrategyExecutionService strategyExecutionService;
+    private ExecutionStateTracker stateTracker;
 
     private TradeHistoryEventListener listener;
 
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-        listener = new TradeHistoryEventListener(tradeHistoryRepository, strategyExecutionService);
+        listener = new TradeHistoryEventListener(tradeHistoryRepository, stateTracker);
         ReflectionTestUtils.setField(listener, "historyEnabled", true);
     }
 
@@ -95,9 +98,9 @@ public class TradeHistoryEventListenerTest {
 
         listener.handleStrategyExecutionCompleted(event);
 
-        verify(strategyExecutionService, times(1)).addAlert(
-                eq(com.hemasundar.dto.ExecutionAlert.Severity.ERROR),
-                eq(com.hemasundar.dto.AlertMessages.SRC_SUPABASE),
+        verify(stateTracker, times(1)).addAlert(
+                eq(ExecutionAlert.Severity.ERROR),
+                eq(AlertMessages.SRC_SUPABASE),
                 contains("Save historical trades failed")
         );
     }

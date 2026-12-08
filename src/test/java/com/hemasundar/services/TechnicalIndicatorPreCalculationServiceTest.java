@@ -1,5 +1,7 @@
 package com.hemasundar.services;
 
+
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.options.models.OptionsConfig;
 import com.hemasundar.technical.*;
@@ -137,7 +139,7 @@ public class TechnicalIndicatorPreCalculationServiceTest {
         when(strategiesConfigLoader.loadScreeners(any(), any())).thenReturn(Collections.emptyList());
         when(strategiesConfigLoader.load(any(), any())).thenReturn(Collections.emptyList());
 
-        TechnicalScreener.ScreeningResult screeningResult = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult screeningResult = ScreeningResult.builder()
                 .symbol("AAPL")
                 .currentPrice(150.0)
                 .build();
@@ -178,7 +180,7 @@ public class TechnicalIndicatorPreCalculationServiceTest {
 
         when(securitiesResolver.loadSecuritiesFiltersConfig()).thenReturn(cfg);
 
-        TechnicalScreener.ScreeningResult screeningResult = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult screeningResult = ScreeningResult.builder()
                 .symbol("NVDA")
                 .currentPrice(120.0)
                 .build();

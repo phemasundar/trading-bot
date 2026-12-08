@@ -36,7 +36,7 @@ const {
     injectUserInfo,
     loadOptionsStrategies,
     loadOptionsResults,
-    loadResults,
+    appState,
     setDashboardBusy,
     showInfo,
     checkExecutionStatus,
@@ -99,7 +99,6 @@ const {
     deleteCustomScreenerResult,
     renderOptionDataTable,
     initTradeRowClicks,
-    loadStrategies,
     showFilterHelp,
     showTechFilterHelp,
     showScreenerTypeHelp,
@@ -118,7 +117,7 @@ describe('Execute Screener Configuration', () => {
     test('renderScreenerTemplates should render matching technical screeners from config', async () => {
         document.body.innerHTML = '<div id="screener-templates"></div>';
 
-        window.appConfig = {
+        appState.appConfig = {
             technicalScreeners: [
                 { alias: 'My Drop Screener', screenerType: 'PRICE_DROP', enabled: true }
             ]
@@ -186,7 +185,7 @@ describe('Screener Templates & Parameters Loading', () => {
             <div id="screener-templates"></div>
         `;
 
-        window.appConfig = {
+        appState.appConfig = {
             technicalScreeners: [
                 { screenerType: 'RSI_OVERSOLD', alias: 'RSI Dip Picker', enabled: true }
             ]

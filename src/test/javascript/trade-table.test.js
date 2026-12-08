@@ -36,7 +36,6 @@ const {
     injectUserInfo,
     loadOptionsStrategies,
     loadOptionsResults,
-    loadResults,
     setDashboardBusy,
     showInfo,
     checkExecutionStatus,
@@ -99,7 +98,6 @@ const {
     deleteCustomScreenerResult,
     renderOptionDataTable,
     initTradeRowClicks,
-    loadStrategies,
     showFilterHelp,
     showTechFilterHelp,
     showScreenerTypeHelp,
@@ -108,6 +106,7 @@ const {
     injectTodayPerformance,
     fetchAndInjectTodayPerformance,
     checkCustomScreenerExecutionStatus,
+    appState,
     logout
 } = require('../../main/resources/static/app');
 
@@ -205,8 +204,8 @@ describe('Trade Formatting Functions', () => {
 describe('UI Builder Functions', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
-        window.tableSortState = {};
-        window.tradeDataMap = {};
+        appState.tableSortState = {};
+        appState.tradeDataMap = {};
     });
 
     test('buildTradeTable should return empty state if no trades', () => {
@@ -271,7 +270,7 @@ describe('UI Builder Functions', () => {
         expect(card.querySelector('.card-stats').textContent).toContain('Trades: 1');
         
         // Trades map should be populated
-        expect(window.tradeDataMap['strat2']).toEqual([{ symbol: 'AAPL' }]);
+        expect(appState.tradeDataMap['strat2']).toEqual([{ symbol: 'AAPL' }]);
     });
 
     test('toggleCard should toggle open class and content visibility', () => {
@@ -291,7 +290,7 @@ describe('UI Builder Functions', () => {
     test('handleTableSort should update state and re-render table', () => {
         // Setup initial DOM and state
         document.body.innerHTML = '<div id="content-card1"></div>';
-        window.tradeDataMap['card1'] = [
+        appState.tradeDataMap['card1'] = [
             { symbol: 'AAPL', underlyingPrice: 150 },
             { symbol: 'MSFT', underlyingPrice: 300 }
         ];
@@ -299,12 +298,12 @@ describe('UI Builder Functions', () => {
         handleTableSort('card1', 'symbol');
         
         // Check state updated
-        expect(window.tableSortState['card1'].column).toBe('symbol');
-        expect(window.tableSortState['card1'].direction).toBe('asc');
+        expect(appState.tableSortState['card1'].column).toBe('symbol');
+        expect(appState.tableSortState['card1'].direction).toBe('asc');
         
         // Re-sorting same column flips direction
         handleTableSort('card1', 'symbol');
-        expect(window.tableSortState['card1'].direction).toBe('desc');
+        expect(appState.tableSortState['card1'].direction).toBe('desc');
     });
 
     test('renderTermGroups should group results and sort by termWeight', () => {
@@ -394,8 +393,8 @@ describe('UI Builder Functions', () => {
         expect(card.querySelector('.card-stats').textContent).toContain('Found: 1');
         
         // Trades map should be populated as 'screener' type
-        expect(window.tradeDataMap['sc123'][0]).toEqual({ symbol: 'AAPL' });
-        expect(window.tradeDataMap['sc123']._type).toBe('screener');
+        expect(appState.tradeDataMap['sc123'][0]).toEqual({ symbol: 'AAPL' });
+        expect(appState.tradeDataMap['sc123']._type).toBe('screener');
     });
 
     test('renderFilterGrid should format config object into grid HTML', () => {
@@ -545,9 +544,9 @@ describe('Table Sorting', () => {
         ];
         data._type = 'trades';
 
-        window.tradeDataMap = window.tradeDataMap || {};
-        window.tableSortState = window.tableSortState || {};
-        window.tradeDataMap[cardId] = data;
+        appState.tradeDataMap = appState.tradeDataMap || {};
+        appState.tableSortState = appState.tableSortState || {};
+        appState.tradeDataMap[cardId] = data;
 
         document.body.innerHTML = `
             <div id="content-${cardId}"></div>
@@ -663,8 +662,8 @@ describe('Extended Table Sorting Keys', () => {
         ];
         data._type = 'trades';
 
-        window.tradeDataMap = window.tradeDataMap || {};
-        window.tradeDataMap[cardId] = data;
+        appState.tradeDataMap = appState.tradeDataMap || {};
+        appState.tradeDataMap[cardId] = data;
 
         document.body.innerHTML = `<div id="content-${cardId}"></div>`;
 

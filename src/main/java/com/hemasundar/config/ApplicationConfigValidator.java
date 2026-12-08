@@ -2,7 +2,7 @@ package com.hemasundar.config;
 
 import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.ExecutionAlert;
-import com.hemasundar.services.StrategyExecutionService;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.services.supabase.EarningsRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +25,7 @@ import java.util.Optional;
 public class ApplicationConfigValidator implements ApplicationRunner {
 
     private final Optional<IVDataRepository> ivDataRepository;
-    private final StrategyExecutionService executionService;
+    private final ExecutionStateTracker stateTracker;
     private final EarningsRepository earningsRepository;
 
     @Override
@@ -54,7 +54,7 @@ public class ApplicationConfigValidator implements ApplicationRunner {
         if (earningsRepository.getCacheValidityDays() <= 0) {
             String err = AlertMessages.CONFIG_MISSING_EARNINGS_VALIDITY;
             log.error("[Config Validation] {}", err);
-            executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_CONFIG, err);
+            stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_CONFIG, err);
             return Optional.of(err);
         }
         return Optional.empty();
@@ -69,7 +69,7 @@ public class ApplicationConfigValidator implements ApplicationRunner {
         if (ivDataRepository.isPresent() && ivDataRepository.get().getMinIVRecords() <= 0) {
             String err = AlertMessages.CONFIG_MISSING_IV_RECORDS;
             log.error("[Config Validation] {}", err);
-            executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_CONFIG, err);
+            stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_CONFIG, err);
             return Optional.of(err);
         }
         return Optional.empty();

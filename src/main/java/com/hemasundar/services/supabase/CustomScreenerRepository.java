@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.ScreenerExecutionResult;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.MapUtils;
@@ -31,17 +31,16 @@ public class CustomScreenerRepository {
     private final SupabaseClient client;
 
     /**
-     * Saves a custom screener execution result along with the request parameters needed
-     * to restore filters in the UI.
+     * Saves a custom screener execution result along with its {@code filterConfig}
+     * so the UI can display Filter Details and restore form filters.
      *
-     * @param result        the screener execution result
-     * @param securities    list of scanned ticker symbols
-     * @param requestParams original request parameters map
+     * @param result     the screener execution result (containing optional {@code filterConfig})
+     * @param securities list of scanned ticker symbols
      * @throws IOException if serialization or the Supabase HTTP request fails
      */
     public void saveCustomScreenerResult(
-            ScreenerExecutionResult result, List<String> securities, Map<String, Object> requestParams) throws IOException {
-        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, requestParams, false);
+            ScreenerExecutionResult result, List<String> securities) throws IOException {
+        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, false);
         SupabaseClient.postJson(client, CUSTOM_SCREENER_RESULTS_PATH, "return=minimal", payloadNode, "save custom screener result");
         log.debug("Saved custom screener result: {} with {} results",
                 result.getScreenerName(), result.getResultsFound());
@@ -51,17 +50,16 @@ public class CustomScreenerRepository {
      * Updates an existing custom screener execution result in Supabase by its database ID,
      * falling back to an insert if the record no longer exists.
      *
-     * @param id            record primary key to update
-     * @param result        updated {@link ScreenerExecutionResult}
-     * @param securities    list of scanned ticker symbols
-     * @param requestParams original request parameters map
+     * @param id         record primary key to update
+     * @param result     updated {@link ScreenerExecutionResult}
+     * @param securities list of scanned ticker symbols
      * @throws IOException if serialization or the Supabase update request fails
      */
     public void updateCustomScreenerResult(
-            Long id, ScreenerExecutionResult result, List<String> securities, Map<String, Object> requestParams) throws IOException {
-        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, requestParams, true);
+            Long id, ScreenerExecutionResult result, List<String> securities) throws IOException {
+        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, true);
         if (SupabaseClient.patchByIdOrInsert(client, CUSTOM_SCREENER_RESULTS_PATH, id, payloadNode,
-                "custom screener result", () -> saveCustomScreenerResult(result, securities, requestParams))) {
+                "custom screener result", () -> saveCustomScreenerResult(result, securities))) {
             log.debug("Updated custom screener result: id={} {} with {} results",
                     id, result.getScreenerName(), result.getResultsFound());
         }
@@ -99,7 +97,6 @@ public class CustomScreenerRepository {
             ObjectMapper mapper,
             ScreenerExecutionResult result,
             List<String> securities,
-            Map<String, Object> requestParams,
             boolean includeCreatedAt) {
         ObjectNode payloadNode = mapper.createObjectNode();
         payloadNode.put("screener_name", result.getScreenerName());
@@ -107,8 +104,8 @@ public class CustomScreenerRepository {
         payloadNode.put("results_found", result.getResultsFound());
         payloadNode.set("results", mapper.valueToTree(result.getResults()));
 
-        if (MapUtils.isNotEmpty(requestParams)) {
-            payloadNode.set("request_params", mapper.convertValue(requestParams, ObjectNode.class));
+        if (MapUtils.isNotEmpty(result.getFilterConfig())) {
+            payloadNode.set("filter_config", mapper.convertValue(result.getFilterConfig(), ObjectNode.class));
         }
 
         ArrayNode securitiesArray = mapper.createArrayNode();
@@ -131,10 +128,10 @@ public class CustomScreenerRepository {
             List<ScreeningResult> results = mapper.readerForListOf(ScreeningResult.class).readValue(node.get("results"));
             Instant createdAt = Instant.parse(node.get("created_at").asText());
 
-            Map<String, Object> requestParams = null;
-            JsonNode requestParamsNode = node.get("request_params");
-            if (requestParamsNode != null && !requestParamsNode.isNull()) {
-                requestParams = mapper.convertValue(requestParamsNode, new TypeReference<HashMap<String, Object>>() {});
+            Map<String, Object> filterConfig = null;
+            JsonNode filterConfigNode = node.get("filter_config");
+            if (filterConfigNode != null && !filterConfigNode.isNull()) {
+                filterConfig = mapper.convertValue(filterConfigNode, new TypeReference<HashMap<String, Object>>() {});
             }
 
             return ScreenerExecutionResult.builder()
@@ -144,8 +141,7 @@ public class CustomScreenerRepository {
                     .resultsFound(resultsFound)
                     .results(results)
                     .updatedAt(createdAt)
-                    .requestParams(requestParams)
-                    .filterConfig(requestParams)
+                    .filterConfig(filterConfig)
                     .build();
         } catch (Exception e) {
             throw new IOException("Failed to parse custom screener result: " + e.getMessage(), e);

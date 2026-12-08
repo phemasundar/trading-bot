@@ -107,7 +107,7 @@ Both metrics are computed from the same single Supabase query per symbol (shared
 
 **Supported Databases:**
 
-- **Supabase**: Store data in a PostgreSQL database (see `SUPABASE_SETUP_GUIDE.md`)
+- **Supabase**: Store data in a PostgreSQL database (see [`docs/database-schema.md`](docs/database-schema.md))
 
 
 
@@ -128,10 +128,10 @@ This automated test runs daily (recommended via cron/scheduler) to collect ATM I
 
 For detailed setup instructions:
 
-- Supabase Database: See `SUPABASE_SETUP_GUIDE.md` (Updated for Service Role Key security)
-- Authentication (Used for dashboard login): See `AUTH_SETUP_GUIDE.md`
+- Supabase Database: See [`docs/database-schema.md`](docs/database-schema.md) (Updated for `service_role` RLS policies and unified `filter_config` schemas)
+- Authentication (Used for dashboard login): See [`docs/auth-setup.md`](docs/auth-setup.md)
 
-> ⚠️ **Supabase Security**: All tables must have **Row-Level Security (RLS) enabled**. When creating new tables, always include `ENABLE ROW LEVEL SECURITY` and add an `"Allow service role full access"` policy (`FOR ALL USING (true) WITH CHECK (true)`). The backend uses the `service_role` key (server-side only) — failure to enable RLS exposes the table to public read/write/delete access. See [`enable_rls_custom_screener_results.sql`](enable_rls_custom_screener_results.sql) for the canonical policy template.
+> ⚠️ **Supabase Security**: All tables have **Row-Level Security (RLS) enabled** with `"Service Role Full Access"` policies (`TO service_role USING (true) WITH CHECK (true)`). The backend uses the `service_role` key (server-side only). See [`docs/database-schema.md`](docs/database-schema.md) for table schemas and RLS policies.
 
 ### Security Technical Indicators Persistence (`latest_security_indicators`)
 
@@ -742,7 +742,7 @@ The web app is deployed to **Google Cloud Run** automatically on every push to `
    - Service Account User
 5. **Download the Service Account JSON key** and save its contents
 
-For detailed GCP console screenshots and instructions, see [`CLOUD_RUN_DEPLOYMENT.md`](CLOUD_RUN_DEPLOYMENT.md).
+For detailed GCP setup notes and deployment options, see [`docs/deployment.md`](docs/deployment.md).
 
 #### Configure GitHub Secrets
 
@@ -949,7 +949,7 @@ The web app is deployed to **Google Cloud Run** automatically on every push to `
    - Service Account User
 5. **Download the Service Account JSON key** and save its contents
 
-For detailed GCP console screenshots and instructions, see [`CLOUD_RUN_DEPLOYMENT.md`](CLOUD_RUN_DEPLOYMENT.md).
+For detailed GCP setup notes and deployment options, see [`docs/deployment.md`](docs/deployment.md).
 
 #### Configure GitHub Secrets
 

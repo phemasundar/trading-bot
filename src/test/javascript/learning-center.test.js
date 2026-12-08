@@ -1,6 +1,7 @@
 const {
     renderStrategyCard,
     filterStrategies,
+    setBiasFilter,
     handleStrategySearch,
     clearStrategySearch,
     initOptionStrategiesPage,
@@ -15,6 +16,7 @@ const {
     initGreekDetailPage,
     initVolatilityPage,
     initExpectedMovePage,
+    appState,
     API
 } = require('../../main/resources/static/app');
 
@@ -22,8 +24,8 @@ describe('Learning Center & Option Strategies Tests', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
         jest.restoreAllMocks();
-        window._learningStrategies = [];
-        window._learningGreeks = [];
+        appState.learningStrategies = [];
+        appState.learningGreeks = [];
     });
 
     test('renderStrategyCard creates valid card HTML with link, greeks, and bias badge', () => {
@@ -79,7 +81,7 @@ describe('Learning Center & Option Strategies Tests', () => {
             <div id="strategies-grid"></div>
         `;
 
-        window._learningStrategies = [
+        appState.learningStrategies = [
             { id: 'iron_condor', name: 'Iron Condor', filename: 'iron_condor.md', bias: 'Neutral' },
             { id: 'short_put', name: 'Cash-Secured Put', filename: 'short_put.md', bias: 'Bullish' }
         ];
@@ -104,7 +106,7 @@ describe('Learning Center & Option Strategies Tests', () => {
             <div id="strategies-grid"></div>
         `;
 
-        window._learningStrategies = [
+        appState.learningStrategies = [
             { id: 'iron_condor', name: 'Iron Condor', bias: 'Neutral' }
         ];
 
@@ -122,7 +124,7 @@ describe('Learning Center & Option Strategies Tests', () => {
             <div id="strategies-grid"></div>
         `;
 
-        window._learningStrategies = [
+        appState.learningStrategies = [
             { id: 'iron_condor', name: 'Iron Condor', bias: 'Neutral' },
             { id: 'short_put', name: 'Cash-Secured Put', bias: 'Bullish' }
         ];
@@ -183,7 +185,7 @@ describe('Learning Center & Option Strategies Tests', () => {
             <div id="strategies-grid"></div>
         `;
 
-        window._learningStrategies = [
+        appState.learningStrategies = [
             { id: 'bullish_zebra', name: 'Bullish ZEBRA', bias: 'Bullish' },
             { id: 'iron_condor', name: 'Iron Condor', bias: 'Neutral' },
             { id: 'call_credit_spread', name: 'Call Credit Spread', bias: 'Bearish' }
@@ -239,7 +241,7 @@ describe('Learning Center & Option Strategies Tests', () => {
 
     test('initStrategyDetailPage hides Execute Strategy CTA button for READONLY user', async () => {
         window.history.pushState({}, '', '/strategy-detail.html?strategy=iron_condor.md');
-        window._userRole = 'READONLY';
+        appState.userRole = 'READONLY';
 
         document.body.innerHTML = `
             <h1 id="strategy-detail-title"></h1>
@@ -289,7 +291,7 @@ describe('Learning Center & Option Strategies Tests', () => {
 
         await initStrategyDetailPage();
 
-        expect(global.fetch).toHaveBeenCalledWith('/descriptions/iron_condor.md');
+        expect(global.fetch).toHaveBeenCalledWith('/descriptions/strategies/iron_condor.md');
         expect(global.marked.parse).toHaveBeenCalled();
         expect(document.getElementById('strategy-detail-title').textContent).toBe('Iron Condor');
         expect(document.getElementById('strategy-markdown-content').innerHTML).toContain('PARSED: # Iron Condor');
@@ -394,7 +396,7 @@ describe('Learning Center & Option Strategies Tests', () => {
             <div id="greeks-grid"></div>
         `;
 
-        window._learningGreeks = [
+        appState.learningGreeks = [
             { id: 'delta', name: 'Delta', order: 'First-Order', summary: 'Directional' },
             { id: 'gamma', name: 'Gamma', order: 'Second-Order', summary: 'Acceleration' }
         ];
@@ -419,7 +421,7 @@ describe('Learning Center & Option Strategies Tests', () => {
             <div id="greeks-grid"></div>
         `;
 
-        window._learningGreeks = [
+        appState.learningGreeks = [
             { id: 'delta', name: 'Delta', order: 'First-Order' }
         ];
 
@@ -441,7 +443,7 @@ describe('Learning Center & Option Strategies Tests', () => {
             <div id="greeks-grid"></div>
         `;
 
-        window._learningGreeks = [
+        appState.learningGreeks = [
             { id: 'delta', name: 'Delta', order: 'First-Order' },
             { id: 'gamma', name: 'Gamma', order: 'Second-Order' }
         ];
@@ -469,7 +471,7 @@ describe('Learning Center & Option Strategies Tests', () => {
             <div id="greeks-grid"></div>
         `;
 
-        window._learningGreeks = [
+        appState.learningGreeks = [
             { id: 'delta', name: 'Delta', order: 'First-Order' },
             { id: 'gamma', name: 'Gamma', order: 'Second-Order' },
             { id: 'vanna', name: 'Vanna', order: 'Second-Order' }

@@ -46,6 +46,7 @@ public class ScreenerResultRepositoryTest {
                 .results(Collections.emptyList())
                 .resultsFound(0)
                 .executionTimeMs(100)
+                .filterConfig(Collections.singletonMap("screenerType", "RSI_OVERSOLD"))
                 .build();
 
         when(client.post(anyString(), eq("resolution=merge-duplicates"), anyString()))
@@ -53,7 +54,7 @@ public class ScreenerResultRepositoryTest {
 
         repository.saveScreenerResult(result);
 
-        verify(client).post(contains("latest_screener_results"), eq("resolution=merge-duplicates"), anyString());
+        verify(client).post(contains("latest_screener_results"), eq("resolution=merge-duplicates"), contains("\"filter_config\""));
     }
 
     @Test(expectedExceptions = IOException.class)
@@ -77,6 +78,7 @@ public class ScreenerResultRepositoryTest {
                 "\"execution_time_ms\":100," +
                 "\"results_found\":1," +
                 "\"results\":[{\"symbol\":\"AAPL\"}]," +
+                "\"filter_config\":{\"screenerType\":\"RSI_OVERSOLD\"}," +
                 "\"updated_at\":\"2024-03-20T10:00:00Z\"" +
                 "}]";
 
@@ -87,6 +89,7 @@ public class ScreenerResultRepositoryTest {
         Assert.assertEquals(results.size(), 1);
         Assert.assertEquals(results.get(0).getScreenerId(), "s1");
         Assert.assertEquals(results.get(0).getResults().get(0).getSymbol(), "AAPL");
+        Assert.assertEquals(results.get(0).getFilterConfig().get("screenerType"), "RSI_OVERSOLD");
     }
 
     @Test

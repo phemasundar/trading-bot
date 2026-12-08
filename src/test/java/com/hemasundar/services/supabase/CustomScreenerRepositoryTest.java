@@ -1,10 +1,11 @@
 package com.hemasundar.services.supabase;
 
+
+import com.hemasundar.technical.ScreeningResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.hemasundar.dto.ScreenerExecutionResult;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
-import com.hemasundar.technical.TechnicalScreener;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.Assert;
@@ -43,55 +44,57 @@ public class CustomScreenerRepositoryTest {
 
     @Test
     public void testSaveCustomScreenerResult_Success() throws IOException {
+        Map<String, Object> filterConfig = new HashMap<>();
+        filterConfig.put("screenerType", "RSI_OVERSOLD");
+        filterConfig.put("minVolume", 500000L);
+
         ScreenerExecutionResult result = ScreenerExecutionResult.builder()
                 .screenerId("1")
                 .screenerName("RSI Oversold")
                 .executionTimeMs(150)
                 .resultsFound(1)
+                .filterConfig(filterConfig)
                 .results(Collections.singletonList(
-                        TechnicalScreener.ScreeningResult.builder()
+                        ScreeningResult.builder()
                                 .symbol("AAPL")
                                 .currentPrice(150.0)
                                 .rsi(25.0)
                                 .build()))
                 .build();
 
-        Map<String, Object> requestParams = new HashMap<>();
-        requestParams.put("screenerType", "RSI_OVERSOLD");
-        requestParams.put("minVolume", 500000L);
-
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(201, ""));
 
-        repository.saveCustomScreenerResult(result, List.of("AAPL"), requestParams);
+        repository.saveCustomScreenerResult(result, List.of("AAPL"));
 
-        verify(client).post(contains("custom_screener_results"), eq("return=minimal"), anyString());
+        verify(client).post(contains("custom_screener_results"), eq("return=minimal"), contains("\"filter_config\""));
     }
 
     @Test
     public void testUpdateCustomScreenerResult_Success() throws IOException {
+        Map<String, Object> filterConfig = new HashMap<>();
+        filterConfig.put("screenerType", "RSI_OVERSOLD");
+
         ScreenerExecutionResult result = ScreenerExecutionResult.builder()
                 .screenerId("101")
                 .screenerName("RSI Oversold")
                 .executionTimeMs(150)
                 .resultsFound(1)
+                .filterConfig(filterConfig)
                 .results(Collections.singletonList(
-                        TechnicalScreener.ScreeningResult.builder()
+                        ScreeningResult.builder()
                                 .symbol("AAPL")
                                 .currentPrice(150.0)
                                 .rsi(25.0)
                                 .build()))
                 .build();
 
-        Map<String, Object> requestParams = new HashMap<>();
-        requestParams.put("screenerType", "RSI_OVERSOLD");
-
         when(client.patch(anyString(), eq("return=representation"), anyString()))
                 .thenReturn(new SupabaseResponse(200, "[{\"id\":101}]"));
 
-        repository.updateCustomScreenerResult(101L, result, List.of("AAPL"), requestParams);
+        repository.updateCustomScreenerResult(101L, result, List.of("AAPL"));
 
-        verify(client).patch(contains("custom_screener_results?id=eq.101"), eq("return=representation"), anyString());
+        verify(client).patch(contains("custom_screener_results?id=eq.101"), eq("return=representation"), contains("\"filter_config\""));
     }
 
     @Test
@@ -107,7 +110,7 @@ public class CustomScreenerRepositoryTest {
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(200, ""));
 
-        repository.saveCustomScreenerResult(result, null, null);
+        repository.saveCustomScreenerResult(result, null);
 
         verify(client).post(contains("custom_screener_results"), eq("return=minimal"), anyString());
     }
@@ -122,7 +125,7 @@ public class CustomScreenerRepositoryTest {
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(500, "error details"));
 
-        repository.saveCustomScreenerResult(result, Collections.emptyList(), null);
+        repository.saveCustomScreenerResult(result, Collections.emptyList());
     }
 
     @Test
@@ -134,7 +137,7 @@ public class CustomScreenerRepositoryTest {
                 "\"results_found\":1," +
                 "\"created_at\":\"2026-05-31T22:00:00Z\"," +
                 "\"results\":[{\"symbol\":\"AAPL\",\"currentPrice\":150.0}]," +
-                "\"request_params\":{\"screenerType\":\"RSI_OVERSOLD\"}" +
+                "\"filter_config\":{\"screenerType\":\"RSI_OVERSOLD\"}" +
                 "}]";
 
         when(client.get(anyString())).thenReturn(new SupabaseResponse(200, jsonResponse));
@@ -145,8 +148,8 @@ public class CustomScreenerRepositoryTest {
         Assert.assertEquals(results.get(0).getScreenerId(), "101");
         Assert.assertEquals(results.get(0).getScreenerName(), "RSI Oversold");
         Assert.assertEquals(results.get(0).getResultsFound(), 1);
-        Assert.assertNotNull(results.get(0).getRequestParams());
-        Assert.assertEquals(results.get(0).getRequestParams().get("screenerType"), "RSI_OVERSOLD");
+        Assert.assertNotNull(results.get(0).getFilterConfig());
+        Assert.assertEquals(results.get(0).getFilterConfig().get("screenerType"), "RSI_OVERSOLD");
     }
 
     @Test(expectedExceptions = IOException.class)

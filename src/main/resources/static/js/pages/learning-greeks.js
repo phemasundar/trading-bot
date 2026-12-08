@@ -3,7 +3,7 @@
  * Fetches Greek guides from `/api/learning/greeks`, filters by derivative order/query, and renders Markdown detail guides.
  */
 
-import { registerModuleExports, escapeAttr } from '../core/formatters.js';
+import { escapeAttr } from '../core/formatters.js';
 import { registerActions } from '../core/dom-actions.js';
 import { appState } from '../core/state.js';
 import {
@@ -232,19 +232,6 @@ registerActions({
     'handle-greek-search': (el) => handleGreekSearch(el.value),
     clearGreekSearch: () => clearGreekSearch()
 });
-
-const LEARNING_GREEKS_EXPORTS = {
-    renderGreekCard,
-    filterGreeks,
-    renderFilteredGreeks,
-    setGreekOrderFilter,
-    handleGreekSearch,
-    clearGreekSearch,
-    initOptionGreeksPage,
-    initGreekDetailPage
-};
-
-registerModuleExports(LEARNING_GREEKS_EXPORTS);
 
 export {
     renderGreekCard,

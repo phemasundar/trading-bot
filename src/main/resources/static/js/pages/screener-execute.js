@@ -3,20 +3,19 @@
  * Manages screener type presets, template loading, custom condition serialization, and batch runs.
  */
 
-import { registerModuleExports, decodeAttr, escapeHtml } from '../core/formatters.js';
+import { decodeAttr, escapeHtml } from '../core/formatters.js';
 import { registerActions, showToast, autoAdjustSelectWidth } from '../core/dom-actions.js';
 import { initAuth, API } from '../core/auth-api.js';
-import { startTimer, stopTimer, showErrorPanel, startPolling, pollUntilComplete } from '../core/execution-stream.js';
+import * as executionStream from '../core/execution-stream.js';
 import { appState } from '../core/state.js';
 import { renderFilterHelpBtn, renderDocInfoBtn, loadFilterDescriptions } from '../components/modals-help.js';
 import { MA_VARIABLES, PRICE_DROP_VARIABLES } from '../components/filter-schemas.js';
 import { renderTechFiltersGrid } from '../components/filter-panel.js';
 import { loadCustomCardsList, reexecuteSingleCustomCard, renderTemplateAccordionList, executeAllCustomCards } from '../components/custom-cards.js';
-import { addConditionRow, fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from '../components/condition-builder.js';
+import { addConditionRow } from '../components/condition-builder.js';
+import { fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from '../components/tech-filters-form.js';
 import { buildScreenerCard } from '../components/screener-table.js';
 import '../components/trade-details-modal.js';
-
-const getWinOrLocal = (name, fn) => (typeof window !== 'undefined' && name in window) ? window[name] : fn;
 
 /** Default RSI/Bollinger/Drop form presets keyed by screener type enum. */
 const SCREENER_TYPE_META = {
@@ -79,8 +78,8 @@ function onScreenerTypeChange() {
     if (infoBtn) {
         const sel = document.getElementById('screener-type');
         const label = type && sel.selectedOptions[0] ? sel.selectedOptions[0].text : 'Screener Type';
-        infoBtn.title = (typeof FILTER_DESCRIPTIONS !== 'undefined' && FILTER_DESCRIPTIONS[type])
-            ? FILTER_DESCRIPTIONS[type]
+        infoBtn.title = (appState.filterDescriptions && appState.filterDescriptions[type])
+            ? appState.filterDescriptions[type]
             : `${label} details`;
         if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(sel);
     }
@@ -197,7 +196,7 @@ function loadScreenerTemplateParams(screenerOrJson) {
 }
 
 /**
- * Populates Custom Screener form fields from a saved result card's `requestParams`.
+ * Populates Custom Screener form fields from a saved result card's `filterConfig`.
  *
  * @param {HTMLElement|Object|string} paramOrBtn - Card button or stored params object/string
  * @param {boolean|Event} [eventOrReexecute=false] - True when preparing in-place re-execution
@@ -210,7 +209,7 @@ function loadScreenerFiltersFromResult(paramOrBtn, eventOrReexecute = false) {
     if (paramOrBtn && (paramOrBtn.dataset || paramOrBtn.nodeType)) {
         const btn = paramOrBtn;
         isReexecute = eventOrReexecute === true;
-        const rawParams = decodeAttr(btn.dataset.requestParams || btn.dataset.filterConfig || '');
+        const rawParams = decodeAttr(btn.dataset.filterConfig || '');
         screenerName = decodeAttr(btn.dataset.screenerName || btn.dataset.strategyName || '');
         try {
             params = typeof rawParams === 'string' ? JSON.parse(rawParams) : rawParams;
@@ -362,14 +361,14 @@ async function executeCustomScreener(customResultId = null, isBatch = false) {
         setCustomScreenerBusy(true);
         const res = await API.post('/api/execute/custom-screener', payload);
         showToast(res.message);
-        startTimer(Date.now());
+        executionStream.startTimer(Date.now());
         if (isBatch) {
-            await getWinOrLocal('pollUntilComplete', pollUntilComplete)();
+            await executionStream.pollUntilComplete();
             return true;
         }
-        getWinOrLocal('startPolling', startPolling)(() => {
+        executionStream.startPolling(() => {
             setCustomScreenerBusy(false);
-            stopTimer();
+            executionStream.stopTimer();
             loadCustomScreenerResults(customResultId);
             showToast('Screener execution completed!');
         });
@@ -438,7 +437,7 @@ function reexecuteAllCustomScreeners() {
 async function checkCustomScreenerExecutionStatus() {
     try {
         const status = await API.get('/api/status');
-        if (status.alerts && status.alerts.length > 0) showErrorPanel(status.alerts);
+        if (status.alerts && status.alerts.length > 0) executionStream.showErrorPanel(status.alerts);
         if (status.running) {
             appState.currentExecutionTaskName = status.currentTask || '';
             setCustomScreenerBusy(true);
@@ -449,10 +448,10 @@ async function checkCustomScreenerExecutionStatus() {
             }
             const btnSel = 'button[data-action="reexecute-custom-screener"]';
             document.querySelectorAll(btnSel).forEach(b => b.disabled = true);
-            startTimer(status.startTimeMs);
-            getWinOrLocal('startPolling', startPolling)(() => {
+            executionStream.startTimer(status.startTimeMs);
+            executionStream.startPolling(() => {
                 setCustomScreenerBusy(false);
-                stopTimer();
+                executionStream.stopTimer();
                 if (execAllBtn) {
                     execAllBtn.disabled = false;
                     execAllBtn.innerHTML = '▶ Execute All';
@@ -482,24 +481,6 @@ registerActions({
     'load-screener-filters-from-result': (el) => loadScreenerFiltersFromResult(el),
     'reexecute-custom-screener': (el) => reexecuteCustomScreener(el, el.dataset.resultId)
 });
-
-const SCREENER_EXECUTE_EXPORTS = {
-    SCREENER_TYPE_META,
-    initExecuteScreenerPage,
-    onScreenerTypeChange,
-    renderScreenerTemplates,
-    loadScreenerTemplateParams,
-    loadScreenerFiltersFromResult,
-    reexecuteCustomScreener,
-    reexecuteAllCustomScreeners,
-    getCustomScreenerPayload,
-    executeCustomScreener,
-    loadCustomScreenerResults,
-    checkCustomScreenerExecutionStatus,
-    setCustomScreenerBusy
-};
-
-registerModuleExports(SCREENER_EXECUTE_EXPORTS);
 
 export {
     SCREENER_TYPE_META,

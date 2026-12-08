@@ -1,9 +1,10 @@
 package com.hemasundar.utils;
 
+
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.config.properties.TelegramConfig;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
-import com.hemasundar.technical.TechnicalScreener;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -145,7 +146,7 @@ public class TelegramUtils {
      * @param results      matching security screening results
      */
     public void sendTechnicalScreenerAlert(
-            String screenerName, List<TechnicalScreener.ScreeningResult> results) {
+            String screenerName, List<ScreeningResult> results) {
         if (CollectionUtils.isEmpty(results)) {
             return;
         }
@@ -155,7 +156,7 @@ public class TelegramUtils {
         message.append("<b>Found ").append(results.size()).append(" stocks matching criteria</b>\n");
         message.append("━━━━━━━━━━━━━━━━━━━━\n\n");
 
-        for (TechnicalScreener.ScreeningResult result : results) {
+        for (ScreeningResult result : results) {
             message.append("<b>").append(result.getSymbol()).append("</b>\n");
             message.append(result.getFormattedSummary());
             message.append("\n");

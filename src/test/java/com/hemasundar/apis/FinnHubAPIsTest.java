@@ -2,8 +2,10 @@ package com.hemasundar.apis;
 
 import com.hemasundar.config.properties.FinnHubConfig;
 import com.hemasundar.pojos.EarningsCalendarResponse;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.utils.ApiErrorHandler;
+import com.hemasundar.utils.JavaUtils;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpMethod;
@@ -16,6 +18,7 @@ import org.testng.annotations.Test;
 
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -62,12 +65,12 @@ public class FinnHubAPIsTest {
     public void testGetEarningsByTicker_CacheHit() {
         EarningsCalendarResponse.EarningCalendar earning = new EarningsCalendarResponse.EarningCalendar();
         earning.setSymbol("AAPL");
-        earning.setDate(LocalDate.now().plusDays(1));
+        earning.setDate(LocalDate.now(JavaUtils.APP_ZONE).plusDays(1));
 
         when(mockEarningsRepository.getEarningsFromCache(anyString(), any()))
                 .thenReturn(Collections.singletonList(earning));
 
-        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
+        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now(JavaUtils.APP_ZONE).plusDays(10));
 
         assertNotNull(response);
         assertEquals(response.getEarningsCalendar().size(), 1);
@@ -77,8 +80,8 @@ public class FinnHubAPIsTest {
     public void testGetEarningsByTicker_FreshFetch() {
         when(mockEarningsRepository.getEarningsFromCache(anyString(), any())).thenReturn(null);
 
-        LocalDate futureDate = LocalDate.now().plusDays(5);
-        LocalDate expectedFromDate = LocalDate.now().minusDays(FinnHubAPIs.EARNINGS_LOOKBACK_DAYS);
+        LocalDate futureDate = LocalDate.now(JavaUtils.APP_ZONE).plusDays(5);
+        LocalDate expectedFromDate = LocalDate.now(JavaUtils.APP_ZONE).minusDays(FinnHubAPIs.EARNINGS_LOOKBACK_DAYS);
         mockServer.expect(requestTo(containsString("/calendar/earnings")))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(queryParam("symbol", "AAPL"))
@@ -88,7 +91,7 @@ public class FinnHubAPIsTest {
                         "{\"earningsCalendar\": [{\"symbol\": \"AAPL\", \"date\": \"" + futureDate + "\"}]}",
                         MediaType.APPLICATION_JSON));
 
-        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
+        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now(JavaUtils.APP_ZONE).plusDays(10));
 
         assertNotNull(response);
         assertEquals(response.getEarningsCalendar().size(), 1);
@@ -99,20 +102,20 @@ public class FinnHubAPIsTest {
 
     @Test
     public void testGetEarningsByTicker_ForceRefresh_BypassesCache() {
-        LocalDate futureDate = LocalDate.now().plusDays(15);
+        LocalDate futureDate = LocalDate.now(JavaUtils.APP_ZONE).plusDays(15);
         mockServer.expect(requestTo(containsString("/calendar/earnings")))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(
                         "{\"earningsCalendar\": [{\"symbol\": \"AAPL\", \"date\": \"" + futureDate + "\"}]}",
                         MediaType.APPLICATION_JSON));
 
-        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(30), true);
+        EarningsCalendarResponse response = apis.getEarningsByTicker("AAPL", LocalDate.now(JavaUtils.APP_ZONE).plusDays(30), true);
 
         assertNotNull(response);
         assertEquals(response.getEarningsCalendar().size(), 1);
         verify(mockEarningsRepository, never()).getEarningsFromCache(anyString(), any());
         verify(mockEarningsRepository, times(1)).updateCache(
-                eq("AAPL"), eq(LocalDate.now().minusDays(FinnHubAPIs.EARNINGS_LOOKBACK_DAYS)), any());
+                eq("AAPL"), eq(LocalDate.now(JavaUtils.APP_ZONE).minusDays(FinnHubAPIs.EARNINGS_LOOKBACK_DAYS)), any());
         mockServer.verify();
     }
 
@@ -122,7 +125,7 @@ public class FinnHubAPIsTest {
         mockServer.expect(requestTo(containsString("/calendar/earnings")))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("bad symbol"));
 
-        EarningsCalendarResponse response = apis.getEarningsByTicker("INVALID", LocalDate.now().plusDays(10));
+        EarningsCalendarResponse response = apis.getEarningsByTicker("INVALID", LocalDate.now(JavaUtils.APP_ZONE).plusDays(10));
         assertTrue(response.getEarningsCalendar().isEmpty());
         verify(mockApiErrorHandler).handle400Error("FinnHub Earnings API", "INVALID", "bad symbol");
     }
@@ -133,6 +136,30 @@ public class FinnHubAPIsTest {
         mockServer.expect(requestTo(containsString("/calendar/earnings")))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal Server Error"));
 
-        apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
+        apis.getEarningsByTicker("AAPL", LocalDate.now(JavaUtils.APP_ZONE).plusDays(10));
+    }
+
+    @Test
+    public void testPullEarningsForSymbols_ForceRefreshAndEarlyStop() {
+        ExecutionStateTracker tracker = new ExecutionStateTracker();
+        tracker.startGlobalExecution("Init");
+
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andExpect(queryParam("symbol", "AAPL"))
+                .andRespond(withSuccess("{\"earningsCalendar\": []}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andExpect(queryParam("symbol", "MSFT"))
+                .andRespond(withSuccess("{\"earningsCalendar\": []}", MediaType.APPLICATION_JSON));
+
+        apis.pullEarningsForSymbols(List.of("AAPL", "MSFT"), true, tracker);
+        assertEquals(tracker.getCurrentExecutionTask(), "Refreshing Earnings: MSFT (2/2)");
+        mockServer.verify();
+
+        // Empty list returns early without HTTP calls
+        apis.pullEarningsForSymbols(Collections.emptyList(), false, tracker);
+
+        // Cancelled execution stops loop cleanly
+        tracker.requestCancellation();
+        apis.pullEarningsForSymbols(List.of("NVDA"), false, tracker);
     }
 }
