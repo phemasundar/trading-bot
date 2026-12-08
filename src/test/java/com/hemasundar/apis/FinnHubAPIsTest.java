@@ -2,8 +2,10 @@ package com.hemasundar.apis;
 
 import com.hemasundar.config.properties.FinnHubConfig;
 import com.hemasundar.pojos.EarningsCalendarResponse;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.utils.ApiErrorHandler;
+import com.hemasundar.utils.JavaUtils;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpMethod;
@@ -16,6 +18,7 @@ import org.testng.annotations.Test;
 
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -133,6 +136,30 @@ public class FinnHubAPIsTest {
         mockServer.expect(requestTo(containsString("/calendar/earnings")))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal Server Error"));
 
-        apis.getEarningsByTicker("AAPL", LocalDate.now().plusDays(10));
+        apis.getEarningsByTicker("AAPL", LocalDate.now(JavaUtils.APP_ZONE).plusDays(10));
+    }
+
+    @Test
+    public void testPullEarningsForSymbols_ForceRefreshAndEarlyStop() {
+        ExecutionStateTracker tracker = new ExecutionStateTracker();
+        tracker.startGlobalExecution("Init");
+
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andExpect(queryParam("symbol", "AAPL"))
+                .andRespond(withSuccess("{\"earningsCalendar\": []}", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andExpect(queryParam("symbol", "MSFT"))
+                .andRespond(withSuccess("{\"earningsCalendar\": []}", MediaType.APPLICATION_JSON));
+
+        apis.pullEarningsForSymbols(List.of("AAPL", "MSFT"), true, tracker);
+        assertEquals(tracker.getCurrentExecutionTask(), "Refreshing Earnings: MSFT (2/2)");
+        mockServer.verify();
+
+        // Empty list returns early without HTTP calls
+        apis.pullEarningsForSymbols(Collections.emptyList(), false, tracker);
+
+        // Cancelled execution stops loop cleanly
+        tracker.requestCancellation();
+        apis.pullEarningsForSymbols(List.of("NVDA"), false, tracker);
     }
 }

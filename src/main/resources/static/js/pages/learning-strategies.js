@@ -3,7 +3,7 @@
  * Fetches strategy guides from `/api/learning/strategies`, filters by directional bias/query, and loads Markdown detail guides.
  */
 
-import { registerModuleExports, escapeAttr } from '../core/formatters.js';
+import { escapeAttr } from '../core/formatters.js';
 import { registerActions } from '../core/dom-actions.js';
 import { isReadOnly } from '../core/auth-api.js';
 import { appState } from '../core/state.js';
@@ -17,22 +17,13 @@ let _activeBiasFilter = 'ALL';
 
 const STRATEGY_TYPE_MAP = {
     'strategies/bullish_broken_wing_butterfly.md': 'BULLISH_BROKEN_WING_BUTTERFLY',
-    'bullish_broken_wing_butterfly.md': 'BULLISH_BROKEN_WING_BUTTERFLY',
-    'bullish_bwb.md': 'BULLISH_BROKEN_WING_BUTTERFLY',
     'strategies/bullish_zebra.md': 'BULLISH_ZEBRA',
-    'bullish_zebra.md': 'BULLISH_ZEBRA',
     'strategies/call_credit_spread.md': 'CALL_CREDIT_SPREAD',
-    'call_credit_spread.md': 'CALL_CREDIT_SPREAD',
     'strategies/iron_condor.md': 'IRON_CONDOR',
-    'iron_condor.md': 'IRON_CONDOR',
     'strategies/long_call_leap.md': 'LONG_CALL_LEAP',
-    'long_call_leap.md': 'LONG_CALL_LEAP',
     'strategies/put_credit_spread.md': 'PUT_CREDIT_SPREAD',
-    'put_credit_spread.md': 'PUT_CREDIT_SPREAD',
     'strategies/short_put.md': 'SHORT_PUT',
-    'short_put.md': 'SHORT_PUT',
-    'strategies/short_strangle.md': 'SHORT_STRANGLE',
-    'short_strangle.md': 'SHORT_STRANGLE'
+    'strategies/short_strangle.md': 'SHORT_STRANGLE'
 };
 
 /** Builds HTML for a single strategy card link. */
@@ -186,7 +177,7 @@ async function initOptionStrategiesPage() {
 /** Initializes the Strategy Detail page. */
 async function initStrategyDetailPage() {
     const params = new URLSearchParams(window.location.search);
-    let strategyParam = params.get('strategy') || params.get('id') || params.get('file');
+    let strategyParam = params.get('strategy');
 
     if (!strategyParam) {
         strategyParam = 'strategies/iron_condor.md';
@@ -210,7 +201,8 @@ async function initStrategyDetailPage() {
         if (readOnly) {
             execBtn.style.display = 'none';
         } else {
-            const stratType = STRATEGY_TYPE_MAP[filename.toLowerCase()] || STRATEGY_TYPE_MAP[strategyId.toLowerCase() + '.md'];
+            const canonicalFile = filename.startsWith('strategies/') ? filename : `strategies/${filename}`;
+            const stratType = STRATEGY_TYPE_MAP[canonicalFile.toLowerCase()];
             if (stratType) {
                 execBtn.href = `/execute.html?strategy=${encodeURIComponent(stratType)}`;
             } else {
@@ -240,12 +232,8 @@ async function initStrategyDetailPage() {
     try {
         renderGuideLoadingState(contentEl, 'Loading strategy guide...');
 
-        const candidateUrls = [`/descriptions/${filename}`];
-        if (!filename.startsWith('strategies/')) {
-            candidateUrls.push(`/descriptions/strategies/${filename}`);
-        } else {
-            candidateUrls.push(`/descriptions/${filename.substring(11)}`);
-        }
+        const canonicalFile = filename.startsWith('strategies/') ? filename : `strategies/${filename}`;
+        const candidateUrls = [`/descriptions/${canonicalFile}`];
 
         const markdownText = await fetchFirstAvailableMarkdown(
             candidateUrls,
@@ -278,20 +266,6 @@ registerActions({
     'handle-strategy-search': (el) => handleStrategySearch(el.value),
     clearStrategySearch: () => clearStrategySearch()
 });
-
-const LEARNING_STRATEGIES_EXPORTS = {
-    STRATEGY_TYPE_MAP,
-    renderStrategyCard,
-    filterStrategies,
-    renderFilteredStrategies,
-    setBiasFilter,
-    handleStrategySearch,
-    clearStrategySearch,
-    initOptionStrategiesPage,
-    initStrategyDetailPage
-};
-
-registerModuleExports(LEARNING_STRATEGIES_EXPORTS);
 
 export {
     STRATEGY_TYPE_MAP,

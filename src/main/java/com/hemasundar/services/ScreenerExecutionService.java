@@ -13,7 +13,7 @@ import com.hemasundar.technical.RelationalOperator;
 import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.technical.TechFilterConditions;
 import com.hemasundar.technical.TechnicalScreener;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
@@ -43,7 +43,7 @@ public class ScreenerExecutionService {
 
     private final SupabaseService supabaseService;
     private final SecuritiesResolver securitiesResolver;
-    private final StrategyExecutionService strategyExecutionService;
+    private final ExecutionStateTracker executionStateTracker;
     private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final TelegramUtils telegramUtils;
     private final TechnicalScreener technicalScreener;
@@ -58,7 +58,7 @@ public class ScreenerExecutionService {
     public ScreenerExecutionService(
             SupabaseService supabaseService,
             SecuritiesResolver securitiesResolver,
-            StrategyExecutionService strategyExecutionService,
+            ExecutionStateTracker executionStateTracker,
             ThinkOrSwimAPIs thinkOrSwimAPIs,
             TelegramUtils telegramUtils,
             TechnicalScreener technicalScreener,
@@ -70,7 +70,7 @@ public class ScreenerExecutionService {
             QuotesCache quotesCache) {
         this.supabaseService = supabaseService;
         this.securitiesResolver = securitiesResolver;
-        this.strategyExecutionService = strategyExecutionService;
+        this.executionStateTracker = executionStateTracker != null ? executionStateTracker : new ExecutionStateTracker();
         this.thinkOrSwimAPIs = thinkOrSwimAPIs;
         this.telegramUtils = telegramUtils;
         this.technicalScreener = technicalScreener;
@@ -85,7 +85,7 @@ public class ScreenerExecutionService {
     public ScreenerExecutionService(
             SupabaseService supabaseService,
             SecuritiesResolver securitiesResolver,
-            StrategyExecutionService strategyExecutionService,
+            ExecutionStateTracker executionStateTracker,
             ThinkOrSwimAPIs thinkOrSwimAPIs,
             TelegramUtils telegramUtils,
             TechnicalScreener technicalScreener,
@@ -93,7 +93,7 @@ public class ScreenerExecutionService {
             StrategiesConfigLoader strategiesConfigLoader,
             SchwabApiExecutor schwabApiExecutor,
             TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService) {
-        this(supabaseService, securitiesResolver, strategyExecutionService, thinkOrSwimAPIs,
+        this(supabaseService, securitiesResolver, executionStateTracker, thinkOrSwimAPIs,
                 telegramUtils, technicalScreener, priceDropScreener, strategiesConfigLoader,
                 schwabApiExecutor, technicalIndicatorPreCalculationService,
                 new PriceHistoryCache(), new QuotesCache());
@@ -147,31 +147,27 @@ public class ScreenerExecutionService {
     }
 
     public void executeScreeners(Set<Integer> screenerIndices, List<ScreenerConfig> allScreeners) {
-        executeScreenersInternal(screenerIndices, allScreeners, false, null, null);
+        executeScreenersInternal(screenerIndices, allScreeners, false, null);
     }
 
     /**
-     * Executes a one-off custom screener and saves the result with the original
-     * request parameters so the UI can offer a "Load Filters" button.
+     * Executes a one-off custom screener and persists its {@code filterConfig}.
      *
-     * @param config        the resolved screener configuration
-     * @param requestParams the raw request parameter map to persist alongside the result
+     * @param config the resolved screener configuration
      */
-    public void executeCustomScreener(ScreenerConfig config, Map<String, Object> requestParams) {
-        executeCustomScreener(config, requestParams, null);
+    public void executeCustomScreener(ScreenerConfig config) {
+        executeCustomScreener(config, null);
     }
 
     /**
-     * Executes a one-off custom screener and updates an existing record if customResultId is provided.
+     * Executes a one-off custom screener and updates an existing record if {@code customResultId} is provided.
      *
      * @param config         the resolved screener configuration
-     * @param requestParams  the raw request parameter map to persist alongside the result
      * @param customResultId optional database ID of existing custom result to update in place
      */
-    public void executeCustomScreener(ScreenerConfig config, Map<String, Object> requestParams, Long customResultId) {
+    public void executeCustomScreener(ScreenerConfig config, Long customResultId) {
         executeCustomScreeners(
                 List.of(config),
-                requestParams != null ? List.of(requestParams) : Collections.emptyList(),
                 customResultId != null ? List.of(customResultId) : Collections.emptyList()
         );
     }
@@ -179,11 +175,10 @@ public class ScreenerExecutionService {
     /**
      * Executes a batch of custom screeners sequentially.
      *
-     * @param configs           list of resolved screener configurations
-     * @param requestParamsList list of raw request parameter maps to persist alongside results
-     * @param customResultIds   list of existing database IDs to update in place (or null/0 to save)
+     * @param configs         list of resolved screener configurations
+     * @param customResultIds list of existing database IDs to update in place (or null/0 to save)
      */
-    public void executeCustomScreeners(List<ScreenerConfig> configs, List<Map<String, Object>> requestParamsList, List<Long> customResultIds) {
+    public void executeCustomScreeners(List<ScreenerConfig> configs, List<Long> customResultIds) {
         if (CollectionUtils.isEmpty(configs)) {
             return;
         }
@@ -195,26 +190,23 @@ public class ScreenerExecutionService {
         prewarmCachesForConfigs(configs);
 
         for (int i = 0; i < configs.size(); i++) {
-            if (strategyExecutionService != null && strategyExecutionService.isCancellationRequested()) {
+            if (executionStateTracker.isCancellationRequested()) {
                 log.info("Custom screener batch cancelled by user request");
                 break;
             }
 
             ScreenerConfig screenerConfig = configs.get(i);
-            Map<String, Object> requestParams = (requestParamsList != null && i < requestParamsList.size()) ? requestParamsList.get(i) : null;
             Long customResultId = (customResultIds != null && i < customResultIds.size()) ? customResultIds.get(i) : null;
 
             log.info("Running custom screener ({}/{}): {}", i + 1, configs.size(), screenerConfig.getName());
-            if (strategyExecutionService != null) {
-                strategyExecutionService.setCurrentExecutionTask(
-                        String.format("Custom Screener: %s (%d of %d)", screenerConfig.getName(), i + 1, configs.size()));
-            }
+            executionStateTracker.setCurrentExecutionTask(
+                    String.format("Custom Screener: %s (%d of %d)", screenerConfig.getName(), i + 1, configs.size()));
 
-            executeSingleScreener(screenerConfig, true, requestParams, customResultId);
+            executeSingleScreener(screenerConfig, true, customResultId);
         }
     }
 
-    private void executeScreenersInternal(Set<Integer> screenerIndices, List<ScreenerConfig> allScreeners, boolean isCustom, Map<String, Object> requestParams, Long customResultId) {
+    private void executeScreenersInternal(Set<Integer> screenerIndices, List<ScreenerConfig> allScreeners, boolean isCustom, Long customResultId) {
         if (CollectionUtils.isEmpty(screenerIndices) || allScreeners == null) {
             log.debug("No screener indices provided, skipping technical screeners");
             return;
@@ -232,15 +224,13 @@ public class ScreenerExecutionService {
         prewarmCachesForConfigs(selectedScreeners);
 
         for (ScreenerConfig screenerConfig : selectedScreeners) {
-            if (strategyExecutionService != null && strategyExecutionService.isCancellationRequested()) {
+            if (executionStateTracker.isCancellationRequested()) {
                 log.info("Screener execution cancelled by user request");
                 break;
             }
             log.info("Running screener: {}", screenerConfig.getName());
-            if (strategyExecutionService != null) {
-                strategyExecutionService.setCurrentExecutionTask("Screener: " + screenerConfig.getName());
-            }
-            executeSingleScreener(screenerConfig, isCustom, requestParams, customResultId);
+            executionStateTracker.setCurrentExecutionTask("Screener: " + screenerConfig.getName());
+            executeSingleScreener(screenerConfig, isCustom, customResultId);
         }
     }
 
@@ -255,11 +245,8 @@ public class ScreenerExecutionService {
             return;
         }
 
-        BiConsumer<String, String> prewarmAlertCallback = (sourceContext, errorMsg) -> {
-            if (strategyExecutionService != null) {
-                strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, "Prewarm: " + sourceContext, errorMsg);
-            }
-        };
+        BiConsumer<String, String> prewarmAlertCallback = (sourceContext, errorMsg) ->
+                executionStateTracker.addAlert(ExecutionAlert.Severity.ERROR, "Prewarm: " + sourceContext, errorMsg);
         priceHistoryCache.prewarm(allSymbolsToPrewarm, schwabApiExecutor,
                 symbol -> priceHistoryCache.getHistoricalData(symbol, thinkOrSwimAPIs),
                 prewarmAlertCallback);
@@ -272,23 +259,21 @@ public class ScreenerExecutionService {
         technicalIndicatorPreCalculationService.preCalculateAll(allSymbolsToPrewarm, prewarmAlertCallback);
     }
 
-    private void executeSingleScreener(ScreenerConfig screenerConfig, boolean isCustom, Map<String, Object> requestParams, Long customResultId) {
+    private void executeSingleScreener(ScreenerConfig screenerConfig, boolean isCustom, Long customResultId) {
         long screenerStartTime = System.currentTimeMillis();
 
         // Get securities from config
         List<String> securitiesToScan = screenerConfig.getSecurities();
         if (CollectionUtils.isEmpty(securitiesToScan)) {
-            strategyExecutionService.addAlert(ExecutionAlert.Severity.WARNING,
+            executionStateTracker.addAlert(ExecutionAlert.Severity.WARNING,
                     String.format(AlertMessages.SRC_SCREENER_FMT, screenerConfig.getName()),
                     AlertMessages.NO_SECURITIES_CONFIGURED);
             return;
         }
 
         BiConsumer<String, String> alertCallback = (sourceContext, errorMsg) -> {
-            if (strategyExecutionService != null) {
-                String source = String.format("Screener %s (%s)", screenerConfig.getName(), sourceContext);
-                strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR, source, errorMsg);
-            }
+            String source = String.format("Screener %s (%s)", screenerConfig.getName(), sourceContext);
+            executionStateTracker.addAlert(ExecutionAlert.Severity.ERROR, source, errorMsg);
         };
 
         List<ScreeningResult> screenerResults;
@@ -316,7 +301,7 @@ public class ScreenerExecutionService {
                 }
             };
         } catch (Exception e) {
-            strategyExecutionService.addAlert(ExecutionAlert.Severity.ERROR,
+            executionStateTracker.addAlert(ExecutionAlert.Severity.ERROR,
                     String.format(AlertMessages.SRC_SCREENER_FMT, screenerConfig.getName()),
                     String.format(AlertMessages.SCREENER_EXEC_FAILED_FMT, e.getMessage()));
             return;
@@ -331,7 +316,7 @@ public class ScreenerExecutionService {
             try {
                 telegramUtils.sendTechnicalScreenerAlert(screenerConfig.getName(), screenerResults);
             } catch (Exception e) {
-                strategyExecutionService.addAlert(ExecutionAlert.Severity.WARNING,
+                executionStateTracker.addAlert(ExecutionAlert.Severity.WARNING,
                         String.format(AlertMessages.SRC_SCREENER_FMT, screenerConfig.getName()),
                         AlertMessages.TELEGRAM_SEND_FAILED);
             }
@@ -339,9 +324,7 @@ public class ScreenerExecutionService {
 
         // Save screener result
         long screenerExecutionTime = System.currentTimeMillis() - screenerStartTime;
-        Map<String, Object> resolvedFilterConfig = (isCustom && requestParams != null)
-                ? requestParams
-                : (screenerConfig != null ? screenerConfig.getFilterConfig() : null);
+        Map<String, Object> resolvedFilterConfig = screenerConfig.getFilterConfig();
 
         ScreenerExecutionResult scrResult = ScreenerExecutionResult.builder()
                 .screenerId(screenerConfig.getName())
@@ -354,10 +337,10 @@ public class ScreenerExecutionService {
         try {
             if (isCustom) {
                 if (customResultId != null && customResultId > 0) {
-                    supabaseService.updateCustomScreenerResult(customResultId, scrResult, securitiesToScan, requestParams);
+                    supabaseService.updateCustomScreenerResult(customResultId, scrResult, securitiesToScan);
                     log.debug("[{}] Updated custom screener result in Supabase: id={}", screenerConfig.getName(), customResultId);
                 } else {
-                    supabaseService.saveCustomScreenerResult(scrResult, securitiesToScan, requestParams);
+                    supabaseService.saveCustomScreenerResult(scrResult, securitiesToScan);
                     log.debug("[{}] Saved custom screener result to Supabase", screenerConfig.getName());
                 }
             } else {
@@ -365,7 +348,7 @@ public class ScreenerExecutionService {
                 log.debug("[{}] Saved global screener result to Supabase", screenerConfig.getName());
             }
         } catch (Exception e) {
-            strategyExecutionService.addAlert(ExecutionAlert.Severity.WARNING,
+            executionStateTracker.addAlert(ExecutionAlert.Severity.WARNING,
                     String.format(AlertMessages.SRC_SCREENER_FMT, screenerConfig.getName()),
                     AlertMessages.SAVE_SCREENER_RESULT_FAILED);
         }

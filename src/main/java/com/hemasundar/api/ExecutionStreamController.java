@@ -3,7 +3,6 @@ package com.hemasundar.api;
 import com.hemasundar.services.ExecutionEventBroadcaster;
 import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.FilterLogStore;
-import com.hemasundar.services.StrategyExecutionService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -23,7 +22,6 @@ public class ExecutionStreamController {
 
     private final ExecutionEventBroadcaster broadcaster;
     private final ExecutionStateTracker stateTracker;
-    private final StrategyExecutionService executionService;
     private final FilterLogStore filterLogStore;
 
     /**
@@ -33,7 +31,7 @@ public class ExecutionStreamController {
     @PostConstruct
     public void registerListeners() {
         stateTracker.setStateChangeListener(() ->
-                broadcaster.broadcastStatus(executionService.buildStatusSnapshot()));
+                broadcaster.broadcastStatus(stateTracker.buildStatusSnapshot()));
         filterLogStore.setChangeListener(broadcaster::broadcastLogsChanged);
     }
 
@@ -44,6 +42,6 @@ public class ExecutionStreamController {
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamEvents() {
-        return broadcaster.subscribe(executionService.buildStatusSnapshot());
+        return broadcaster.subscribe(stateTracker.buildStatusSnapshot());
     }
 }

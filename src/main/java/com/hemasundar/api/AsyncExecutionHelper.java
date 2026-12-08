@@ -1,6 +1,7 @@
 package com.hemasundar.api;
 
-import com.hemasundar.services.StrategyExecutionService;
+import com.hemasundar.services.ExecutionStateTracker;
+import com.hemasundar.services.FilterLogStore;
 import lombok.experimental.UtilityClass;
 import org.springframework.core.task.TaskExecutor;
 
@@ -12,10 +13,12 @@ class AsyncExecutionHelper {
 
     static void submitExecution(
             TaskExecutor taskExecutor,
-            StrategyExecutionService executionService,
+            ExecutionStateTracker stateTracker,
+            FilterLogStore filterLogStore,
             String initialTask,
             Runnable task) {
-        if (!executionService.tryStartGlobalExecution(initialTask)) {
+        Runnable clearLogs = filterLogStore != null ? filterLogStore::clear : null;
+        if (!stateTracker.tryStartGlobalExecution(initialTask, clearLogs)) {
             throw new IllegalArgumentException("An execution is already running");
         }
         try {
@@ -23,11 +26,11 @@ class AsyncExecutionHelper {
                 try {
                     task.run();
                 } finally {
-                    executionService.finishGlobalExecution();
+                    stateTracker.finishGlobalExecution();
                 }
             });
         } catch (RuntimeException ex) {
-            executionService.finishGlobalExecution();
+            stateTracker.finishGlobalExecution();
             throw ex;
         }
     }

@@ -3,7 +3,7 @@
  * Renders the monthly earnings calendar grid, day-selection panel, and forced refresh polling.
  */
 
-import { registerModuleExports, escapeAttr, timeAgo, formatRevenue, formatHourBadge, formatExpiryDate } from '../core/formatters.js';
+import { escapeAttr, timeAgo, formatRevenue, formatHourBadge, formatExpiryDate } from '../core/formatters.js';
 import { registerActions, showToast } from '../core/dom-actions.js';
 import { API } from '../core/auth-api.js';
 
@@ -345,21 +345,6 @@ registerActions({
     'cal-next': () => calNavigate(1),
     'cal-today': () => calGoToday(),
     'close-cal-detail': () => closeDetailPanel()
-});
-
-registerModuleExports({
-    initEarningsCalendar,
-    refreshAllEarnings,
-    stopEarningsRefreshPolling,
-    renderLastPulled,
-    calNavigate,
-    calGoToday,
-    renderCalendar,
-    createDayCell,
-    formatDateKey,
-    onDayClick,
-    closeDetailPanel,
-    deduplicateCalendarEvents
 });
 
 export {

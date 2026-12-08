@@ -1,10 +1,11 @@
 package com.hemasundar.utils;
 
+
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.config.properties.TelegramConfig;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
 import com.hemasundar.dto.TradeLegDTO;
-import com.hemasundar.technical.TechnicalScreener;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpMethod;
@@ -91,7 +92,7 @@ public class TelegramUtilsTest {
 
     @Test
     public void testSendTechnicalScreenerAlert_Success() {
-        TechnicalScreener.ScreeningResult result = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult result = ScreeningResult.builder()
                 .symbol("AAPL")
                 .currentPrice(150.0)
                 .rsi(25.0)
@@ -108,7 +109,7 @@ public class TelegramUtilsTest {
 
     @Test
     public void testFormatScreeningResult_VariousFlags() {
-        TechnicalScreener.ScreeningResult result = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult result = ScreeningResult.builder()
                 .symbol("TSLA")
                 .currentPrice(200.0)
                 .rsi(85.0)
@@ -229,7 +230,7 @@ public class TelegramUtilsTest {
 
     @Test
     public void testGetFormattedSummary_Oversold() {
-        TechnicalScreener.ScreeningResult result = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult result = ScreeningResult.builder()
                 .symbol("AAPL")
                 .currentPrice(150.0)
                 .rsi(25.0)

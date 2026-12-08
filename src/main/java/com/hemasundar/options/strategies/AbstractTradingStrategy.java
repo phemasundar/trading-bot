@@ -17,7 +17,8 @@ import com.hemasundar.services.EarningsDataResolver;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.MathExpression;
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
+import com.hemasundar.utils.JavaUtils;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -63,11 +64,11 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
 
     @Getter
     @Setter
-    protected QuotesCache quotesCache = new QuotesCache();
+    protected QuotesCache quotesCache;
 
     @Getter
     @Setter
-    protected TechnicalIndicatorCache technicalIndicatorCache = new TechnicalIndicatorCache();
+    protected TechnicalIndicatorCache technicalIndicatorCache;
 
     @Getter
     @Setter
@@ -81,7 +82,7 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         // Upfront earnings pull before any filter stage
         if (finnHubAPIs != null && StringUtils.isNotBlank(symbol)) {
             try {
-                finnHubAPIs.getEarningsByTicker(symbol, LocalDate.now().plusYears(1));
+                finnHubAPIs.getEarningsByTicker(symbol, LocalDate.now(JavaUtils.APP_ZONE).plusYears(1));
             } catch (Exception e) {
                 log.error("[{}] Error fetching upfront earnings data: {}", symbol, e.getMessage());
             }

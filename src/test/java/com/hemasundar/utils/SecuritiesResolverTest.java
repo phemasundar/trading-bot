@@ -4,10 +4,8 @@ import com.hemasundar.dto.SecuritiesGroupDto;
 import com.hemasundar.pojos.Securities;
 import com.hemasundar.technical.SecuritiesFilterConfig;
 import org.mockito.MockedStatic;
-import org.mockito.testng.MockitoTestNGListener;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
-import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
@@ -28,7 +26,6 @@ import static org.testng.Assert.*;
  * are resolved lazily by {@link com.hemasundar.config.StrategiesConfigLoader}
  * via {@link WikipediaSecuritiesFetcher} at execution time.
  */
-@Listeners(MockitoTestNGListener.class)
 public class SecuritiesResolverTest {
 
     private SecuritiesResolver resolver;

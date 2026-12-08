@@ -95,8 +95,11 @@ const {
     formatDateKey,
     createDayCell,
     confirmDeleteCustomResult,
+    confirmDeleteCustomScreenerResult,
     deleteCustomResult,
     deleteCustomScreenerResult,
+    appState,
+    CardStore,
     renderOptionDataTable,
     initTradeRowClicks,
     loadStrategies,
@@ -336,28 +339,28 @@ describe('Result Card Filter Details Toggle', () => {
             </div>
         `;
 
-        window.tradeDataMap['table-sort-test'] = [
-            { symbol: 'AAPL', volume: 100, maxLoss: 50, returnOnRisk: 10, dte: 30, maxLoss: 500 },
-            { symbol: 'MSFT', volume: 500, maxLoss: 20, returnOnRisk: 25, dte: 45, maxLoss: 200 }
-        ];
+        CardStore.setTrades('table-sort-test', [
+            { symbol: 'AAPL', volume: 100, maxLoss: 500, returnOnRisk: 10, dte: 30 },
+            { symbol: 'MSFT', volume: 500, maxLoss: 200, returnOnRisk: 25, dte: 45 }
+        ]);
 
         // 1st click: asc
         handleTableSort('table-sort-test', 'volume');
-        expect(window.tableSortState['table-sort-test'].direction).toBe('asc');
+        expect(appState.tableSortState['table-sort-test'].direction).toBe('asc');
 
         // 2nd click: desc
         handleTableSort('table-sort-test', 'volume');
-        expect(window.tableSortState['table-sort-test'].direction).toBe('desc');
+        expect(appState.tableSortState['table-sort-test'].direction).toBe('desc');
 
         // 3rd click: reset
         handleTableSort('table-sort-test', 'volume');
-        expect(window.tableSortState['table-sort-test'].direction).toBeNull();
+        expect(appState.tableSortState['table-sort-test'].direction).toBeNull();
 
         // Sort by maxLoss
         handleTableSort('table-sort-test', 'maxLoss');
 
         // Sort by ror with dynamic calculation
-        window.tradeDataMap['table-sort-test'][0].returnOnRiskCAGR = null;
+        appState.tradeDataMap['table-sort-test'][0].returnOnRiskCAGR = null;
         handleTableSort('table-sort-test', 'ror');
     });
 
@@ -371,18 +374,13 @@ describe('Result Card Filter Details Toggle', () => {
             </div>
         `;
 
-        window.tableTypesMap = {
-            'screener-sort-test': 'screener',
-            'drop-sort-test': 'dropScreener'
-        };
-
-        window.tradeDataMap['screener-sort-test'] = [
+        CardStore.setTrades('screener-sort-test', [
             { ticker: 'AAPL', currentPrice: 150.0 },
             { ticker: 'MSFT', currentPrice: 300.0 }
-        ];
-        window.tradeDataMap['drop-sort-test'] = [
+        ], 'screener');
+        CardStore.setTrades('drop-sort-test', [
             { ticker: 'TSLA', dropType: 'PERCENT_DROP', currentPrice: 200.0 }
-        ];
+        ], 'drop');
 
         handleTableSort('screener-sort-test', 'ticker');
         handleTableSort('drop-sort-test', 'ticker');

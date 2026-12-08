@@ -3,11 +3,11 @@ package com.hemasundar.events;
 import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.StrategyResult;
-import com.hemasundar.services.StrategyExecutionService;
+import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.supabase.TradeHistoryRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -16,19 +16,14 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class TradeHistoryEventListener {
 
     private final TradeHistoryRepository tradeHistoryRepository;
-    private final StrategyExecutionService strategyExecutionService;
+    private final ExecutionStateTracker stateTracker;
 
     @Value("${trading.history.enabled:true}")
     private boolean historyEnabled;
-
-    public TradeHistoryEventListener(TradeHistoryRepository tradeHistoryRepository,
-                                     @Lazy StrategyExecutionService strategyExecutionService) {
-        this.tradeHistoryRepository = tradeHistoryRepository;
-        this.strategyExecutionService = strategyExecutionService;
-    }
 
     /**
      * Handles completion of strategy execution events.
@@ -61,8 +56,8 @@ public class TradeHistoryEventListener {
         } catch (Exception e) {
             log.error("Failed to record historical trades for strategy '{}': {}",
                     result.getStrategyId(), e.getMessage());
-            if (strategyExecutionService != null) {
-                strategyExecutionService.addAlert(
+            if (stateTracker != null) {
+                stateTracker.addAlert(
                         ExecutionAlert.Severity.ERROR,
                         AlertMessages.SRC_SUPABASE,
                         AlertMessages.SAVE_HISTORICAL_TRADES_FAILED + ": " + (result.getStrategyName() != null ? result.getStrategyName() : result.getStrategyId()) + " (" + e.getMessage() + ")"

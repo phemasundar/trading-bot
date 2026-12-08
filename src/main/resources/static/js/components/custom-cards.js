@@ -3,15 +3,13 @@
  * Shared UI helpers for Load/Execute/Delete card buttons, template lists, and sequential batch runs.
  */
 
-import { registerModuleExports, escapeAttr } from '../core/formatters.js';
-import { registerActions, showToast } from '../core/dom-actions.js';
+import { escapeAttr } from '../core/formatters.js';
+import * as domActions from '../core/dom-actions.js';
 import { createModalOverlay, closeModalOverlay } from './modals-help.js';
-import { API } from '../core/auth-api.js';
-import { startTimer, stopTimer, startPolling, pollUntilComplete } from '../core/execution-stream.js';
-import { showDashboardFilterBar, hideDashboardFilterBar, resetDashboardFilter } from './results-filter-bar.js';
+import * as authApi from '../core/auth-api.js';
+import * as executionStream from '../core/execution-stream.js';
+import * as resultsFilterBar from './results-filter-bar.js';
 import { appState } from '../core/state.js';
-
-const getWindowOrLocal = (name, localFn) => (typeof window !== 'undefined' && name in window) ? window[name] : localFn;
 
 // ── Card Action Buttons Component ──
 
@@ -100,7 +98,6 @@ function showDeleteConfirmationModal({
  * Performs animated card deletion from DOM following successful API deletion.
  */
 async function deleteCardWithAnimation(card, deletePromiseFn, successMessage) {
-    const toastFn = getWindowOrLocal('showToast', showToast);
     try {
         await deletePromiseFn();
         if (card) {
@@ -109,9 +106,9 @@ async function deleteCardWithAnimation(card, deletePromiseFn, successMessage) {
             card.style.transform = 'translateX(20px)';
             setTimeout(() => card.remove(), 320);
         }
-        toastFn(successMessage);
+        domActions.showToast(successMessage);
     } catch (e) {
-        toastFn(`Failed to delete: ${e.message}`, 'error');
+        domActions.showToast(`Failed to delete: ${e.message}`, 'error');
     }
 }
 
@@ -136,8 +133,8 @@ async function deleteCustomCardAndRefreshCount({ card, apiDeleteFn, toastMessage
             count: Math.max(0, remaining)
         });
         if (filterPrefix && remaining <= 0) {
-            getWindowOrLocal('resetDashboardFilter', resetDashboardFilter)(filterPrefix);
-            getWindowOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)(filterPrefix);
+            resultsFilterBar.resetDashboardFilter(filterPrefix);
+            resultsFilterBar.hideDashboardFilterBar(filterPrefix);
         }
     }
 }
@@ -146,7 +143,7 @@ async function deleteCustomCardAndRefreshCount({ card, apiDeleteFn, toastMessage
 async function deleteCustomResult(resultId, card) {
     await deleteCustomCardAndRefreshCount({
         card,
-        apiDeleteFn: () => API.delete(`/api/results/custom/${resultId}`),
+        apiDeleteFn: () => authApi.API.delete(`/api/results/custom/${resultId}`),
         toastMessage: 'Execution result deleted.',
         containerId: 'custom-results',
         btnId: 'execute-all-custom-btn',
@@ -168,7 +165,7 @@ function confirmDeleteCustomScreenerResult(resultId, card) {
 async function deleteCustomScreenerResult(resultId, card) {
     await deleteCustomCardAndRefreshCount({
         card,
-        apiDeleteFn: () => API.delete(`/api/results/custom/screeners/${resultId}`),
+        apiDeleteFn: () => authApi.API.delete(`/api/results/custom/screeners/${resultId}`),
         toastMessage: 'Screener execution result deleted.',
         containerId: 'screener-custom-results',
         btnId: 'execute-all-screener-btn',
@@ -194,7 +191,7 @@ async function loadCustomCardsList({
 }) {
     const container = document.getElementById(containerId);
     if (!container) return;
-    if (filterPrefix) getWindowOrLocal('resetDashboardFilter', resetDashboardFilter)(filterPrefix);
+    if (filterPrefix) resultsFilterBar.resetDashboardFilter(filterPrefix);
     try {
         const openCardIds = new Set();
         container.querySelectorAll('.card-content.open').forEach(el => {
@@ -205,8 +202,7 @@ async function loadCustomCardsList({
             openFilterIds.add(el.id);
         });
 
-        const apiClient = (typeof window !== 'undefined' && window.API) || API;
-        const results = await apiClient.get(endpoint);
+        const results = await authApi.API.get(endpoint);
         container.replaceChildren();
         if (typeof updateExecuteAllButtonState === 'function') {
             updateExecuteAllButtonState({
@@ -217,7 +213,7 @@ async function loadCustomCardsList({
         }
         if (!results || results.length === 0) {
             container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🔬</div>${emptyMessage}</div>`;
-            if (filterPrefix) getWindowOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)(filterPrefix);
+            if (filterPrefix) resultsFilterBar.hideDashboardFilterBar(filterPrefix);
             return;
         }
         for (const r of results) {
@@ -239,11 +235,11 @@ async function loadCustomCardsList({
                 if (filterArrow) filterArrow.classList.add('open');
             }
         }
-        if (filterPrefix) getWindowOrLocal('showDashboardFilterBar', showDashboardFilterBar)(filterPrefix);
+        if (filterPrefix) resultsFilterBar.showDashboardFilterBar(filterPrefix);
         if (onLoadedFn) onLoadedFn(container);
     } catch (e) {
         container.innerHTML = `<div class="empty-state text-danger">${errorPrefix}: ${e.message}</div>`;
-        if (filterPrefix) getWindowOrLocal('hideDashboardFilterBar', hideDashboardFilterBar)(filterPrefix);
+        if (filterPrefix) resultsFilterBar.hideDashboardFilterBar(filterPrefix);
         if (typeof updateExecuteAllButtonState === 'function') {
             updateExecuteAllButtonState({
                 btnId: executeAllBtnId,
@@ -259,7 +255,7 @@ async function loadCustomCardsList({
 async function reexecuteSingleCustomCard({ btn, resultId, isProgressActiveFn, loadFiltersFn, executeFn, logLabel }) {
     if (!resultId) return;
     if (isProgressActiveFn && isProgressActiveFn()) {
-        showToast('An execution is already in progress', 'error');
+        domActions.showToast('An execution is already in progress', 'error');
         return;
     }
 
@@ -359,6 +355,18 @@ function updateExecuteAllButtonState({ btnId, countBadgeId, count = 0 }) {
     }
 }
 
+/** Restores Execute All and per-card Execute buttons after batch completion or failure. */
+function resetBatchExecuteButtons(executeAllBtn, originalAllText, allExecBtns) {
+    if (executeAllBtn) {
+        executeAllBtn.disabled = false;
+        executeAllBtn.innerHTML = originalAllText;
+    }
+    allExecBtns.forEach(b => {
+        b.disabled = false;
+        b.innerHTML = '▶ Execute';
+    });
+}
+
 async function executeAllCustomCards({
     containerId,
     executeAllBtnId,
@@ -370,12 +378,8 @@ async function executeAllCustomCards({
     entityNamePlural = 'items',
     isProgressActiveFn
 }) {
-    const toastFn = getWindowOrLocal('showToast', showToast);
-    const timerStartFn = getWindowOrLocal('startTimer', startTimer);
-    const timerStopFn = getWindowOrLocal('stopTimer', stopTimer);
-    const apiClient = (typeof globalThis !== 'undefined' && globalThis.API) || getWindowOrLocal('API', API);
     if (isProgressActiveFn && isProgressActiveFn()) {
-        toastFn('An execution is already in progress', 'info');
+        domActions.showToast('An execution is already in progress', 'info');
         return;
     }
 
@@ -384,7 +388,7 @@ async function executeAllCustomCards({
 
     const cards = Array.from(container.querySelectorAll('.card')).filter(c => c.querySelector(cardBtnSelector));
     if (cards.length === 0) {
-        toastFn(`No ${entityNamePlural} to execute`, 'info');
+        domActions.showToast(`No ${entityNamePlural} to execute`, 'info');
         return;
     }
 
@@ -408,83 +412,26 @@ async function executeAllCustomCards({
         }
 
         if (requests.length === 0) {
-            toastFn(`No valid ${entityNamePlural} found to execute`, 'error');
-            if (executeAllBtn) {
-                executeAllBtn.disabled = false;
-                executeAllBtn.innerHTML = originalAllText;
-            }
-            allExecBtns.forEach(b => b.disabled = false);
+            domActions.showToast(`No valid ${entityNamePlural} found to execute`, 'error');
+            resetBatchExecuteButtons(executeAllBtn, originalAllText, allExecBtns);
             return;
         }
 
-        const res = await apiClient.post(batchApiEndpoint, requests);
-        toastFn(res.message);
-        timerStartFn(Date.now());
+        const res = await authApi.API.post(batchApiEndpoint, requests);
+        domActions.showToast(res.message);
+        executionStream.startTimer(Date.now());
 
-        const pollFn = getWindowOrLocal('pollUntilComplete', pollUntilComplete);
-        if (typeof pollFn === 'function') {
-            await pollFn();
-            timerStopFn();
-            if (executeAllBtn) {
-                executeAllBtn.disabled = false;
-                executeAllBtn.innerHTML = originalAllText;
-            }
-            allExecBtns.forEach(b => {
-                b.disabled = false;
-                b.innerHTML = '▶ Execute';
-            });
-            if (reloadResultsFn) {
-                await reloadResultsFn();
-            }
-            toastFn(`Batch execution of ${entityNamePlural} completed!`);
-        } else {
-            getWindowOrLocal('startPolling', startPolling)(() => {
-                timerStopFn();
-                if (executeAllBtn) {
-                    executeAllBtn.disabled = false;
-                    executeAllBtn.innerHTML = originalAllText;
-                }
-                allExecBtns.forEach(b => {
-                    b.disabled = false;
-                    b.innerHTML = '▶ Execute';
-                });
-                if (reloadResultsFn) {
-                    reloadResultsFn();
-                }
-                toastFn(`Batch execution of ${entityNamePlural} completed!`);
-            });
-        }
+        await executionStream.pollUntilComplete();
+        executionStream.stopTimer();
+        resetBatchExecuteButtons(executeAllBtn, originalAllText, allExecBtns);
+        if (reloadResultsFn) await reloadResultsFn();
+        domActions.showToast(`Batch execution of ${entityNamePlural} completed!`);
     } catch (e) {
         console.error(`Error in batch execute (${entityNamePlural}):`, e);
-        toastFn(`Failed to start batch execution: ${e.message}`, 'error');
-        if (executeAllBtn) {
-            executeAllBtn.disabled = false;
-            executeAllBtn.innerHTML = originalAllText;
-        }
-        allExecBtns.forEach(b => {
-            b.disabled = false;
-            b.innerHTML = '▶ Execute';
-        });
+        domActions.showToast(`Failed to start batch execution: ${e.message}`, 'error');
+        resetBatchExecuteButtons(executeAllBtn, originalAllText, allExecBtns);
     }
 }
-
-const CUSTOM_CARDS_EXPORTS = {
-    renderCardActionButtons,
-    showDeleteConfirmationModal,
-    deleteCardWithAnimation,
-    deleteCustomCardAndRefreshCount,
-    confirmDeleteCustomResult,
-    deleteCustomResult,
-    confirmDeleteCustomScreenerResult,
-    deleteCustomScreenerResult,
-    loadCustomCardsList,
-    reexecuteSingleCustomCard,
-    renderTemplateAccordionList,
-    updateExecuteAllButtonState,
-    executeAllCustomCards
-};
-
-registerModuleExports(CUSTOM_CARDS_EXPORTS);
 
 export {
     renderCardActionButtons,

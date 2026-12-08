@@ -5,10 +5,12 @@
 @layer base, components, tables, forms, pages;
 
 @import url("/css/base-layout.css") layer(base);
-@import url("/css/components-modals.css") layer(components);
+@import url("/css/cards-badges.css") layer(components);
+@import url("/css/modals-overlays.css") layer(components);
 @import url("/css/dashboard-tables.css") layer(tables);
 @import url("/css/forms-conditions.css") layer(forms);
 @import url("/css/securities-layout.css") layer(pages);
 @import url("/css/securities-cards.css") layer(pages);
-@import url("/css/logs-calendar.css") layer(pages);
+@import url("/css/logs.css") layer(pages);
+@import url("/css/earnings-calendar.css") layer(pages);
 @import url("/css/learning-auth.css") layer(pages);

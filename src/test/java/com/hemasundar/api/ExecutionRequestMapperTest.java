@@ -151,7 +151,7 @@ public class ExecutionRequestMapperTest {
     public void testLoadStoredScreenerBatchRequests() {
         ScreenerExecutionResult valid = ScreenerExecutionResult.builder()
                 .screenerId("77")
-                .requestParams(Map.of(
+                .filterConfig(Map.of(
                         "screenerType", "RSI_OVERSOLD",
                         "alias", "Oversold Scan",
                         "securities", "QQQ",
@@ -159,11 +159,11 @@ public class ExecutionRequestMapperTest {
                 .build();
         ScreenerExecutionResult nonNumeric = ScreenerExecutionResult.builder()
                 .screenerId("default")
-                .requestParams(Map.of("screenerType", "PRICE_DROP", "securities", "SPY"))
+                .filterConfig(Map.of("screenerType", "PRICE_DROP", "securities", "SPY"))
                 .build();
         ScreenerExecutionResult emptyParams = ScreenerExecutionResult.builder()
                 .screenerId("10")
-                .requestParams(Collections.emptyMap())
+                .filterConfig(Collections.emptyMap())
                 .build();
 
         List<CustomScreenerRequest> result = mapper.loadStoredScreenerBatchRequests(

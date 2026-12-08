@@ -3,11 +3,10 @@
  * Manages native `<dialog>` modals, lazy-loaded Marked/KaTeX assets, filter help tooltips, and info dialogs.
  */
 
-import { isNodeTestEnv } from '../core/state.js';
-import { registerModuleExports, escapeAttr } from '../core/formatters.js';
+import { appState, isNodeTestEnv } from '../core/state.js';
+import { escapeAttr } from '../core/formatters.js';
 import { registerActions } from '../core/dom-actions.js';
 
-let FILTER_DESCRIPTIONS = {};
 let activeTooltip = null;
 
 const INFO_ICON_SVG = '<svg class="info-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
@@ -296,7 +295,7 @@ async function loadFilterDescriptions() {
     try {
         const res = await fetch('/filter-descriptions.json');
         if (res.ok) {
-            FILTER_DESCRIPTIONS = await res.json();
+            appState.filterDescriptions = await res.json();
         }
     } catch (e) {
         console.error('Failed to load filter descriptions:', e);
@@ -318,7 +317,8 @@ function showFilterHelp(event, key, label) {
         }
     }
 
-    const description = FILTER_DESCRIPTIONS[key] || "No description available for this filter.";
+    const description = (appState.filterDescriptions && appState.filterDescriptions[key])
+        || 'No description available for this filter.';
     const target = event.currentTarget;
     const rect = target.getBoundingClientRect();
 
@@ -412,15 +412,6 @@ registerActions({
     'show-info': (el, e) => showInfo(wrapHelpEvent(el, e), el.dataset.descriptionFile, el.dataset.infoTitle || ''),
     'show-screener-type-help': (el, e) => showScreenerTypeHelp(wrapHelpEvent(el, e))
 });
-
-const MODALS_HELP_EXPORTS = {
-    INFO_ICON_SVG, renderFilterHelpBtn, hydrateFilterHelpButtons, renderDocInfoBtn,
-    createModalOverlay, closeModalOverlay, showInfo, loadFilterDescriptions,
-    showFilterHelp, showTechFilterHelp, showScreenerTypeHelp,
-    ensureMarkdownAssetsLoaded, initMarkedMath, renderMarkdown
-};
-
-registerModuleExports(MODALS_HELP_EXPORTS);
 
 export {
     INFO_ICON_SVG, renderFilterHelpBtn, hydrateFilterHelpButtons, renderDocInfoBtn,

@@ -3,7 +3,7 @@
  * Renders and manages client-side ticker/expiry filtering across dashboard and custom result cards.
  */
 
-import { registerModuleExports, escapeHtmlContent } from '../core/formatters.js';
+import { escapeHtmlContent } from '../core/formatters.js';
 import { registerActions, updateToggleAllTermsButtonState } from '../core/dom-actions.js';
 import { appState, CardStore } from '../core/state.js';
 
@@ -486,15 +486,6 @@ registerActions({
     'apply-dashboard-filter': (el) => applyDashboardFilter(el.dataset.prefix),
     'clear-dashboard-filter': (el) => clearDashboardFilter(el.dataset.prefix)
 });
-
-const RESULTS_FILTER_BAR_EXPORTS = {
-    DASHBOARD_FILTER_CONFIG, createFilterBarConfig, handleFilterInputKeydown,
-    renderResultsFilterBar, initResultsFilterBars, showDashboardFilterBar, hideDashboardFilterBar,
-    resetDashboardFilter, onFilterColumnChange, getDashboardItemValue, matchesDashboardFilter,
-    getActiveFilterForElement, applyFilterToCardRows, applyDashboardFilter, clearDashboardFilter
-};
-
-registerModuleExports(RESULTS_FILTER_BAR_EXPORTS);
 
 export {
     DASHBOARD_FILTER_CONFIG, createFilterBarConfig, handleFilterInputKeydown,

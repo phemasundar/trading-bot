@@ -3,7 +3,6 @@
  * Renders strategy configs, technical/fundamental filter grids, and securities lists.
  */
 
-import { registerModuleExports } from '../core/formatters.js';
 import { renderFilterHelpBtn, renderDocInfoBtn, loadFilterDescriptions } from '../components/modals-help.js';
 import { initAuth, fetchAndRenderMarketStatus, API } from '../core/auth-api.js';
 import { renderFilterGrid, renderTechFiltersGrid, renderFundamentalFiltersGrid } from '../components/filter-panel.js';
@@ -178,12 +177,6 @@ function renderInternalFilterGrid(filter) {
 
     return html;
 }
-
-registerModuleExports({
-    initConfigPage,
-    renderConfig,
-    renderInternalFilterGrid
-});
 
 export {
     initConfigPage,

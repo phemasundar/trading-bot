@@ -3,7 +3,6 @@
  * Manages Supabase Auth OAuth sessions, read-only role restrictions, market session badges, and `/api/*` requests.
  */
 
-import { registerModuleExports } from './formatters.js';
 import { appState, uiHooks } from './state.js';
 
 let _supabaseClient = null;
@@ -304,19 +303,11 @@ async function fetchAndRenderMarketStatus() {
     } catch (e) {
         statusContainer.innerHTML = `<span class="status-badge" style="color: var(--text-muted); border: 1px solid var(--border)">Market Status Offline</span>`;
         console.error('Could not fetch market status', e);
-        const checkFn = (typeof window !== 'undefined' && typeof window.checkExecutionStatus === 'function')
-            ? window.checkExecutionStatus
-            : uiHooks.checkExecutionStatus;
-        if (checkFn) checkFn();
+        if (typeof uiHooks.checkExecutionStatus === 'function') {
+            uiHooks.checkExecutionStatus();
+        }
     }
 }
-
-const AUTH_API_EXPORTS = {
-    initAuth, injectUserInfo, applyReadOnlyRestrictions, isReadOnly, logout, normalizePath, isPathAllowed,
-    fetchAndRenderMarketStatus, API
-};
-
-registerModuleExports(AUTH_API_EXPORTS);
 
 export {
     initAuth, injectUserInfo, applyReadOnlyRestrictions, isReadOnly, logout, normalizePath, isPathAllowed,

@@ -1,9 +1,10 @@
 package com.hemasundar.cache;
 
+
+import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.pojos.PriceHistoryResponse;
 import com.hemasundar.pojos.QuotesResponse;
-import com.hemasundar.technical.TechnicalScreener;
 import com.hemasundar.utils.SchwabApiExecutor;
 import org.testng.annotations.Test;
 
@@ -64,7 +65,7 @@ public class ApiCachesTest {
     @Test
     public void testTechnicalIndicatorCache_AndPrewarm() {
         TechnicalIndicatorCache cache = new TechnicalIndicatorCache();
-        TechnicalScreener.ScreeningResult res = TechnicalScreener.ScreeningResult.builder().symbol("AAPL").build();
+        ScreeningResult res = ScreeningResult.builder().symbol("AAPL").build();
         cache.put("AAPL", res);
         assertTrue(cache.isCached("AAPL"));
         assertSame(cache.get("AAPL"), res);
@@ -75,10 +76,10 @@ public class ApiCachesTest {
 
         when(executor.executeParallel(anyList(), any(), any())).thenAnswer(inv -> {
             List<String> syms = inv.getArgument(0);
-            java.util.function.Function<String, TechnicalScreener.ScreeningResult> fn = inv.getArgument(1);
+            java.util.function.Function<String, ScreeningResult> fn = inv.getArgument(1);
             return syms.stream().map(fn).toList();
         });
-        TechnicalScreener.ScreeningResult msft = TechnicalScreener.ScreeningResult.builder().symbol("MSFT").build();
+        ScreeningResult msft = ScreeningResult.builder().symbol("MSFT").build();
         cache.prewarm(List.of("MSFT", "FAIL"), executor, s -> "MSFT".equals(s) ? msft : null, null);
         assertTrue(cache.isCached("MSFT"));
         assertFalse(cache.isCached("FAIL"));
@@ -110,7 +111,7 @@ public class ApiCachesTest {
         // TTL expiration
         AtomicInteger dummy = new AtomicInteger();
         TechnicalIndicatorCache shortTtl = new TechnicalIndicatorCache(10, Duration.ofMillis(20));
-        shortTtl.put("TTL", TechnicalScreener.ScreeningResult.builder().symbol("TTL").build());
+        shortTtl.put("TTL", ScreeningResult.builder().symbol("TTL").build());
         assertTrue(shortTtl.isCached("TTL"));
         Thread.sleep(60);
         assertNull(shortTtl.get("TTL"), "Entry should expire after short TTL" + dummy.get());

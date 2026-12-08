@@ -11,6 +11,7 @@ const {
     onDayClick,
     closeDetailPanel,
     deduplicateCalendarEvents,
+    timeAgo,
     API
 } = require('../../main/resources/static/app');
 
@@ -286,5 +287,125 @@ describe('Earnings Calendar Tests', () => {
 
         stopEarningsRefreshPolling();
         jest.useRealTimers();
+    });
+});
+
+describe('Earnings Calendar Functions', () => {
+    test('initEarningsCalendar and calendar navigation should render grid', async () => {
+        document.body.innerHTML = `
+            <div id="cal-month-label"></div>
+            <div id="cal-grid">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+        `;
+
+        jest.spyOn(API, 'get').mockResolvedValueOnce({
+            events: {
+                '2026-08-15': [{ symbol: 'AAPL', title: 'Q3 Earnings' }]
+            }
+        });
+
+        await initEarningsCalendar();
+
+        expect(document.getElementById('cal-month-label').textContent).toBeTruthy();
+        expect(document.getElementById('cal-grid').children.length).toBeGreaterThan(7);
+
+        calNavigate(1);
+        expect(document.getElementById('cal-month-label').textContent).toBeTruthy();
+
+        calGoToday();
+        expect(document.getElementById('cal-month-label').textContent).toBeTruthy();
+    });
+
+    test('formatDateKey should format date to YYYY-MM-DD', () => {
+        const d = new Date(2026, 7, 9); // Month is 0-indexed (August)
+        expect(formatDateKey(d)).toBe('2026-08-09');
+    });
+
+    test('onDayClick should display earnings detail panel for clicked day', () => {
+        document.body.innerHTML = `
+            <div id="cal-detail-panel" style="display: none;"></div>
+            <div id="cal-detail-date"></div>
+            <div id="cal-detail-body"></div>
+        `;
+
+        const dateStr = '2026-08-09';
+        const date = new Date(2026, 7, 9);
+
+        onDayClick(dateStr, date);
+
+        expect(document.getElementById('cal-detail-panel').style.display).toBe('block');
+        expect(document.getElementById('cal-detail-body').innerHTML).toContain('No events on this day');
+    });
+});
+
+describe('Earnings Calendar Grid & Navigation', () => {
+    test('initEarningsCalendar and renderCalendar should fetch events and render day cells', async () => {
+        document.body.innerHTML = `
+            <span id="cal-month-label"></span>
+            <div id="cal-grid">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div id="cal-detail-panel" style="display:none">
+                <div id="cal-detail-title"></div>
+                <div id="cal-detail-body"></div>
+            </div>
+        `;
+
+        jest.spyOn(API, 'get').mockResolvedValueOnce({
+            events: {
+                '2026-08-15': [
+                    { symbol: 'AAPL', time: 'bmo', quarter: 'Q3', epsEstimate: 1.5, revenueEstimate: 90000000000 }
+                ]
+            }
+        });
+
+        await initEarningsCalendar();
+
+        const label = document.getElementById('cal-month-label');
+        expect(label.textContent).toContain('2026');
+
+        const grid = document.getElementById('cal-grid');
+        expect(grid.children.length).toBeGreaterThan(7);
+    });
+
+    test('calNavigate and calGoToday should adjust current month and re-render grid', () => {
+        document.body.innerHTML = `
+            <span id="cal-month-label"></span>
+            <div id="cal-grid">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+        `;
+
+        renderCalendar();
+        const initialLabel = document.getElementById('cal-month-label').textContent;
+
+        calNavigate(1);
+        const nextLabel = document.getElementById('cal-month-label').textContent;
+        expect(nextLabel).not.toBe(initialLabel);
+
+        calGoToday();
+        const todayLabel = document.getElementById('cal-month-label').textContent;
+        expect(todayLabel).toBe(initialLabel);
+    });
+
+    test('formatDateKey should format JS date object to YYYY-MM-DD string', () => {
+        const d = new Date(2026, 7, 15); // Aug 15, 2026
+        expect(formatDateKey(d)).toBe('2026-08-15');
+    });
+
+    test('onDayClick should open detail panel when day cell is clicked', () => {
+        document.body.innerHTML = `
+            <div id="cal-detail-panel" style="display:none">
+                <div id="cal-detail-date"></div>
+                <div id="cal-detail-title"></div>
+                <div id="cal-detail-body"></div>
+            </div>
+        `;
+
+        onDayClick('2026-08-15', new Date(2026, 7, 15));
+
+        const panel = document.getElementById('cal-detail-panel');
+        expect(panel.style.display).toBe('block');
     });
 });

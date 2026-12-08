@@ -1,6 +1,6 @@
 package com.hemasundar.api;
 
-import com.hemasundar.services.StrategyExecutionService;
+import com.hemasundar.services.FilterLogStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,14 +18,14 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class LogController {
 
-    private final StrategyExecutionService executionService;
+    private final FilterLogStore filterLogStore;
 
     /**
      * Returns all filter-stage log entries captured during the current or most recent execution.
      */
     @GetMapping("/filter-logs")
     public ResponseEntity<?> getFilterLogs() {
-        return ResponseEntity.ok(executionService.getFilterLogs());
+        return ResponseEntity.ok(filterLogStore.getEntries());
     }
 
     /**
@@ -33,7 +33,7 @@ public class LogController {
      */
     @PostMapping("/filter-logs/clear")
     public ResponseEntity<?> clearFilterLogs() {
-        executionService.clearFilterLogs();
+        filterLogStore.clear();
         return ResponseEntity.ok(Map.of("cleared", true));
     }
 }

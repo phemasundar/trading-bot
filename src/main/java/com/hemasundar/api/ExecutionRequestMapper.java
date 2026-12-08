@@ -154,32 +154,32 @@ public class ExecutionRequestMapper {
                 .alias(StringUtils.isNotBlank(request.getAlias()) ? request.getAlias() : screenerType.getDisplayName())
                 .securities(symbols)
                 .filterChain(technicalFilterChain)
-                .filterConfig(buildScreenerRequestParams(request))
+                .filterConfig(buildScreenerFilterConfig(request))
                 .build();
     }
 
     /**
-     * Builds the serializable request parameter map persisted alongside custom screener results.
+     * Builds the serializable {@code filterConfig} map persisted alongside custom screener results.
      *
      * @param request incoming custom screener request
-     * @return ordered parameter map suitable for UI form restoration and batch re-execution
+     * @return ordered configuration map suitable for Filter Details display, UI form restoration, and batch re-execution
      */
-    public Map<String, Object> buildScreenerRequestParams(CustomScreenerRequest request) {
-        Map<String, Object> requestParams = new LinkedHashMap<>();
-        requestParams.put("screenerType", request.getScreenerType());
+    public Map<String, Object> buildScreenerFilterConfig(CustomScreenerRequest request) {
+        Map<String, Object> filterConfig = new LinkedHashMap<>();
+        filterConfig.put("screenerType", request.getScreenerType());
         if (request.getAlias() != null) {
-            requestParams.put("alias", request.getAlias());
+            filterConfig.put("alias", request.getAlias());
         }
         if (request.getSecuritiesFile() != null) {
-            requestParams.put("securitiesFile", request.getSecuritiesFile());
+            filterConfig.put("securitiesFile", request.getSecuritiesFile());
         }
         if (request.getSecurities() != null) {
-            requestParams.put("securities", request.getSecurities());
+            filterConfig.put("securities", request.getSecurities());
         }
         if (request.getTechnicalFilters() != null) {
-            requestParams.put("technicalFilters", request.getTechnicalFilters());
+            filterConfig.put("technicalFilters", request.getTechnicalFilters());
         }
-        return requestParams;
+        return filterConfig;
     }
 
     /**
@@ -195,10 +195,10 @@ public class ExecutionRequestMapper {
         }
         List<CustomScreenerRequest> requests = new ArrayList<>();
         for (ScreenerExecutionResult r : recent) {
-            if (MapUtils.isEmpty(r.getRequestParams())) {
+            if (MapUtils.isEmpty(r.getFilterConfig())) {
                 continue;
             }
-            Map<String, Object> p = r.getRequestParams();
+            Map<String, Object> p = r.getFilterConfig();
             CustomScreenerRequest req = new CustomScreenerRequest();
             req.setCustomResultId(parseOptionalId(r.getScreenerId()));
             req.setScreenerType((String) p.get("screenerType"));

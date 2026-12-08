@@ -1,3 +1,4 @@
+const executionStream = require('../../main/resources/static/js/core/execution-stream');
 const {
     handleLogSort,
     initLogsPage,
@@ -16,6 +17,8 @@ const {
     renderLogFilterRow,
     toggleLogGroup,
     focusSymbol,
+    fetchAndRenderMarketStatus,
+    appState,
     API
 } = require('../../main/resources/static/app');
 
@@ -23,22 +26,22 @@ describe('Logs Page Tests', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
         jest.restoreAllMocks();
-        window.logSortColumn = null;
-        window.logSortAsc = true;
+        appState.logSortColumn = null;
+        appState.logSortAsc = true;
     });
 
     test('handleLogSort toggles sort column and direction', () => {
         document.body.innerHTML = '<div id="logsContainer"></div>';
         const dummyEvent = { stopPropagation: jest.fn() };
         handleLogSort('filterStage', dummyEvent);
-        expect(window.logSortColumn).toBe('filterStage');
-        expect(window.logSortAsc).toBe(true);
+        expect(appState.logSortColumn).toBe('filterStage');
+        expect(appState.logSortAsc).toBe(true);
 
         handleLogSort('filterStage', dummyEvent);
-        expect(window.logSortAsc).toBe(false);
+        expect(appState.logSortAsc).toBe(false);
 
         handleLogSort('filterStage', dummyEvent);
-        expect(window.logSortColumn).toBeNull();
+        expect(appState.logSortColumn).toBeNull();
     });
 
     test('loadLogs populates log groups or displays empty state', async () => {
@@ -236,7 +239,7 @@ describe('Logs Page Tests', () => {
         const bodyEl = document.getElementById('sym-test-strat-aapl');
         bodyEl.closest('.log-symbol-block').scrollIntoView = jest.fn();
 
-        window.focusSymbol('test-strat', 'aapl');
+        focusSymbol('test-strat', 'aapl');
         expect(bodyEl.classList.contains('open')).toBe(true);
         expect(document.getElementById('arrow-sym-test-strat-aapl').classList.contains('open')).toBe(true);
         expect(bodyEl.closest('.log-symbol-block').scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
@@ -255,7 +258,6 @@ describe('Logs Page Tests', () => {
             .mockResolvedValueOnce({ running: true, currentTask: 'Scanning AAPL', alerts: [{ severity: 'ERROR', source: 'API', message: 'Boom' }] })
             .mockResolvedValueOnce([{ strategyName: 'PCS', symbol: 'AAPL', filterStage: 'Technical: RSI <= 30', tradesIn: 1, tradesOut: 1, expiry: null }]);
 
-        const savedOpenEventStream = global.openEventStream;
         const savedFetch = global.fetch;
         const savedReadableStream = global.ReadableStream;
         const savedTextDecoder = global.TextDecoder;
@@ -264,7 +266,7 @@ describe('Logs Page Tests', () => {
         global.ReadableStream = function () {};
         global.TextDecoder = function () {};
         global.fetch = jest.fn();
-        global.openEventStream = jest.fn(({ onStatus, onLogs, onFallback }) => {
+        const streamSpy = jest.spyOn(executionStream, 'openEventStream').mockImplementation(({ onStatus, onLogs, onFallback }) => {
             onStatus({ running: true, currentTask: 'Live SSE Task', alerts: [{ severity: 'WARN', source: 'Bot', message: 'Warn' }] });
             onLogs();
             onStatus({ running: false });
@@ -274,14 +276,13 @@ describe('Logs Page Tests', () => {
 
         await initLogsPage();
         expect(document.getElementById('executionBadge').classList.contains('hidden')).toBe(true);
-        expect(global.openEventStream).toHaveBeenCalled();
+        expect(streamSpy).toHaveBeenCalled();
 
         await jest.advanceTimersByTimeAsync(3100);
         expect(API.get).toHaveBeenCalledWith('/api/status');
         stopLogPolling();
         expect(closeMock).toHaveBeenCalled();
 
-        global.openEventStream = savedOpenEventStream;
         global.fetch = savedFetch;
         global.ReadableStream = savedReadableStream;
         global.TextDecoder = savedTextDecoder;
@@ -305,12 +306,143 @@ describe('Logs Page Tests', () => {
         API.get = jest.fn().mockResolvedValueOnce(entries);
         await loadLogs();
         for (const col of ['filterStage', 'tradesIn', 'tradesOut', 'filtered', 'passRate']) {
-            window.logSortColumn = col;
-            window.logSortAsc = true;
+            appState.logSortColumn = col;
+            appState.logSortAsc = true;
             renderLogGroups(entries, document.getElementById('logsContainer'));
-            window.logSortAsc = false;
+            appState.logSortAsc = false;
             renderLogGroups(entries, document.getElementById('logsContainer'));
         }
         handleLogSort('filterStage');
+    });
+});
+
+describe('Market Status and Execution Logs', () => {
+    test('fetchAndRenderMarketStatus should fetch status and append badge to main-content', async () => {
+        document.body.innerHTML = '<div class="main-content"></div>';
+
+        jest.spyOn(API, 'get').mockResolvedValueOnce({
+            equityStatus: 'OPEN',
+            optionsStatus: 'OPEN'
+        });
+
+        await fetchAndRenderMarketStatus();
+
+        const badge = document.querySelector('.market-status-container');
+        expect(badge).not.toBeNull();
+        expect(badge.textContent).toContain('Equity: OPEN');
+        expect(badge.textContent).toContain('Options: OPEN');
+    });
+
+    test('loadLogs should fetch filter-logs and call renderLogGroups', async () => {
+        document.body.innerHTML = `
+            <div id="logsContainer"></div>
+            <div id="logsEmpty" style="display: flex;"></div>
+        `;
+
+        const mockLogs = [
+            { strategyName: 'Iron Condor', symbol: 'AAPL', filterName: 'Min Delta', inputCount: 10, outputCount: 5 }
+        ];
+
+        jest.spyOn(API, 'get').mockResolvedValueOnce(mockLogs);
+
+        await loadLogs();
+
+        expect(document.getElementById('logsEmpty').style.display).toBe('none');
+        expect(document.getElementById('logsContainer').innerHTML).toContain('Iron Condor');
+    });
+
+    test('clearLogs should invoke clear endpoint and reload logs', async () => {
+        document.body.innerHTML = `
+            <div id="logsContainer"></div>
+            <div id="logsEmpty"></div>
+        `;
+
+        jest.spyOn(API, 'post').mockResolvedValueOnce({});
+        jest.spyOn(API, 'get').mockResolvedValueOnce([]);
+
+        await clearLogs();
+
+        expect(API.post).toHaveBeenCalledWith('/api/filter-logs/clear');
+    });
+
+    test('renderLogFilterRow should render table row with flow bar and percentage', () => {
+        const entry = { filterStage: 'Min Delta', tradesIn: 10, tradesOut: 5 };
+        const row = renderLogFilterRow(entry);
+        expect(row).toContain('Min Delta');
+        expect(row).toContain('50%');
+        expect(row).toContain('-5');
+    });
+
+    test('toggleLogGroup should toggle open class on body and arrow', () => {
+        document.body.innerHTML = `
+            <div id="test-group"></div>
+            <div id="arrow-test-group"></div>
+        `;
+
+        toggleLogGroup('test-group');
+
+        expect(document.getElementById('test-group').className).toContain('open');
+        expect(document.getElementById('arrow-test-group').className).toContain('open');
+    });
+
+});
+
+describe('Log Symbol Content Sub-blocks', () => {
+    test('renderLogSymbolContent should render collapsible log expiry blocks', () => {
+        const otherEntries = [
+            { filterStage: 'DTE Check', tradesIn: 10, tradesOut: 8 }
+        ];
+        const byExpiry = {
+            '2026-08-21': [
+                { filterStage: 'Generated Candidates', tradesIn: 20, tradesOut: 20 },
+                { filterStage: 'Delta Filter', tradesIn: 20, tradesOut: 12 }
+            ]
+        };
+
+        const html = renderLogSymbolContent(otherEntries, byExpiry, 'bull-put', 'aapl', new Set());
+
+        expect(html).toContain('Expiry: 2026-08-21');
+        expect(html).toContain('Delta Filter');
+        expect(html).toContain('Other (symbol-level)');
+    });
+});
+
+describe('Log Sorting & Polling', () => {
+    test('handleLogSort should toggle sort state and update window properties', () => {
+        const mockEvent = { stopPropagation: jest.fn() };
+        handleLogSort('filterStage', mockEvent);
+
+        expect(appState.logSortColumn).toBe('filterStage');
+        expect(appState.logSortAsc).toBe(true);
+
+        handleLogSort('filterStage', mockEvent);
+        expect(appState.logSortAsc).toBe(false);
+
+        handleLogSort('filterStage', mockEvent);
+        expect(appState.logSortColumn).toBeNull();
+    });
+
+    test('loadLogs and clearLogs should fetch and manage filter logs', async () => {
+        document.body.innerHTML = `
+            <div id="logsContainer"></div>
+            <div id="logsEmpty" style="display:none"></div>
+        `;
+
+        const mockLogs = [
+            { strategyName: 'Bull Put Spread', symbol: 'AAPL', filterStage: 'Delta Filter', tradesIn: 10, tradesOut: 6 }
+        ];
+
+        jest.spyOn(API, 'get').mockResolvedValueOnce(mockLogs);
+        await loadLogs();
+
+        const container = document.getElementById('logsContainer');
+        expect(container.innerHTML).toContain('Bull Put Spread');
+        expect(container.innerHTML).toContain('AAPL');
+
+        jest.spyOn(API, 'post').mockResolvedValueOnce({ message: 'Logs cleared' });
+        jest.spyOn(API, 'get').mockResolvedValueOnce([]);
+
+        await clearLogs();
+        expect(document.getElementById('logsEmpty').style.display).toBe('flex');
     });
 });

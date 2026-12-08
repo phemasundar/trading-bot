@@ -1,28 +1,21 @@
 package com.hemasundar.api;
 
-import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.CustomExecuteRequest;
 import com.hemasundar.dto.ExecuteRequest;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.options.models.OptionsConfig;
-import com.hemasundar.pojos.EarningsCache;
-import com.hemasundar.pojos.EarningsCalendarResponse.EarningCalendar;
-import com.hemasundar.pojos.MarketHoursResponse;
-import com.hemasundar.pojos.QuotesResponse;
+import com.hemasundar.services.ExecutionStateTracker;
+import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.ScreenerExecutionService;
 import com.hemasundar.services.StrategyExecutionService;
-import com.hemasundar.services.supabase.IVDataRepository;
+import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.ScreenerConfig;
-import com.hemasundar.utils.AuthErrorUtils;
-import com.hemasundar.services.supabase.EarningsRepository;
-import com.hemasundar.utils.SecuritiesResolver;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.ResponseEntity;
@@ -37,23 +30,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
  * REST controller for options strategy execution, custom execution history,
- * market status, live quotes, IV Rank queries, and earnings calendar refreshes.
+ * and execution lifecycle status/cancellation controls.
  */
 @Slf4j
 @RestController
@@ -65,13 +52,11 @@ public class StrategyExecutionController {
 
     private final StrategyExecutionService executionService;
     private final ScreenerExecutionService screenerExecutionService;
-    private final SecuritiesResolver securitiesResolver;
-    private final ThinkOrSwimAPIs thinkOrSwimAPIs;
+    private final ExecutionStateTracker stateTracker;
+    private final FilterLogStore filterLogStore;
+    private final SupabaseService supabaseService;
     private final ExecutionRequestMapper executionRequestMapper;
-    private final AuthErrorUtils authErrorUtils;
-    private final EarningsRepository earningsRepository;
     private final TaskExecutor applicationTaskExecutor;
-    private final Optional<IVDataRepository> ivDataRepository;
 
     /**
      * Returns all enabled options strategies with index, name, type, and metadata.
@@ -120,16 +105,17 @@ public class StrategyExecutionController {
      * Returns all latest strategy results persisted in Supabase.
      *
      * @return list of latest {@link StrategyResult} entries
+     * @throws IOException if fetching from Supabase fails
      */
     @GetMapping("/results")
-    public ResponseEntity<List<StrategyResult>> getLatestResults() {
+    public ResponseEntity<List<StrategyResult>> getLatestResults() throws IOException {
         try {
-            List<StrategyResult> results = executionService.getAllLatestStrategyResults();
+            List<StrategyResult> results = supabaseService.getAllLatestStrategyResults();
             return ResponseEntity.ok()
                     .header("Cache-Control", CACHE_CONTROL_NO_STORE)
                     .body(results);
         } catch (Exception e) {
-            executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
+            stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
                     "Failed to load results: " + e.getMessage());
             throw e;
         }
@@ -146,12 +132,12 @@ public class StrategyExecutionController {
     public ResponseEntity<List<StrategyResult>> getRecentCustomResults(
             @RequestParam(defaultValue = "10") int limit) throws IOException {
         try {
-            List<StrategyResult> results = executionService.getRecentCustomExecutions(limit);
+            List<StrategyResult> results = supabaseService.getRecentCustomExecutions(limit);
             return ResponseEntity.ok()
                     .header("Cache-Control", CACHE_CONTROL_NO_STORE)
                     .body(results);
         } catch (Exception e) {
-            executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
+            stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
                     "Failed to load custom execution results: " + e.getMessage());
             throw e;
         }
@@ -180,12 +166,12 @@ public class StrategyExecutionController {
                 }
                 if (CollectionUtils.isNotEmpty(screenerIndices)) {
                     List<ScreenerConfig> allScreeners = screenerExecutionService.getEnabledScreeners();
-                    executionService.setCurrentExecutionTask("Initializing Screeners...");
+                    stateTracker.setCurrentExecutionTask("Initializing Screeners...");
                     screenerExecutionService.executeScreeners(screenerIndices, allScreeners);
                 }
             } catch (Throwable e) {
                 log.error("Strategy execution failed", e);
-                executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
+                stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
                         String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
             }
         });
@@ -221,7 +207,7 @@ public class StrategyExecutionController {
                 executionService.executeCustomStrategy(config, customResultId);
             } catch (Throwable t) {
                 log.error("Custom strategy execution failed", t);
-                executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
+                stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
                         String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, t.getMessage()));
             }
         });
@@ -246,7 +232,7 @@ public class StrategyExecutionController {
         List<CustomExecuteRequest> executionRequests = CollectionUtils.isNotEmpty(requests)
                 ? requests
                 : executionRequestMapper.loadStoredCustomStrategyBatchRequests(
-                        executionService.getRecentCustomExecutions(100));
+                        supabaseService.getRecentCustomExecutions(100));
 
         if (CollectionUtils.isEmpty(executionRequests)) {
             throw new IllegalArgumentException("No valid custom strategies found to execute");
@@ -270,7 +256,7 @@ public class StrategyExecutionController {
                 executionService.executeCustomStrategies(configs, customResultIds);
             } catch (Throwable t) {
                 log.error("Custom strategy batch execution failed", t);
-                executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
+                stateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
                         String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, t.getMessage()));
             }
         });
@@ -287,19 +273,7 @@ public class StrategyExecutionController {
      */
     @GetMapping("/status")
     public ResponseEntity<Map<String, Object>> getStatus() {
-        boolean running = executionService.isExecutionRunning();
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("running", running);
-        if (running) {
-            response.put("startTimeMs", executionService.getExecutionStartTimeMs());
-            response.put("elapsedMs", System.currentTimeMillis() - executionService.getExecutionStartTimeMs());
-            response.put("currentTask", executionService.getCurrentExecutionTask());
-        }
-        List<ExecutionAlert> alerts = executionService.getAlerts();
-        if (CollectionUtils.isNotEmpty(alerts)) {
-            response.put("alerts", alerts);
-        }
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(stateTracker.buildStatusSnapshot());
     }
 
     /**
@@ -309,7 +283,7 @@ public class StrategyExecutionController {
      */
     @PostMapping("/clear-errors")
     public ResponseEntity<Map<String, Boolean>> clearErrors() {
-        executionService.clearAlerts();
+        stateTracker.clearAlerts();
         return ResponseEntity.ok(Map.of("cleared", true));
     }
 
@@ -320,43 +294,11 @@ public class StrategyExecutionController {
      */
     @PostMapping("/cancel")
     public ResponseEntity<Map<String, Boolean>> cancelExecution() {
-        if (!executionService.isExecutionRunning()) {
+        if (!stateTracker.isExecutionRunning()) {
             throw new IllegalArgumentException("No execution is currently running");
         }
-        executionService.cancelExecution();
+        stateTracker.cancelExecution();
         return ResponseEntity.ok(Map.of("cancelled", true));
-    }
-
-    /**
-     * Fetches live session status for U.S. Equity and Options markets.
-     *
-     * @return map containing {@code equityStatus} and {@code optionsStatus}
-     */
-    @GetMapping("/market-status")
-    public ResponseEntity<Map<String, String>> getMarketStatus() {
-        try {
-            MarketHoursResponse hours = thinkOrSwimAPIs.getMarketHours();
-            String equityStatus = hours.getEquity() != null && hours.getEquity().containsKey("EQ")
-                    ? MarketHoursResponse.resolveMarketStatus(hours.getEquity().get("EQ"))
-                    : "CLOSED";
-            String optionsStatus = hours.getOption() != null && hours.getOption().containsKey("EQO")
-                    ? MarketHoursResponse.resolveMarketStatus(hours.getOption().get("EQO"))
-                    : "CLOSED";
-
-            return ResponseEntity.ok(Map.of("equityStatus", equityStatus, "optionsStatus", optionsStatus));
-        } catch (Exception e) {
-            log.error("Failed to fetch market hours", e);
-            if (authErrorUtils.isAuthError(e)) {
-                executionService.addAlert(ExecutionAlert.Severity.ERROR, "Market Status", AlertMessages.AUTH_FAILED);
-            } else {
-                executionService.addAlert(ExecutionAlert.Severity.WARNING, "Market Status",
-                        String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
-            }
-            return ResponseEntity.internalServerError()
-                    .body(Map.of("error", StringUtils.defaultString(e.getMessage()),
-                            "equityStatus", "CLOSED",
-                            "optionsStatus", "CLOSED"));
-        }
     }
 
     /**
@@ -368,173 +310,8 @@ public class StrategyExecutionController {
      */
     @DeleteMapping("/results/custom/{id}")
     public ResponseEntity<Map<String, Object>> deleteCustomResult(@PathVariable String id) throws IOException {
-        executionService.deleteCustomExecution(id);
+        supabaseService.deleteCustomExecution(id);
         return ResponseEntity.ok(Map.of("deleted", true, "id", id));
-    }
-
-    /**
-     * Returns today's intraday price quote snapshot for a comma-separated list of ticker symbols.
-     *
-     * @param symbols comma-separated stock ticker symbols
-     * @return list of per-symbol price/change quote maps
-     */
-    @GetMapping("/quotes")
-    public ResponseEntity<List<Map<String, Object>>> getQuotes(@RequestParam String symbols) {
-        if (StringUtils.isBlank(symbols)) {
-            throw new IllegalArgumentException("symbols parameter is required");
-        }
-        List<String> symbolList = Arrays.stream(symbols.split(","))
-                .map(String::trim)
-                .filter(StringUtils::isNotBlank)
-                .toList();
-
-        if (symbolList.isEmpty()) {
-            throw new IllegalArgumentException("No valid symbols provided");
-        }
-
-        Map<String, QuotesResponse.QuoteData> quoteMap = thinkOrSwimAPIs.getQuotes(symbolList, "quote", null);
-        List<Map<String, Object>> response = new ArrayList<>();
-        for (String symbol : symbolList) {
-            QuotesResponse.QuoteData data = quoteMap.get(symbol);
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("symbol", symbol);
-            if (data != null && data.getQuote() != null) {
-                QuotesResponse.Quote q = data.getQuote();
-                entry.put("lastPrice", q.getLastPrice());
-                entry.put("netChange", q.getNetChange());
-                entry.put("netPercentChange", q.getNetPercentChange());
-            } else {
-                entry.put("lastPrice", null);
-                entry.put("netChange", null);
-                entry.put("netPercentChange", null);
-            }
-            response.add(entry);
-        }
-        return ResponseEntity.ok()
-                .header("Cache-Control", CACHE_CONTROL_NO_STORE)
-                .body(response);
-    }
-
-    /**
-     * Returns current IV Rank, IV Percentile, and historical IV statistics for a symbol.
-     *
-     * @param symbol ticker symbol
-     * @return IV metrics map or HTTP 204 when insufficient historical records exist
-     * @throws IOException if querying Supabase fails
-     */
-    @GetMapping("/iv-rank")
-    public ResponseEntity<?> getIVRank(@RequestParam String symbol) throws IOException {
-        if (ivDataRepository.isEmpty()) {
-            return ResponseEntity.status(503).body(Map.of("error", "Supabase is not configured"));
-        }
-        IVDataRepository repo = ivDataRepository.get();
-        Double ivRank = repo.getIVRank(symbol);
-        if (ivRank == null) {
-            return ResponseEntity.noContent().build();
-        }
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("symbol", symbol);
-        response.put("ivRank", Math.round(ivRank * 10.0) / 10.0);
-        response.putAll(repo.getIVStats(symbol));
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * Returns cached earnings calendar events grouped by date and cache timestamps.
-     *
-     * @return earnings calendar payload with {@code events}, {@code lastUpdated}, and job status
-     */
-    @GetMapping("/earnings-calendar")
-    public ResponseEntity<Map<String, Object>> getEarningsCalendar() {
-        EarningsCache cache = earningsRepository.getEarningsCache();
-        Map<String, List<Map<String, Object>>> eventsByDate = new TreeMap<>();
-        if (cache != null && MapUtils.isNotEmpty(cache.getCache())) {
-            Map<String, Map<String, Map<String, Object>>> dateEventsMap = new TreeMap<>();
-            cache.getCache().forEach((symbol, entry) -> {
-                if (entry.getEarnings() == null) {
-                    return;
-                }
-                for (EarningCalendar earning : entry.getEarnings()) {
-                    if (earning.getDate() == null) {
-                        continue;
-                    }
-                    String dateKey = earning.getDate().toString();
-                    String sym = StringUtils.isNotBlank(symbol) ? symbol : earning.getSymbol();
-                    if (StringUtils.isBlank(sym)) {
-                        continue;
-                    }
-                    String normalizedSym = sym.trim().toUpperCase();
-                    String canonicalSymbol = "GOOGL".equals(normalizedSym) ? "GOOG" : normalizedSym;
-
-                    Map<String, Object> event = new LinkedHashMap<>();
-                    event.put("symbol", canonicalSymbol);
-                    event.put("date", dateKey);
-                    event.put("quarter", earning.getQuarter());
-                    event.put("year", earning.getYear());
-                    event.put("hour", earning.getHour());
-                    event.put("epsEstimate", earning.getEpsEstimate());
-                    event.put("epsActual", earning.getEpsActual());
-                    event.put("revenueEstimate", earning.getRevenueEstimate());
-                    event.put("revenueActual", earning.getRevenueActual());
-                    event.put("lastFetched", entry.getLastFetched());
-
-                    Map<String, Map<String, Object>> dayMap = dateEventsMap.computeIfAbsent(dateKey, k -> new LinkedHashMap<>());
-                    dayMap.merge(canonicalSymbol, event, (existing, replacement) ->
-                            (existing.get("epsEstimate") != null || existing.get("revenueEstimate") != null)
-                                    ? existing : replacement);
-                }
-            });
-
-            dateEventsMap.forEach((dateKey, dayMap) -> {
-                List<Map<String, Object>> dayEvents = new ArrayList<>(dayMap.values());
-                dayEvents.sort(Comparator.comparing(e -> (String) e.get("symbol")));
-                eventsByDate.put(dateKey, dayEvents);
-            });
-        }
-
-        Map<String, Object> responseBody = new LinkedHashMap<>();
-        responseBody.put("events", eventsByDate);
-        responseBody.put("lastUpdated", cache != null ? cache.getLastUpdated() : null);
-        responseBody.put("refreshing", executionService.isExecutionRunning());
-        responseBody.put("currentTask", executionService.getCurrentExecutionTask());
-        return ResponseEntity.ok(responseBody);
-    }
-
-    /**
-     * Triggers an asynchronous forced refresh of earnings data across all unique symbols
-     * in predefined securities YAML files.
-     *
-     * @return refresh initiation response
-     * @throws IOException if loading static securities maps fails
-     */
-    @PostMapping("/earnings-calendar/refresh")
-    public ResponseEntity<Map<String, Object>> refreshEarningsCalendar() throws IOException {
-        ensureNotRunning();
-
-        List<String> symbols = securitiesResolver.loadSecuritiesMaps().values().stream()
-                .filter(Objects::nonNull)
-                .flatMap(Collection::stream)
-                .filter(StringUtils::isNotBlank)
-                .map(s -> s.trim().toUpperCase())
-                .distinct()
-                .toList();
-        if (CollectionUtils.isEmpty(symbols)) {
-            throw new IllegalArgumentException("No securities found in predefined YAML files");
-        }
-        submitExecution("Refreshing Earnings...", () -> {
-            try {
-                executionService.pullEarningsForSymbols(symbols, true);
-            } catch (Exception e) {
-                log.error("Earnings refresh failed", e);
-                executionService.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_EXECUTION,
-                        String.format(AlertMessages.UNEXPECTED_FAILURE_FMT, e.getMessage()));
-            }
-        });
-        return ResponseEntity.ok(Map.of(
-                "status", "started",
-                "refreshing", true,
-                "totalSymbols", symbols.size(),
-                "message", "Started refreshing earnings for " + symbols.size() + " stocks"));
     }
 
     private String resolveTaskLabel(OptionsConfig config, String fallback) {
@@ -545,11 +322,11 @@ public class StrategyExecutionController {
     }
 
     private void submitExecution(String initialTask, Runnable task) {
-        AsyncExecutionHelper.submitExecution(applicationTaskExecutor, executionService, initialTask, task);
+        AsyncExecutionHelper.submitExecution(applicationTaskExecutor, stateTracker, filterLogStore, initialTask, task);
     }
 
     private void ensureNotRunning() {
-        if (executionService.isExecutionRunning()) {
+        if (stateTracker.isExecutionRunning()) {
             throw new IllegalArgumentException("An execution is already running");
         }
     }

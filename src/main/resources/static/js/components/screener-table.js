@@ -3,9 +3,9 @@
  * Renders expandable screener result cards and sortable standard & price-drop tables.
  */
 
-import { registerModuleExports, escapeAttr, timeAgo, formatDuration, formatLargeNumber, formatMarketCap, formatCompanyName, rsiValue } from '../core/formatters.js';
+import { escapeAttr, timeAgo, formatDuration, formatLargeNumber, formatMarketCap, formatCompanyName, rsiValue } from '../core/formatters.js';
 import { registerActions, toggleCard } from '../core/dom-actions.js';
-import { renderFilterDetailsSection, attachFilterDetailsToggle, getScreenerConfigFallback } from './filter-panel.js';
+import { renderFilterDetailsSection, attachFilterDetailsToggle } from './filter-panel.js';
 import { createSortableHeaderFn } from './trade-table.js';
 import './trade-details-modal.js';
 import { renderCardActionButtons, confirmDeleteCustomScreenerResult } from './custom-cards.js';
@@ -30,7 +30,7 @@ function buildScreenerCard(result, isCustom = false) {
     CardStore.setTrades(cardId, result.results || [], isDropScreener ? 'drop' : 'screener');
 
     const isExecuteScreenerPage = !!document.getElementById('screener-type');
-    const filterConfig = result.filterConfig || result.requestParams || getScreenerConfigFallback(result);
+    const filterConfig = result.filterConfig;
     const params = filterConfig;
     const hasConfig = !!params;
     const hasId = !!(result.screenerId && !isNaN(result.screenerId));
@@ -51,7 +51,7 @@ function buildScreenerCard(result, isCustom = false) {
         deleteAction: 'confirm-delete-custom-screener',
         dataAttrs: {
             'data-result-id': result.screenerId || '',
-            'data-request-params': paramsStr,
+            'data-filter-config': paramsStr,
             'data-filter-config': paramsStr,
             'data-screener-name': screenerNameStr,
             'data-strategy-name': screenerNameStr
@@ -194,7 +194,7 @@ function buildScreenerTable(results, cardId = null) {
         }
 
         const detailStr = escapeAttr(detailLines.join('\n'));
-        const techIndicatorsAttr = escapeAttr(r.allTechnicalIndicatorsSummary || r.formattedSummary || '');
+        const techIndicatorsAttr = escapeAttr(r.allTechnicalIndicatorsSummary || '');
 
         html += `<tr class="trade-row" data-row-index="${idx}" data-details="${detailStr}" data-tech-indicators="${techIndicatorsAttr}">
             <td><strong class="${typeClass}">${r.symbol || ''}</strong></td>
@@ -263,7 +263,7 @@ function buildDropScreenerTable(results, cardId = null) {
             ...(r.marketCapB != null ? [`🏢 Mkt Cap: ${formatMarketCap(r.marketCapB)}`] : [])
         ];
         const detailStr = escapeAttr(detailLines.join('\n'));
-        const techIndicatorsAttr = escapeAttr(r.allTechnicalIndicatorsSummary || r.formattedSummary || '');
+        const techIndicatorsAttr = escapeAttr(r.allTechnicalIndicatorsSummary || '');
 
         html += `<tr class="trade-row" data-row-index="${idx}" data-details="${detailStr}" data-tech-indicators="${techIndicatorsAttr}">
             <td><strong class="text-danger">${r.symbol || ''}</strong></td>
@@ -286,14 +286,6 @@ uiHooks.buildDropScreenerTable = buildDropScreenerTable;
 registerActions({
     'confirm-delete-custom-screener': (el) => confirmDeleteCustomScreenerResult(el.dataset.resultId, el.closest('.card'))
 });
-
-const SCREENER_TABLE_EXPORTS = {
-    buildScreenerCard,
-    buildScreenerTable,
-    buildDropScreenerTable
-};
-
-registerModuleExports(SCREENER_TABLE_EXPORTS);
 
 export {
     buildScreenerCard,

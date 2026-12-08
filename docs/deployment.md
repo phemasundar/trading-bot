@@ -9,7 +9,7 @@ Resolved `java.lang.OutOfMemoryError: Java heap space` during full-universe stra
 - **Iron Condor Mathematical Wing Pre-Pruning & Candidate-First Filtering (`IronCondorStrategy`, `BrokenWingButterflyStrategy`)**: Pre-prunes Put and Call credit spreads using `OptionsStrategyFilter.getEffectiveMaxLossLimit()` before the 4-leg Cartesian loop, and evaluates candidate filters on lightweight `IronCondorCandidate` records before instantiating `IronCondor` POJOs.
 - **Selective Option Chain Deserialization (`OptionChainResponse`)**: Retained all Schwab API fields in `OptionChainResponse` and `OptionData` for developer schema visibility while annotating unused `String`, `List<OptionDeliverable>`, and primitive fields with `@JsonIgnore` to prevent Jackson from allocating ~45,000 unused heap objects per deep option chain.
 - **Bounded Filter Log Store (`FilterLogStore`)**: Replaced `CopyOnWriteArrayList` with a bounded synchronized `ArrayList` (`MAX_ENTRIES = 50,000`) to eliminate $O(N^2)$ array-copy heap churn.
-- **JVM Heap Sizing**: Configured `-Xmx3g -Xms512m -XX:+UseG1GC` in GitHub Actions workflows (`ci.yml`, `daily-iv-collection.yml`), `-Xmx2g` in `pom.xml` (`spring-boot-maven-plugin`), and `-Xmx768m` in `Dockerfile`.
+- **JVM Heap & Timezone Sizing**: Configured `-Xmx3g -Xms512m -XX:+UseG1GC` in GitHub Actions workflows (`ci.yml`, `daily-iv-collection.yml`), `-Xmx2g` in `pom.xml` (`spring-boot-maven-plugin`), and container-aware `-XX:MaxRAMPercentage=75.0 -Duser.timezone=America/Chicago` in `Dockerfile`.
 
 ## Unit Test Infrastructure & CI Coverage Resolution (2026-03-08)
 

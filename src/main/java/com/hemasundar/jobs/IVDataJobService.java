@@ -217,9 +217,9 @@ public class IVDataJobService {
             message.append("<code>").append(String.join(", ", skippedSymbols)).append("</code>\n");
         }
 
-        message.append("\n📅 Date: <code>").append(LocalDate.now()).append("</code>");
+        message.append("\n📅 Date: <code>").append(LocalDate.now(JavaUtils.APP_ZONE)).append("</code>");
         message.append("\n🕐 Time: <code>")
-                .append(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")))
+                .append(LocalTime.now(JavaUtils.APP_ZONE).format(DateTimeFormatter.ofPattern("HH:mm:ss")))
                 .append("</code>");
 
         telegramUtils.sendMessage(message.toString());

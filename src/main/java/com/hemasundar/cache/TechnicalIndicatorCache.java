@@ -1,6 +1,6 @@
 package com.hemasundar.cache;
 
-import com.hemasundar.technical.TechnicalScreener.ScreeningResult;
+import com.hemasundar.technical.ScreeningResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

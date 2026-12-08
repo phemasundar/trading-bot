@@ -55,7 +55,7 @@ public class TechnicalScreenerTest {
                 .thenReturn(null);
 
         TechnicalIndicators indicators = TechnicalIndicators.builder().build();
-        TechnicalScreener.ScreeningResult result = technicalScreener.analyzeStock("AAPL", indicators, null);
+        ScreeningResult result = technicalScreener.analyzeStock("AAPL", indicators, null);
 
         assertNull(result);
     }
@@ -68,7 +68,7 @@ public class TechnicalScreenerTest {
                 .thenReturn(response);
 
         TechnicalIndicators indicators = TechnicalIndicators.builder().build();
-        TechnicalScreener.ScreeningResult result = technicalScreener.analyzeStock("TSLA", indicators, null);
+        ScreeningResult result = technicalScreener.analyzeStock("TSLA", indicators, null);
 
         assertNull(result);
     }
@@ -87,7 +87,7 @@ public class TechnicalScreenerTest {
                 )))
                 .build();
 
-        TechnicalScreener.ScreeningResult result = technicalScreener.analyzeStock("MSFT", indicators, null);
+        ScreeningResult result = technicalScreener.analyzeStock("MSFT", indicators, null);
 
         assertNotNull(result);
         assertEquals(result.getSymbol(), "MSFT");
@@ -116,7 +116,7 @@ public class TechnicalScreenerTest {
 
         TechnicalFilterChain chain = TechnicalFilterChain.of(indicators, conditions);
 
-        List<TechnicalScreener.ScreeningResult> results = technicalScreener.screenStocks(Arrays.asList("GOOGL"), chain, null);
+        List<ScreeningResult> results = technicalScreener.screenStocks(Arrays.asList("GOOGL"), chain, null);
 
         assertNotNull(results);
         assertEquals(results.size(), 1, "Should find 1 stock as flat price meets dollar volume requirement");
@@ -143,7 +143,7 @@ public class TechnicalScreenerTest {
 
         TechnicalFilterChain chain = TechnicalFilterChain.of(indicators, conditions);
 
-        List<TechnicalScreener.ScreeningResult> results = technicalScreener.screenStocks(Arrays.asList("NVDA"), chain, null);
+        List<ScreeningResult> results = technicalScreener.screenStocks(Arrays.asList("NVDA"), chain, null);
 
         assertNotNull(results);
         assertEquals(results.size(), 0, "Should find 0 stocks as dollar volume 100K < 100M");
@@ -166,7 +166,7 @@ public class TechnicalScreenerTest {
                                 .rightVariable("50000000")
                                 .build()))
                 .build();
-        List<TechnicalScreener.ScreeningResult> results = technicalScreener.screenStocks(List.of("NVDA"), TechnicalFilterChain.of(indicators, notMet), null);
+        List<ScreeningResult> results = technicalScreener.screenStocks(List.of("NVDA"), TechnicalFilterChain.of(indicators, notMet), null);
         assertNotNull(results);
         assertEquals(results.size(), 0, "Should find 0 stocks as dollar volume 100K < 50M");
 
@@ -203,7 +203,7 @@ public class TechnicalScreenerTest {
                 .dollarVolumeFilter(DollarVolumeFilter.builder().build())
                 .build();
 
-        TechnicalScreener.ScreeningResult result = technicalScreener.analyzeStock("TEST", indicators, null);
+        ScreeningResult result = technicalScreener.analyzeStock("TEST", indicators, null);
         
         assertNotNull(result);
         assertEquals(result.getSymbol(), "TEST");
@@ -234,7 +234,7 @@ public class TechnicalScreenerTest {
                 .build();
 
         // This will call analyzeStock which builds result, then meetsAllCriteria
-        List<TechnicalScreener.ScreeningResult> results =
+        List<ScreeningResult> results =
                 technicalScreener.screenStocks(List.of("T"), TechnicalFilterChain.of(indicators, conditions), null);
         assertNotNull(results);
 
@@ -253,7 +253,7 @@ public class TechnicalScreenerTest {
 
     @Test
     public void testScreeningResultBuilderAndProperties() {
-        TechnicalScreener.ScreeningResult result = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult result = ScreeningResult.builder()
                 .symbol("AAPL")
                 .currentPrice(150.0)
                 .previousRsi(45.0)
@@ -291,7 +291,7 @@ public class TechnicalScreenerTest {
 
     @Test
     public void testScreeningResultFormattedSummary() {
-        TechnicalScreener.ScreeningResult result = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult result = ScreeningResult.builder()
                 .symbol("AAPL")
                 .currentPrice(150.0)
                 .previousRsi(45.0)
@@ -367,7 +367,7 @@ public class TechnicalScreenerTest {
                 .build();
         TechnicalFilterChain chain = TechnicalFilterChain.of(indicators, conditions);
 
-        List<TechnicalScreener.ScreeningResult> results = technicalScreener.screenStocks(
+        List<ScreeningResult> results = technicalScreener.screenStocks(
                 List.of("AAPL"), chain, null, "PCS - Short Term");
 
         assertEquals(results.size(), 1);
@@ -384,7 +384,7 @@ public class TechnicalScreenerTest {
 
     @Test
     public void testIVIndicatorValuesAndCrossVolatilityComparison() {
-        TechnicalScreener.ScreeningResult result = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult result = ScreeningResult.builder()
                 .symbol("AAPL")
                 .currentPrice(150.0)
                 .historicalVolatilityRank(45.0)
@@ -413,7 +413,7 @@ public class TechnicalScreenerTest {
 
     @Test
     public void testAnalyzeStock_TechnicalIndicatorCacheHitBranches() {
-        TechnicalScreener.ScreeningResult cached = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult cached = ScreeningResult.builder()
                 .symbol("AAPL")
                 .currentPrice(150.0)
                 .rsi(28.0)
@@ -428,7 +428,7 @@ public class TechnicalScreenerTest {
                 .build();
         technicalScreener.getTechnicalIndicatorCache().put("AAPL", cached);
 
-        TechnicalScreener.ScreeningResult stripped = technicalScreener.analyzeStock(
+        ScreeningResult stripped = technicalScreener.analyzeStock(
                 "AAPL", TechnicalIndicators.builder().build(), null);
         assertEquals(stripped.getRsi(), 0.0);
         assertFalse(stripped.isRsiOversold());
@@ -443,7 +443,7 @@ public class TechnicalScreenerTest {
                 .maFilters(Map.of(20, MovingAverageFilter.builder().period(20).build()))
                 .emaFilters(Map.of(9, ExponentialMovingAverageFilter.builder().period(9).build()))
                 .build();
-        TechnicalScreener.ScreeningResult retained = technicalScreener.analyzeStock("AAPL", selective, null);
+        ScreeningResult retained = technicalScreener.analyzeStock("AAPL", selective, null);
         assertEquals(retained.getRsi(), 28.0);
         assertEquals(retained.getBollingerLower(), 140.0);
         assertEquals(retained.getMaValues(), Map.of(20, 145.0));
@@ -480,7 +480,7 @@ public class TechnicalScreenerTest {
                         MathExpressionParser.parseExpression("PRICE >= PRICE_DROP_FROM_HIGH_20D")))
                 .build();
 
-        TechnicalScreener.ScreeningResult result = technicalScreener.analyzeStock("NVDA", indicators, conditions);
+        ScreeningResult result = technicalScreener.analyzeStock("NVDA", indicators, conditions);
         assertNotNull(result);
         assertEquals(result.getCompanyName(), "NVIDIA Corp");
         assertNotNull(result.getAtr());
@@ -534,7 +534,7 @@ public class TechnicalScreenerTest {
                 .filterExpressions(List.of(MathExpressionParser.parseExpression("MARKET_CAP_B >= 500")))
                 .build();
 
-        List<TechnicalScreener.ScreeningResult> res = technicalScreener.screenStocks(
+        List<ScreeningResult> res = technicalScreener.screenStocks(
                 List.of("BAD", "GOOD"),
                 TechnicalFilterChain.of(indicators, scaledCond),
                 fundFail,
@@ -546,7 +546,7 @@ public class TechnicalScreenerTest {
         assertTrue(entries.stream().anyMatch(e -> "BAD".equals(e.getSymbol())
                 && "Technical Data Error".equals(e.getFilterStage())));
 
-        List<TechnicalScreener.ScreeningResult> passEmpty = technicalScreener.screenStocks(
+        List<ScreeningResult> passEmpty = technicalScreener.screenStocks(
                 List.of("GOOD"),
                 TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()),
                 null,
@@ -557,7 +557,7 @@ public class TechnicalScreenerTest {
 
     @Test
     public void testFormattedSummaryAndToStringExtraBranches() {
-        TechnicalScreener.ScreeningResult res = TechnicalScreener.ScreeningResult.builder()
+        ScreeningResult res = ScreeningResult.builder()
                 .symbol("NVDA")
                 .currentPrice(130.0)
                 .emaValues(Map.of(9, 128.0))

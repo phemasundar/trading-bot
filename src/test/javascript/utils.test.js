@@ -30,7 +30,8 @@ const {
     parseSseFrames,
     openEventStream,
     initMarkedMath,
-    renderMarkdown
+    renderMarkdown,
+    API
 } = require('../../main/resources/static/app');
 
 Element.prototype.scrollIntoView = jest.fn();
@@ -244,22 +245,15 @@ describe('App Utility Functions', () => {
 
     test('pollUntilComplete polls until status.running is false and resolves', async () => {
         jest.useFakeTimers();
-        const savedGlobalApi = global.API;
-        const savedWindowApi = window.API;
-        global.API = {
-            get: jest.fn().mockResolvedValue({ running: false, alerts: [] })
-        };
-        window.API = global.API;
+        jest.spyOn(API, 'get').mockResolvedValue({ running: false, alerts: [] });
 
         const pollPromise = pollUntilComplete(20);
 
         await jest.advanceTimersByTimeAsync(20);
         await jest.advanceTimersByTimeAsync(3000);
         await pollPromise;
-        expect(global.API.get).toHaveBeenCalledWith('/api/status');
+        expect(API.get).toHaveBeenCalledWith('/api/status');
 
-        global.API = savedGlobalApi;
-        window.API = savedWindowApi;
         jest.useRealTimers();
     });
 
@@ -331,7 +325,6 @@ describe('App Utility Functions', () => {
         let idx = 0;
         const originalFetch = global.fetch;
         API._accessToken = 'jwt-token';
-        if (window.API) window.API._accessToken = 'jwt-token';
 
         global.fetch = jest.fn().mockResolvedValueOnce({
             ok: true,

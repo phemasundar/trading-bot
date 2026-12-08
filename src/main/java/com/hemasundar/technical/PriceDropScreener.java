@@ -71,7 +71,7 @@ public class PriceDropScreener {
      * @param screenerName   Optional screener name for logging to FilterLogStore
      * @return List of ScreeningResult for stocks matching the criteria
      */
-    public List<TechnicalScreener.ScreeningResult> screenPriceDrop(
+    public List<ScreeningResult> screenPriceDrop(
             List<String> symbols, List<MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback, String screenerName) {
 
         if (lookbackDays == 0) {
@@ -81,7 +81,7 @@ public class PriceDropScreener {
         }
     }
 
-    public List<TechnicalScreener.ScreeningResult> screenPriceDrop(
+    public List<ScreeningResult> screenPriceDrop(
             List<String> symbols, List<MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback) {
         return screenPriceDrop(symbols, dropRules, lookbackDays, alertCallback, null);
     }
@@ -95,10 +95,10 @@ public class PriceDropScreener {
      * @param screenerName   Optional screener name for logging to FilterLogStore
      * @return List of ScreeningResult for stocks matching the criteria
      */
-    public List<TechnicalScreener.ScreeningResult> screen52WeekHighDrop(
+    public List<ScreeningResult> screen52WeekHighDrop(
             List<String> symbols, List<MathExpression> dropRules, BiConsumer<String, String> alertCallback, String screenerName) {
 
-        List<TechnicalScreener.ScreeningResult> results = new ArrayList<>();
+        List<ScreeningResult> results = new ArrayList<>();
 
         log.debug("Screening {} symbols for 52-week high drop rules", symbols.size());
 
@@ -131,7 +131,7 @@ public class PriceDropScreener {
                     }
 
                     double dropPct = ((high52w - currentPrice) / high52w) * 100.0;
-                    TechnicalScreener.ScreeningResult result = buildResult(symbol, currentPrice, quote.getTotalVolume(),
+                    ScreeningResult result = buildResult(symbol, currentPrice, quote.getTotalVolume(),
                             dropPct, high52w, "52W_HIGH");
                     boolean passes = evaluateDropRules(dropRules, result, screenerName);
 
@@ -155,7 +155,7 @@ public class PriceDropScreener {
         return results;
     }
 
-    public List<TechnicalScreener.ScreeningResult> screen52WeekHighDrop(
+    public List<ScreeningResult> screen52WeekHighDrop(
             List<String> symbols, List<MathExpression> dropRules, BiConsumer<String, String> alertCallback) {
         return screen52WeekHighDrop(symbols, dropRules, alertCallback, null);
     }
@@ -163,10 +163,10 @@ public class PriceDropScreener {
     /**
      * Screens for intraday price drops using Quotes API netPercentChange.
      */
-    private List<TechnicalScreener.ScreeningResult> screenIntradayDrop(
+    private List<ScreeningResult> screenIntradayDrop(
             List<String> symbols, List<MathExpression> dropRules, BiConsumer<String, String> alertCallback, String screenerName) {
 
-        List<TechnicalScreener.ScreeningResult> results = new ArrayList<>();
+        List<ScreeningResult> results = new ArrayList<>();
 
         log.debug("Screening {} symbols for intraday drop rules", symbols.size());
 
@@ -193,7 +193,7 @@ public class PriceDropScreener {
 
                     // netPercentChange is negative for drops
                     double dropPct = Math.abs(percentChange);
-                    TechnicalScreener.ScreeningResult result = buildResult(symbol, currentPrice, quote.getTotalVolume(),
+                    ScreeningResult result = buildResult(symbol, currentPrice, quote.getTotalVolume(),
                             dropPct, closePrice, "INTRADAY");
                     boolean passes = evaluateDropRules(dropRules, result, screenerName);
 
@@ -219,7 +219,7 @@ public class PriceDropScreener {
     /**
      * Screens for multi-day price drops using Price History API.
      */
-    private List<TechnicalScreener.ScreeningResult> screenMultiDayDrop(
+    private List<ScreeningResult> screenMultiDayDrop(
             List<String> symbols, List<MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback, String screenerName) {
 
         log.debug("Screening {} symbols for drop rules over {} days (parallel)",
@@ -228,7 +228,7 @@ public class PriceDropScreener {
         long screenT0 = System.currentTimeMillis();
 
         // ── Parallel execution (Track B) ──
-        List<TechnicalScreener.ScreeningResult> parallelResults = schwabApiExecutor.executeParallel(
+        List<ScreeningResult> parallelResults = schwabApiExecutor.executeParallel(
                 symbols, symbol -> {
                     PriceHistoryCache.HistoricalData cachedData = priceHistoryCache.getHistoricalData(symbol, thinkOrSwimAPIs);
                     PriceHistoryResponse history = cachedData != null ? cachedData.getPriceHistory() : null;
@@ -278,7 +278,7 @@ public class PriceDropScreener {
                         dropType = lookbackDays + "D";
                     }
 
-                    TechnicalScreener.ScreeningResult result = buildResult(symbol, currentPrice, volume, dropPct,
+                    ScreeningResult result = buildResult(symbol, currentPrice, volume, dropPct,
                             referencePrice, dropType);
                     boolean passes = evaluateDropRules(dropRules, result, screenerName);
 
@@ -293,8 +293,8 @@ public class PriceDropScreener {
                 }, alertCallback);
 
         // Collect non-null results
-        List<TechnicalScreener.ScreeningResult> results = new ArrayList<>();
-        for (TechnicalScreener.ScreeningResult r : parallelResults) {
+        List<ScreeningResult> results = new ArrayList<>();
+        for (ScreeningResult r : parallelResults) {
             if (r != null)
                 results.add(r);
         }
@@ -308,7 +308,7 @@ public class PriceDropScreener {
      * math expression evaluator.
      */
     private boolean evaluateDropRules(List<MathExpression> dropRules,
-            TechnicalScreener.ScreeningResult result, String screenerName) {
+            ScreeningResult result, String screenerName) {
         if (CollectionUtils.isEmpty(dropRules)) {
             return false;
         }
@@ -327,24 +327,24 @@ public class PriceDropScreener {
     }
 
     private boolean evaluateDropRules(List<MathExpression> dropRules,
-            TechnicalScreener.ScreeningResult result) {
+            ScreeningResult result) {
         return evaluateDropRules(dropRules, result, null);
     }
 
     /**
      * Builds a ScreeningResult with drop-specific fields populated.
      */
-    private TechnicalScreener.ScreeningResult buildResult(
+    private ScreeningResult buildResult(
             String symbol, double currentPrice, long volume,
             double dropPercent, double referencePrice, String dropType) {
 
-        TechnicalScreener.ScreeningResult cachedResult = technicalIndicatorCache.get(symbol);
-        TechnicalScreener.ScreeningResult.ScreeningResultBuilder builder;
+        ScreeningResult cachedResult = technicalIndicatorCache.get(symbol);
+        ScreeningResult.ScreeningResultBuilder builder;
         
         if (cachedResult != null) {
             builder = cachedResult.toBuilder();
         } else {
-            builder = TechnicalScreener.ScreeningResult.builder();
+            builder = ScreeningResult.builder();
         }
 
         builder.symbol(symbol)
@@ -363,6 +363,8 @@ public class PriceDropScreener {
             }
         }
 
-        return builder.build();
+        ScreeningResult built = builder.build();
+        built.setAllTechnicalIndicatorsSummary(built.getFormattedSummary());
+        return built;
     }
 }

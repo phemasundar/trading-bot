@@ -1,11 +1,11 @@
 # Build artifacts (rebuilt inside Docker)
 target/
-# Vaadin dev-mode generated files (rebuilt during production build)
-frontend/generated/
 
-# Git history
+# Git & CI/agent metadata
 .git/
 .gitignore
+.github/
+.agents/
 
 # IDE files
 .idea/
@@ -24,14 +24,18 @@ application-secret.properties
 .env
 .env.*
 
-# Documentation (not needed at runtime)
+# Documentation & scripts (not needed at runtime)
 *.md
 docs/
-stitch/
+scripts/
 
-# Node / npm
+# Node / npm & frontend build/test config
 node_modules/
+package.json
 package-lock.json
+jest.config.js
+babel.config.js
+playwright.config.js
 
 # Test files (not needed in Docker)
 src/test/

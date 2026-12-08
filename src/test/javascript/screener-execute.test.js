@@ -1,3 +1,4 @@
+const executionStream = require('../../main/resources/static/js/core/execution-stream');
 const {
     SCREENER_TYPE_META,
     initScreenerDashboard,
@@ -14,11 +15,16 @@ const {
     reexecuteAllCustomScreeners,
     executeCustomScreener,
     getTechnicalFiltersFromDOM,
+    getCustomScreenerPayload,
+    addConditionRow,
+    MA_VARIABLES,
+    confirmDeleteCustomScreenerResult,
     loadCustomScreenerResults,
     checkCustomScreenerExecutionStatus,
     setCustomScreenerBusy,
     promptDeleteCustomScreenerResult,
     deleteCustomScreenerResult,
+    appState,
     API,
     showToast,
     escapeAttr
@@ -30,7 +36,7 @@ describe('Technical Screener Execution Tests', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
         jest.restoreAllMocks();
-        window.appConfig = null;
+        appState.appConfig = null;
         global.fetch = jest.fn().mockResolvedValue({
             ok: true,
             json: () => Promise.resolve({ supabaseUrl: 'http://localhost', supabaseAnonKey: 'key' })
@@ -135,7 +141,7 @@ describe('Technical Screener Execution Tests', () => {
             <input id="sc-hvPeriod">
             <input id="sc-hvRules">
         `;
-        window.appConfig = {
+        appState.appConfig = {
             technicalScreeners: [{
                 screenerType: 'RSI_BB_BULLISH_CROSSOVER',
                 alias: 'RSI Bull',
@@ -151,7 +157,7 @@ describe('Technical Screener Execution Tests', () => {
         await renderScreenerTemplates('RSI_BB_BULLISH_CROSSOVER');
         expect(document.getElementById('screener-templates').innerHTML).toContain('RSI Bull');
 
-        const screenerData = JSON.stringify(window.appConfig.technicalScreeners[0]);
+        const screenerData = JSON.stringify(appState.appConfig.technicalScreeners[0]);
         loadScreenerTemplateParams(escapeAttr(screenerData));
         expect(document.getElementById('screener-alias-input').value).toContain('RSI Bull (Custom)');
     });
@@ -228,7 +234,7 @@ describe('Technical Screener Execution Tests', () => {
             <div id="sc-lookbackDays-group" style="display:none"></div>
             <div id="screener-templates"></div>
         `;
-        window.FILTER_DESCRIPTIONS = { PRICE_DROP: 'Drop filter desc' };
+        appState.filterDescriptions = { PRICE_DROP: 'Drop filter desc' };
         onScreenerTypeChange();
 
         const btn = document.getElementById('screener-type-info-btn');
@@ -281,7 +287,7 @@ describe('Technical Screener Execution Tests', () => {
             securities: 'AAPL, MSFT',
             technicalFilters: {}
         };
-        btn.dataset.requestParams = JSON.stringify(params);
+        btn.dataset.filterConfig = JSON.stringify(params);
         btn.dataset.screenerName = 'Drop Test';
 
         API.post = jest.fn().mockResolvedValue({ message: 'Execution started' });
@@ -320,7 +326,7 @@ describe('Technical Screener Execution Tests', () => {
             <div id="screener-custom-progress" style="display: none;"></div>
         `;
         const btn = document.createElement('button');
-        btn.dataset.requestParams = JSON.stringify({ screenerType: '' });
+        btn.dataset.filterConfig = JSON.stringify({ screenerType: '' });
         btn.innerHTML = '▶ Execute';
 
         await reexecuteCustomScreener(btn, '123');
@@ -336,7 +342,7 @@ describe('Technical Screener Execution Tests', () => {
             <input id="screener-securities-input">
         `;
         const btn = document.createElement('button');
-        btn.dataset.requestParams = JSON.stringify({
+        btn.dataset.filterConfig = JSON.stringify({
             screenerType: 'PRICE_DROP',
             alias: 'Drop Re-run',
             securitiesFile: 'sp500.txt',
@@ -365,13 +371,13 @@ describe('Technical Screener Execution Tests', () => {
                     {
                         screenerId: '100',
                         screenerName: 'Screener 100',
-                        requestParams: { screenerType: 'PRICE_DROP' },
+                        filterConfig: { screenerType: 'PRICE_DROP' },
                         results: [{ symbol: 'AAPL' }]
                     },
                     {
                         screenerId: '200',
                         screenerName: 'Screener 200',
-                        requestParams: { screenerType: 'PRICE_DROP' },
+                        filterConfig: { screenerType: 'PRICE_DROP' },
                         results: [{ symbol: 'MSFT' }]
                     }
                 ]);
@@ -395,8 +401,8 @@ describe('Technical Screener Execution Tests', () => {
         `;
 
         API.get = jest.fn().mockResolvedValueOnce([
-            { screenerId: 'sc-1', screenerName: 'Screener 1', requestParams: { screenerType: 'PRICE_DROP' }, results: [] },
-            { screenerId: 'sc-2', screenerName: 'Screener 2', requestParams: { screenerType: 'BOLLINGER_BAND' }, results: [] }
+            { screenerId: 'sc-1', screenerName: 'Screener 1', filterConfig: { screenerType: 'PRICE_DROP' }, results: [] },
+            { screenerId: 'sc-2', screenerName: 'Screener 2', filterConfig: { screenerType: 'BOLLINGER_BAND' }, results: [] }
         ]);
 
         await loadCustomScreenerResults();
@@ -424,11 +430,11 @@ describe('Technical Screener Execution Tests', () => {
         `;
 
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Screener execution started' });
-        window.pollUntilComplete = jest.fn().mockResolvedValueOnce({ running: false });
+        const pollSpy = jest.spyOn(executionStream, 'pollUntilComplete').mockResolvedValueOnce({ running: false });
 
         const started = await executeCustomScreener('123', true);
         expect(started).toBe(true);
-        expect(window.pollUntilComplete).toHaveBeenCalled();
+        expect(pollSpy).toHaveBeenCalled();
         expect(API.post).toHaveBeenCalledWith('/api/execute/custom-screener', expect.objectContaining({
             customResultId: 123
         }));
@@ -440,7 +446,7 @@ describe('Technical Screener Execution Tests', () => {
             <div id="screener-custom-results">
                 <div class="card">
                     <button class="btn btn-sm btn-ghost" 
-                        data-request-params="{&quot;screenerType&quot;:&quot;PRICE_DROP&quot;,&quot;alias&quot;:&quot;Drop 1&quot;,&quot;securities&quot;:&quot;AAPL&quot;}"
+                        data-filter-config="{&quot;screenerType&quot;:&quot;PRICE_DROP&quot;,&quot;alias&quot;:&quot;Drop 1&quot;,&quot;securities&quot;:&quot;AAPL&quot;}"
                         data-screener-name="Drop 1"
                         data-action="reexecute-custom-screener" data-result-id="201">▶ Execute</button>
                 </div>
@@ -457,7 +463,7 @@ describe('Technical Screener Execution Tests', () => {
             return Promise.resolve({});
         });
         API.post = jest.fn().mockResolvedValue({ message: 'Execution started' });
-        window.pollUntilComplete = jest.fn().mockResolvedValue({ running: false });
+        jest.spyOn(executionStream, 'pollUntilComplete').mockResolvedValue({ running: false });
 
         await reexecuteAllCustomScreeners();
 
@@ -509,7 +515,7 @@ describe('Technical Screener Execution Tests', () => {
             return Promise.resolve({});
         });
 
-        window.startPolling = jest.fn((cb) => {
+        const startPollingSpy = jest.spyOn(executionStream, 'startPolling').mockImplementation((cb) => {
             cb(); // trigger completion callback
         });
 
@@ -518,7 +524,7 @@ describe('Technical Screener Execution Tests', () => {
         const execAllBtn = document.getElementById('execute-all-screener-btn');
         expect(execAllBtn.disabled).toBe(false);
         expect(execAllBtn.innerHTML).toBe('▶ Execute All');
-        expect(window.startPolling).toHaveBeenCalled();
+        expect(startPollingSpy).toHaveBeenCalled();
     });
 
     test('onScreenerTypeChange covers BELOW_200_DAY_SMA, HIGH_52W_DROP, RSI_BB_BULLISH_CROSSOVER, and blank type', async () => {
@@ -572,7 +578,7 @@ describe('Technical Screener Execution Tests', () => {
 
         document.getElementById('screener-securities-input').value = 'AAPL';
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Started' });
-        window.pollUntilComplete = jest.fn().mockResolvedValueOnce({ running: false });
+        jest.spyOn(executionStream, 'pollUntilComplete').mockResolvedValueOnce({ running: false });
         expect(await executeCustomScreener(null, true)).toBe(true);
 
         API.post = jest.fn().mockRejectedValueOnce(new Error('Exec failed'));
@@ -581,8 +587,7 @@ describe('Technical Screener Execution Tests', () => {
         API.post = jest.fn().mockRejectedValueOnce(new Error('Exec failed 2'));
         expect(await executeCustomScreener(null, false)).toBe(false);
 
-        const savedSP = window.startPolling;
-        window.startPolling = jest.fn(cb => cb());
+        const startPollingSpy = jest.spyOn(executionStream, 'startPolling').mockImplementation(cb => cb());
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Single started' });
         API.get = jest.fn().mockResolvedValueOnce([]);
         expect(await executeCustomScreener(null, false)).toBe(true);
@@ -598,7 +603,7 @@ describe('Technical Screener Execution Tests', () => {
             .mockResolvedValueOnce({ running: true, alerts: [{ severity: 'ERROR', source: 'Bot', message: 'Alert' }], startTimeMs: Date.now() })
             .mockResolvedValueOnce([]);
         await checkScreenerExecutionStatus();
-        expect(window.startPolling).toHaveBeenCalled();
+        expect(startPollingSpy).toHaveBeenCalled();
 
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Started' }).mockRejectedValueOnce(new Error('Batch fail'));
         API.get = jest.fn().mockResolvedValueOnce([]);
@@ -608,7 +613,7 @@ describe('Technical Screener Execution Tests', () => {
 
         // template delegation click & invalid json catches
         document.body.innerHTML = `<div id="screener-templates"></div><input id="screener-alias-input">`;
-        window.appConfig = { technicalScreeners: [{ screenerType: 'PRICE_DROP', alias: 'Drop', enabled: true, securitiesFile: 'top100', technicalFilters: {} }] };
+        appState.appConfig = { technicalScreeners: [{ screenerType: 'PRICE_DROP', alias: 'Drop', enabled: true, securitiesFile: 'top100', technicalFilters: {} }] };
         await renderScreenerTemplates('PRICE_DROP');
         document.querySelector('[data-template-idx="0"]').click();
         expect(document.getElementById('screener-alias-input').value).toContain('Drop (Custom)');
@@ -616,6 +621,5 @@ describe('Technical Screener Execution Tests', () => {
         loadScreenerTemplateParams('{invalid-json');
         loadScreenerFiltersFromResult('{invalid-json');
         loadScreenerFiltersFromResult(encodeURIComponent(JSON.stringify({ screenerType: 'VOLATILITY', alias: 'Vol' })));
-        window.startPolling = savedSP;
     });
 });

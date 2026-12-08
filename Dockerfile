@@ -27,10 +27,11 @@ COPY --from=builder /build/target/trading-bot-1.0-SNAPSHOT.jar app.jar
 ENV SERVER_PORT=8080
 EXPOSE 8080
 
-# Memory-friendly JVM flags suitable for Cloud Run 512Mi containers
+# Memory-friendly JVM flags and America/Chicago timezone for Cloud Run 1Gi containers
 ENTRYPOINT ["java", \
-  "-Xmx400m", \
+  "-XX:MaxRAMPercentage=75.0", \
   "-Xms128m", \
   "-XX:+UseContainerSupport", \
+  "-Duser.timezone=America/Chicago", \
   "-Dspring.profiles.active=production", \
   "-jar", "app.jar"]

@@ -23,6 +23,7 @@ const appState = {
     tradeStrategyTypeMap: {},
     strategyColumnsConfig: null,
     activeDashboardFilters: {},
+    filterDescriptions: {},
     learningStrategies: [],
     learningGreeks: []
 };
@@ -98,48 +99,9 @@ function resetAppState() {
     appState.tradeStrategyTypeMap = {};
     appState.strategyColumnsConfig = null;
     appState.activeDashboardFilters = {};
+    appState.filterDescriptions = {};
     appState.learningStrategies = [];
     appState.learningGreeks = [];
 }
 
-const WINDOW_STATE_KEY_MAP = {
-    appConfig: 'appConfig',
-    _userRole: 'userRole',
-    _allowedPages: 'allowedPages',
-    cancellationRequested: 'cancellationRequested',
-    currentExecutionTaskName: 'currentExecutionTaskName',
-    logSortColumn: 'logSortColumn',
-    logSortAsc: 'logSortAsc',
-    tableSortState: 'tableSortState',
-    tradeDataMap: 'tradeDataMap',
-    tradeStrategyIdMap: 'tradeStrategyIdMap',
-    tradeStrategyTypeMap: 'tradeStrategyTypeMap',
-    strategyColumnsConfig: 'strategyColumnsConfig',
-    activeDashboardFilters: 'activeDashboardFilters',
-    _learningStrategies: 'learningStrategies',
-    _learningGreeks: 'learningGreeks'
-};
-
-/**
- * Proxies legacy `window.*` state keys onto `appState` strictly inside Node/Jest test environments.
- */
-function bindTestStateGlobals() {
-    if (!isNodeTestEnv() || typeof window === 'undefined') return;
-    for (const [winKey, stateKey] of Object.entries(WINDOW_STATE_KEY_MAP)) {
-        const desc = Object.getOwnPropertyDescriptor(window, winKey);
-        if (desc && desc.get) continue;
-        if (winKey in window && window[winKey] !== undefined) {
-            appState[stateKey] = window[winKey];
-        }
-        Object.defineProperty(window, winKey, {
-            configurable: true,
-            enumerable: true,
-            get() { return appState[stateKey]; },
-            set(val) { appState[stateKey] = val; }
-        });
-    }
-}
-
-bindTestStateGlobals();
-
-export { isNodeTestEnv, appState, uiHooks, CardStore, bindTestStateGlobals, resetAppState };
+export { isNodeTestEnv, appState, uiHooks, CardStore, resetAppState };
