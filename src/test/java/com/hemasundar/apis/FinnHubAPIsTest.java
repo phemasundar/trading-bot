@@ -120,6 +120,28 @@ public class FinnHubAPIsTest {
     }
 
     @Test
+    public void testGetEarningsByTicker_NormalizesSlashToDot() {
+        when(mockEarningsRepository.getEarningsFromCache(eq("BF.B"), any())).thenReturn(null);
+
+        LocalDate futureDate = LocalDate.now(JavaUtils.APP_ZONE).plusDays(5);
+        LocalDate expectedFromDate = LocalDate.now(JavaUtils.APP_ZONE).minusDays(FinnHubAPIs.EARNINGS_LOOKBACK_DAYS);
+        mockServer.expect(requestTo(containsString("/calendar/earnings")))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(queryParam("symbol", "BF.B"))
+                .andRespond(withSuccess(
+                        "{\"earningsCalendar\": [{\"symbol\": \"BF.B\", \"date\": \"" + futureDate + "\"}]}",
+                        MediaType.APPLICATION_JSON));
+
+        EarningsCalendarResponse response = apis.getEarningsByTicker("BF/B", LocalDate.now(JavaUtils.APP_ZONE).plusDays(10));
+
+        assertNotNull(response);
+        assertEquals(response.getEarningsCalendar().size(), 1);
+        assertEquals(response.getEarningsCalendar().get(0).getSymbol(), "BF.B");
+        verify(mockEarningsRepository, times(1)).updateCache(eq("BF.B"), eq(expectedFromDate), any());
+        mockServer.verify();
+    }
+
+    @Test
     public void testGetEarningsByTicker_400ReturnsEmpty() {
         when(mockEarningsRepository.getEarningsFromCache(anyString(), any())).thenReturn(null);
         mockServer.expect(requestTo(containsString("/calendar/earnings")))

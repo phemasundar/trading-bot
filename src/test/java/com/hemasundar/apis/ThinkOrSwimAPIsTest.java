@@ -96,6 +96,48 @@ public class ThinkOrSwimAPIsTest {
     }
 
     @Test
+    public void testDotSymbolTranslatedToSchwabSlashAndNormalizedBack() {
+        // Single quote encodes '/' as '%2F' in the path segment and normalizes response symbol back to '.'
+        mockServer.expect(requestTo(containsString("/BF%2FB/quotes")))
+                .andRespond(withSuccess("{\"BF/B\": {\"symbol\": \"BF/B\", \"assetMainType\": \"EQUITY\", \"realtime\": true, \"ssid\": 12345}}", MediaType.APPLICATION_JSON));
+        QuotesResponse.QuoteData single = apis.getQuote("BF.B");
+        assertNotNull(single);
+        assertEquals(single.getSymbol(), "BF.B");
+        mockServer.verify();
+
+        // Batch quotes sends slash symbols and normalizes map keys and payload symbols back to '.'
+        mockServer.reset();
+        mockServer.expect(requestTo(containsString("/quotes")))
+                .andExpect(queryParam("symbols", "BRK/B,BF/B"))
+                .andRespond(withSuccess("{\"BRK/B\": {\"symbol\": \"BRK/B\", \"assetMainType\": \"EQUITY\"}, \"BF/B\": {\"symbol\": \"BF/B\", \"assetMainType\": \"EQUITY\"}}", MediaType.APPLICATION_JSON));
+        Map<String, QuotesResponse.QuoteData> quotes = apis.getQuotes(List.of("BRK.B", "BF/B"));
+        assertTrue(quotes.containsKey("BRK.B"));
+        assertTrue(quotes.containsKey("BF.B"));
+        assertEquals(quotes.get("BRK.B").getSymbol(), "BRK.B");
+        mockServer.verify();
+
+        // Price history sends encoded slash symbol and normalizes returned symbol back to '.'
+        mockServer.reset();
+        mockServer.expect(requestTo(containsString("/pricehistory")))
+                .andExpect(requestTo(containsString("symbol=BF%2FB")))
+                .andRespond(withSuccess("{\"candles\": [], \"symbol\": \"BF/B\", \"empty\": false}", MediaType.APPLICATION_JSON));
+        PriceHistoryResponse history = apis.getYearlyPriceHistory("BF.B", 1);
+        assertNotNull(history);
+        assertEquals(history.getSymbol(), "BF.B");
+        mockServer.verify();
+
+        // Option chain sends encoded slash symbol and normalizes returned symbol back to '.'
+        mockServer.reset();
+        mockServer.expect(requestTo(containsString("/chains")))
+                .andExpect(requestTo(containsString("symbol=BRK%2FB")))
+                .andRespond(withSuccess("{\"symbol\": \"BRK/B\", \"underlyingPrice\": 500.0}", MediaType.APPLICATION_JSON));
+        OptionChainResponse chain = apis.getOptionChain("BRK.B");
+        assertNotNull(chain);
+        assertEquals(chain.getSymbol(), "BRK.B");
+        mockServer.verify();
+    }
+
+    @Test
     public void testGetQuote_Single_400Error() {
         mockServer.expect(requestTo(containsString("/INVALID/quotes")))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("{\"error\": \"Invalid symbol\"}"));

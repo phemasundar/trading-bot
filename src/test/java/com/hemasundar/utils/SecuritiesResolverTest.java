@@ -159,6 +159,27 @@ public class SecuritiesResolverTest {
     }
 
     @Test
+    public void testNormalizeSymbol() {
+        assertNull(SecuritiesResolver.normalizeSymbol(null));
+        assertEquals(SecuritiesResolver.normalizeSymbol("BF/B"), "BF.B");
+        assertEquals(SecuritiesResolver.normalizeSymbol(" brk/b "), "BRK.B");
+        assertEquals(SecuritiesResolver.normalizeSymbol("BRK.B"), "BRK.B");
+        assertEquals(SecuritiesResolver.normalizeSymbol("aapl"), "AAPL");
+    }
+
+    @Test
+    public void testResolveSymbols_NormalizesSlashToDot() {
+        WikipediaSecuritiesFetcher mockWiki = mock(WikipediaSecuritiesFetcher.class);
+        when(mockWiki.fetch("SPY")).thenReturn(List.of("BF/B", "AAPL"));
+
+        Map<String, List<String>> staticMap = Map.of("top100", List.of("BRK/B", "BF.B"));
+        SecuritiesResolver withWiki = new SecuritiesResolver(mockWiki);
+
+        List<String> resolved = withWiki.resolveTargetSymbols("top100, SPY", " brk/b , bf/b ", staticMap, null);
+        assertEquals(resolved, List.of("BRK.B", "BF.B", "AAPL"));
+    }
+
+    @Test
     public void testLoadSecuritiesGroups_DiscoversClasspathYamlFiles() throws IOException {
         when(JavaUtils.convertYamlToPojo(anyString(), eq(Securities.class))).thenCallRealMethod();
         List<SecuritiesGroupDto> groups = resolver.loadSecuritiesGroups();

@@ -92,6 +92,20 @@ public class SecuritiesResolver {
     }
 
     /**
+     * Normalizes a ticker symbol by trimming whitespace, converting to uppercase,
+     * and replacing any slash ({@code /}) with a dot ({@code .}) (e.g., {@code BRK/B} → {@code BRK.B}).
+     *
+     * @param symbol raw ticker symbol
+     * @return normalized ticker symbol, or {@code null} if {@code symbol} is {@code null}
+     */
+    public static String normalizeSymbol(String symbol) {
+        if (symbol == null) {
+            return null;
+        }
+        return symbol.trim().toUpperCase().replace('/', '.');
+    }
+
+    /**
      * Stateless helper that resolves a combined, deduplicated list of uppercase target
      * stock symbols from comma-separated file keys, lazy {@code SPY}/{@code QQQ} Wikipedia
      * lookups, and inline ticker symbols.
@@ -122,13 +136,19 @@ public class SecuritiesResolver {
                     fileSymbols = resolvedMap.get(key.toLowerCase());
                 }
                 if (fileSymbols != null) {
-                    uniqueSecurities.addAll(fileSymbols);
+                    fileSymbols.stream()
+                            .filter(StringUtils::isNotBlank)
+                            .map(SecuritiesResolver::normalizeSymbol)
+                            .forEach(uniqueSecurities::add);
                     if (fileSymbols.isEmpty()) {
                         log.warn("Securities key '{}' is present in the map but empty", key);
                     }
                 } else if (fetcher != null && (key.equalsIgnoreCase("SPY") || key.equalsIgnoreCase("QQQ"))) {
                     log.debug("Lazily fetching dynamic securities for keyword '{}' from Wikipedia", key);
-                    uniqueSecurities.addAll(fetcher.fetch(key.toUpperCase()));
+                    fetcher.fetch(key.toUpperCase()).stream()
+                            .filter(StringUtils::isNotBlank)
+                            .map(SecuritiesResolver::normalizeSymbol)
+                            .forEach(uniqueSecurities::add);
                 } else {
                     log.warn("Securities key '{}' not found in static map. Available: {}", key, resolvedMap.keySet());
                 }
@@ -137,9 +157,8 @@ public class SecuritiesResolver {
 
         if (StringUtils.isNotBlank(inlineSecurities)) {
             Arrays.stream(inlineSecurities.split(","))
-                    .map(String::trim)
+                    .map(SecuritiesResolver::normalizeSymbol)
                     .filter(StringUtils::isNotBlank)
-                    .map(String::toUpperCase)
                     .forEach(uniqueSecurities::add);
         }
 
@@ -187,8 +206,7 @@ public class SecuritiesResolver {
 
                 List<String> symbols = rawSymbols.stream()
                         .filter(StringUtils::isNotBlank)
-                        .map(String::trim)
-                        .map(String::toUpperCase)
+                        .map(SecuritiesResolver::normalizeSymbol)
                         .distinct()
                         .collect(Collectors.toList());
 
@@ -270,7 +288,15 @@ public class SecuritiesResolver {
     private List<String> loadSecurities(String resourcePath) throws IOException {
         String yaml = FilePaths.readResource(resourcePath);
         Securities securities = JavaUtils.convertYamlToPojo(yaml, Securities.class);
-        log.debug("Loading securities from: {} - Found {} symbols", resourcePath, securities.securities().size());
-        return securities.securities();
+        List<String> rawSymbols = securities != null && securities.securities() != null
+                ? securities.securities()
+                : Collections.emptyList();
+        List<String> normalized = rawSymbols.stream()
+                .filter(StringUtils::isNotBlank)
+                .map(SecuritiesResolver::normalizeSymbol)
+                .distinct()
+                .collect(Collectors.toList());
+        log.debug("Loading securities from: {} - Found {} symbols", resourcePath, normalized.size());
+        return normalized;
     }
 }

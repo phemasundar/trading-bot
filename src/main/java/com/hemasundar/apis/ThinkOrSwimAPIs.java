@@ -9,6 +9,7 @@ import com.hemasundar.utils.ApiErrorHandler;
 import com.hemasundar.utils.BaseURLs;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SchwabApiExecutor;
+import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TokenProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -23,6 +24,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -73,13 +75,16 @@ public class ThinkOrSwimAPIs {
      * @param symbols    ticker symbols to query
      * @param fields     optional fields filter
      * @param indicative optional indicative quotes flag
-     * @return map of symbol to quote payload
+     * @return map of canonical symbol (e.g. {@code BRK.B}) to quote payload
      */
     public Map<String, QuotesResponse.QuoteData> getQuotes(
             List<String> symbols, String fields, Boolean indicative) {
+        List<String> schwabSymbols = symbols.stream()
+                .map(ThinkOrSwimAPIs::toSchwabSymbol)
+                .toList();
         return schwabApiExecutor.executeWithRetry("Quotes API", () -> {
             UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(BaseURLs.SCHWAB_BASE_URL + "/quotes")
-                    .queryParam("symbols", String.join(",", symbols));
+                    .queryParam("symbols", String.join(",", schwabSymbols));
             if (StringUtils.isNotBlank(fields)) {
                 builder.queryParam("fields", fields);
             }
@@ -93,7 +98,16 @@ public class ThinkOrSwimAPIs {
             if (statusCode != 200) {
                 throw new RuntimeException("Quotes API failed: " + statusCode + " - " + body);
             }
-            return JavaUtils.convertJsonToMap(body, QuotesResponse.QuoteData.class);
+            Map<String, QuotesResponse.QuoteData> rawMap = JavaUtils.convertJsonToMap(body, QuotesResponse.QuoteData.class);
+            Map<String, QuotesResponse.QuoteData> normalizedMap = new LinkedHashMap<>();
+            rawMap.forEach((key, value) -> {
+                String canonicalKey = SecuritiesResolver.normalizeSymbol(key);
+                if (value != null && StringUtils.isNotBlank(value.getSymbol())) {
+                    value.setSymbol(SecuritiesResolver.normalizeSymbol(value.getSymbol()));
+                }
+                normalizedMap.put(canonicalKey, value);
+            });
+            return normalizedMap;
         });
     }
 
@@ -115,26 +129,32 @@ public class ThinkOrSwimAPIs {
      * @return {@link QuotesResponse.QuoteData} or {@code null} on 400/404
      */
     public QuotesResponse.QuoteData getQuote(String symbol, String fields) {
-        return schwabApiExecutor.executeWithRetry(symbol, () -> {
+        String canonicalSymbol = SecuritiesResolver.normalizeSymbol(symbol);
+        String schwabSymbol = toSchwabSymbol(symbol);
+        return schwabApiExecutor.executeWithRetry(canonicalSymbol, () -> {
             UriComponentsBuilder builder = UriComponentsBuilder
                     .fromHttpUrl(BaseURLs.SCHWAB_BASE_URL + "/{symbol}/quotes");
             if (fields != null) {
                 builder.queryParam("fields", fields);
             }
-            URI uri = builder.buildAndExpand(symbol).encode().toUri();
+            URI uri = builder.encode().buildAndExpand(schwabSymbol).toUri();
 
             ResponseEntity<String> response = executeGet(uri);
             String body = StringUtils.defaultString(response.getBody());
             int statusCode = response.getStatusCode().value();
             if (statusCode != 200) {
                 if (statusCode == 400 || statusCode == 404) {
-                    apiErrorHandler.handle400Error("Quote API", symbol, body);
+                    apiErrorHandler.handle400Error("Quote API", canonicalSymbol, body);
                     return null;
                 }
-                throw new RuntimeException("Quote API failed for " + symbol + ": " + statusCode + " - " + body);
+                throw new RuntimeException("Quote API failed for " + canonicalSymbol + ": " + statusCode + " - " + body);
             }
             Map<String, QuotesResponse.QuoteData> result = JavaUtils.convertJsonToMap(body, QuotesResponse.QuoteData.class);
-            return result.get(symbol);
+            QuotesResponse.QuoteData data = result.getOrDefault(schwabSymbol, result.get(canonicalSymbol));
+            if (data != null && StringUtils.isNotBlank(data.getSymbol())) {
+                data.setSymbol(canonicalSymbol);
+            }
+            return data;
         });
     }
 
@@ -160,28 +180,29 @@ public class ThinkOrSwimAPIs {
      * @return sanitized {@link OptionChainResponse}
      */
     public OptionChainResponse getOptionChain(String symbol) {
+        String normalizedSymbol = SecuritiesResolver.normalizeSymbol(symbol);
         try {
-            OptionChainResponse response = fetchChain(symbol, "ALL", null);
+            OptionChainResponse response = fetchChain(normalizedSymbol, "ALL", null);
             if (response != null) {
                 response.removeInvalidOptions();
-                log.debug("[{}] Current Market Price: {}", symbol, response.getUnderlyingPrice());
+                log.debug("[{}] Current Market Price: {}", normalizedSymbol, response.getUnderlyingPrice());
             }
             return response;
         } catch (BodyBufferOverflowException e) {
-            log.warn("Option Chain API failed for {} with 502 (ALL). Splitting request into CALL and PUT to avoid data loss...", symbol);
+            log.warn("Option Chain API failed for {} with 502 (ALL). Splitting request into CALL and PUT to avoid data loss...", normalizedSymbol);
             try {
-                OptionChainResponse callChain = fetchChain(symbol, "CALL", null);
-                OptionChainResponse putChain = fetchChain(symbol, "PUT", null);
+                OptionChainResponse callChain = fetchChain(normalizedSymbol, "CALL", null);
+                OptionChainResponse putChain = fetchChain(normalizedSymbol, "PUT", null);
 
                 if (callChain != null && putChain != null) {
                     callChain.setPutExpDateMap(putChain.getPutExpDateMap());
                     callChain.removeInvalidOptions();
-                    log.debug("[{}] Current Market Price: {}", symbol, callChain.getUnderlyingPrice());
+                    log.debug("[{}] Current Market Price: {}", normalizedSymbol, callChain.getUnderlyingPrice());
                 }
                 return callChain;
             } catch (BodyBufferOverflowException e2) {
-                log.warn("Option Chain API failed for {} with 502 even when split. Falling back to strikeCount reduction...", symbol);
-                return fetchWithStrikeCountFallback(symbol);
+                log.warn("Option Chain API failed for {} with 502 even when split. Falling back to strikeCount reduction...", normalizedSymbol);
+                return fetchWithStrikeCountFallback(normalizedSymbol);
             }
         }
     }
@@ -209,20 +230,25 @@ public class ThinkOrSwimAPIs {
 
     private OptionChainResponse fetchChain(
             String symbol, String contractType, Integer strikeCount) throws BodyBufferOverflowException {
+        String schwabSymbol = toSchwabSymbol(symbol);
         UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(BaseURLs.SCHWAB_BASE_URL + "/chains")
-                .queryParam("symbol", symbol)
+                .queryParam("symbol", "{symbol}")
                 .queryParam("strategy", "SINGLE")
                 .queryParam("contractType", contractType);
         if (strikeCount != null) {
             builder.queryParam("strikeCount", strikeCount);
         }
 
-        ResponseEntity<String> response = executeGet(builder.build().encode().toUri());
+        ResponseEntity<String> response = executeGet(builder.encode().buildAndExpand(schwabSymbol).toUri());
         int statusCode = response.getStatusCode().value();
         String body = StringUtils.defaultString(response.getBody());
 
         if (statusCode == 200) {
-            return JavaUtils.convertJsonToPojo(body, OptionChainResponse.class);
+            OptionChainResponse chain = JavaUtils.convertJsonToPojo(body, OptionChainResponse.class);
+            if (chain != null && StringUtils.isNotBlank(chain.getSymbol())) {
+                chain.setSymbol(SecuritiesResolver.normalizeSymbol(chain.getSymbol()));
+            }
+            return chain;
         }
         if (statusCode == 502 && body.contains("Body buffer overflow")) {
             throw new BodyBufferOverflowException();
@@ -241,10 +267,12 @@ public class ThinkOrSwimAPIs {
      * @return {@link ExpirationChainResponse} or {@code null} on 400
      */
     public ExpirationChainResponse getExpirationChain(String symbol) {
+        String canonicalSymbol = SecuritiesResolver.normalizeSymbol(symbol);
+        String schwabSymbol = toSchwabSymbol(symbol);
         URI uri = UriComponentsBuilder.fromHttpUrl(BaseURLs.SCHWAB_BASE_URL + "/expirationchain")
-                .queryParam("symbol", symbol)
-                .build()
+                .queryParam("symbol", "{symbol}")
                 .encode()
+                .buildAndExpand(schwabSymbol)
                 .toUri();
 
         ResponseEntity<String> response = executeGet(uri);
@@ -253,10 +281,10 @@ public class ThinkOrSwimAPIs {
 
         if (statusCode != 200) {
             if (statusCode == 400) {
-                apiErrorHandler.handle400Error("Expiration Chain API", symbol, body);
+                apiErrorHandler.handle400Error("Expiration Chain API", canonicalSymbol, body);
                 return null;
             }
-            throw new RuntimeException("Expiration Chain API failed for " + symbol + ": " + statusCode + " - " + body);
+            throw new RuntimeException("Expiration Chain API failed for " + canonicalSymbol + ": " + statusCode + " - " + body);
         }
         return JavaUtils.convertJsonToPojo(body, ExpirationChainResponse.class);
     }
@@ -275,9 +303,11 @@ public class ThinkOrSwimAPIs {
             boolean needExtendedHoursData,
             boolean needPreviousClose) {
 
-        return schwabApiExecutor.executeWithRetry("Price History API - " + symbol, () -> {
+        String canonicalSymbol = SecuritiesResolver.normalizeSymbol(symbol);
+        String schwabSymbol = toSchwabSymbol(symbol);
+        return schwabApiExecutor.executeWithRetry("Price History API - " + canonicalSymbol, () -> {
             UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(BaseURLs.SCHWAB_BASE_URL + "/pricehistory")
-                    .queryParam("symbol", symbol)
+                    .queryParam("symbol", "{symbol}")
                     .queryParam("periodType", periodType)
                     .queryParam("period", period)
                     .queryParam("frequencyType", frequencyType)
@@ -291,17 +321,21 @@ public class ThinkOrSwimAPIs {
                 builder.queryParam("endDate", endDate);
             }
 
-            ResponseEntity<String> response = executeGet(builder.build().encode().toUri());
+            ResponseEntity<String> response = executeGet(builder.encode().buildAndExpand(schwabSymbol).toUri());
             int statusCode = response.getStatusCode().value();
             String body = StringUtils.defaultString(response.getBody());
             if (statusCode != 200) {
                 if (statusCode == 400) {
-                    apiErrorHandler.handle400Error("Price History API", symbol, body);
+                    apiErrorHandler.handle400Error("Price History API", canonicalSymbol, body);
                     return null;
                 }
                 throw new RuntimeException("Price History API failed: " + statusCode + " - " + body);
             }
-            return JavaUtils.convertJsonToPojo(body, PriceHistoryResponse.class);
+            PriceHistoryResponse history = JavaUtils.convertJsonToPojo(body, PriceHistoryResponse.class);
+            if (history != null && StringUtils.isNotBlank(history.getSymbol())) {
+                history.setSymbol(SecuritiesResolver.normalizeSymbol(history.getSymbol()));
+            }
+            return history;
         });
     }
 
@@ -401,11 +435,13 @@ public class ThinkOrSwimAPIs {
      * @return raw JSON instruments payload or {@code null} on 400
      */
     public String getInstruments(String symbol, String projection) {
+        String canonicalSymbol = SecuritiesResolver.normalizeSymbol(symbol);
+        String schwabSymbol = toSchwabSymbol(symbol);
         URI uri = UriComponentsBuilder.fromHttpUrl(BaseURLs.SCHWAB_BASE_URL + "/instruments")
-                .queryParam("symbol", symbol)
+                .queryParam("symbol", "{symbol}")
                 .queryParam("projection", projection)
-                .build()
                 .encode()
+                .buildAndExpand(schwabSymbol)
                 .toUri();
 
         ResponseEntity<String> response = executeGet(uri);
@@ -413,10 +449,10 @@ public class ThinkOrSwimAPIs {
         String body = StringUtils.defaultString(response.getBody());
         if (statusCode != 200) {
             if (statusCode == 400) {
-                apiErrorHandler.handle400Error("Instruments API", symbol, body);
+                apiErrorHandler.handle400Error("Instruments API", canonicalSymbol, body);
                 return null;
             }
-            throw new RuntimeException("Instruments API failed for " + symbol + ": " + statusCode + " - " + body);
+            throw new RuntimeException("Instruments API failed for " + canonicalSymbol + ": " + statusCode + " - " + body);
         }
         return body;
     }
@@ -448,6 +484,14 @@ public class ThinkOrSwimAPIs {
             throw new RuntimeException("Instruments CUSIP API failed for " + cusipId + ": " + statusCode + " - " + body);
         }
         return body;
+    }
+
+    /**
+     * Converts a canonical ticker symbol (e.g. {@code BRK.B}) to Schwab's slash format ({@code BRK/B}).
+     */
+    private static String toSchwabSymbol(String symbol) {
+        String canonical = SecuritiesResolver.normalizeSymbol(symbol);
+        return canonical != null ? canonical.replace('.', '/') : null;
     }
 
     private ResponseEntity<String> executeGet(URI uri) {

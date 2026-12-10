@@ -3,7 +3,9 @@
  * Builds 2-column rich analysis cards and pending-evaluation placeholders for discovered tickers.
  */
 
-import { formatVolume, escapeHtml } from '../core/formatters.js';
+import { formatVolume, escapeHtml, escapeAttr, timeAgo } from '../core/formatters.js';
+
+const EM_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Builds the 2-column security analysis card HTML matching precalculated indicator metrics.
@@ -35,6 +37,20 @@ function createSecurityCardHtml(symbol, data) {
     const hasIvData = ivPercentile != null || ivRank != null;
     const isLessThanOneYear = ivDays != null && ivDays > 0 && ivDays < 252;
     const ivLabel = `IV Percentile / IV Rank${isLessThanOneYear ? ` (${ivDays})` : ''}`;
+    const emUpdatedAt = data.expectedMoveUpdatedAt || null;
+    const emAgeMs = emUpdatedAt ? (Date.now() - Date.parse(emUpdatedAt)) : NaN;
+    const emIsStale = !Number.isNaN(emAgeMs) && emAgeMs > EM_STALE_THRESHOLD_MS;
+    const emTriggerHtml = emUpdatedAt
+        ? `<button type="button" class="btn-em-trigger"
+                   data-action="open-expected-move"
+                   data-symbol="${escapeAttr(symbol)}"
+                   data-company="${escapeAttr(company)}"
+                   data-em-updated-at="${escapeAttr(emUpdatedAt)}">
+               <span class="em-status-dot${emIsStale ? ' is-stale' : ''}" aria-hidden="true"></span>
+               <span>🎯 Expected Move</span>
+               <span class="em-age-tag">${escapeHtml(timeAgo(emUpdatedAt))}</span>
+           </button>`
+        : `<span class="em-unavailable-badge" title="Run an options strategy on this security to calculate Expected Move">🎯 EM: Not Calculated</span>`;
 
     // 1. Primary Alert Pill
     let pillText = '⚡ MOMENTUM TRACKER';
@@ -124,6 +140,10 @@ function createSecurityCardHtml(symbol, data) {
                             <span class="sec-step-value">$${price.toFixed(2)}</span>
                         </div>
                     </div>
+                </div>
+
+                <div class="sec-em-row">
+                    ${emTriggerHtml}
                 </div>
             </div>
 

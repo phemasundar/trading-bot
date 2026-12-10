@@ -148,6 +148,105 @@ test.describe('Research & Ops Pages E2E', () => {
         await expect(page.locator('#toggle-all-text')).toHaveText('Collapse All');
     });
 
+    test('securities page opens Expected Move modal from card trigger, switches filters/rows, and closes', async ({ page }) => {
+        await mockBaseApis(page);
+        const nowIso = new Date().toISOString();
+        const futureWeekly = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+        const futureMonthly = new Date(Date.now() + 28 * 86400000).toISOString().slice(0, 10);
+        const futureLeaps = new Date(Date.now() + 450 * 86400000).toISOString().slice(0, 10);
+
+        await page.route('/api/securities/filter-config', route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ filters: {} })
+        }));
+        await page.route('/api/securities/groups*', route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify([{
+                id: '1_portfolio',
+                fileName: '1_portfolio.yaml',
+                displayName: 'Portfolio',
+                symbolCount: 2,
+                symbols: ['NVDA', 'AAPL']
+            }])
+        }));
+        await page.route('/api/securities/data', route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                NVDA: { symbol: 'NVDA', companyName: 'NVIDIA Corporation', currentPrice: 138.45, rsi: 48.0, expectedMoveUpdatedAt: nowIso },
+                AAPL: { symbol: 'AAPL', companyName: 'Apple Inc.', currentPrice: 225.4, rsi: 42.1 }
+            })
+        }));
+        await page.route('/api/securities/NVDA/expected-moves', route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                symbol: 'NVDA',
+                spotPrice: 138.45,
+                currentIv: 46.2,
+                ivRank: 38.4,
+                ivPercentile: 44.1,
+                ivDays: 252,
+                nextEarningsDate: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10),
+                updatedAt: nowIso,
+                expirations: [
+                    {
+                        expiryDate: futureWeekly, dte: 7, expirationType: 'WEEKLY', valid: true,
+                        spotPrice: 138.45, upsideMove: 5.55, downsideMove: 5.55,
+                        upperBound: 144.0, lowerBound: 132.9, upsideMovePct: 4.01, downsideMovePct: 4.01,
+                        upperBound2Sigma: 149.55, lowerBound2Sigma: 127.35,
+                        tierUsed: 'TIER_1_FIVE_STRIKE_BLEND', tierLabel: 'Tier 1',
+                        reason: 'Tier 1 5-strike blend (60/30/10)',
+                        atmStrike: 138.0, atmStraddleMid: 6.5, atmIvPct: 41.8, crossesEarnings: false
+                    },
+                    {
+                        expiryDate: futureMonthly, dte: 28, expirationType: 'MONTHLY', valid: true,
+                        spotPrice: 138.45, upsideMove: 13.2, downsideMove: 13.2,
+                        upperBound: 151.65, lowerBound: 125.25, upsideMovePct: 9.53, downsideMovePct: 9.53,
+                        upperBound2Sigma: 164.85, lowerBound2Sigma: 112.05,
+                        tierUsed: 'TIER_1_FIVE_STRIKE_BLEND', tierLabel: 'Tier 1',
+                        reason: 'Tier 1 5-strike blend (60/30/10)',
+                        atmStrike: 138.0, atmStraddleMid: 14.1, atmIvPct: 52.4, crossesEarnings: true
+                    },
+                    {
+                        expiryDate: futureLeaps, dte: 450, expirationType: 'LEAPS', valid: true,
+                        spotPrice: 138.45, upsideMove: 71.7, downsideMove: 47.25,
+                        upperBound: 210.15, lowerBound: 91.2, upsideMovePct: 51.79, downsideMovePct: 34.13,
+                        upperBound2Sigma: 319.0, lowerBound2Sigma: 60.08, lognormal: true,
+                        tierUsed: 'LEAPS_LOGNORMAL', tierLabel: 'LEAPS',
+                        reason: 'LEAPS geometric lognormal model',
+                        atmStrike: 140.0, atmStraddleMid: null, atmIvPct: null, crossesEarnings: true
+                    }
+                ]
+            })
+        }));
+
+        await page.goto('/securities.html');
+        await expect(page.locator('#grid-1_portfolio')).toContainText('EM: Not Calculated');
+        const emTrigger = page.locator('button[data-action="open-expected-move"][data-symbol="NVDA"]');
+        await expect(emTrigger).toBeVisible();
+        await emTrigger.click();
+
+        const modal = page.locator('#expectedMoveModal');
+        await expect(modal).toBeVisible();
+        await expect(modal).toContainText('NVIDIA Corporation');
+        await expect(modal.locator('.em-spotlight-date')).toHaveText(futureMonthly);
+        await expect(modal).toContainText('Crosses Earnings');
+
+        await modal.locator('button[data-filter-type="LEAPS"]').click();
+        await expect(modal.locator('.em-spotlight-date')).toHaveText(futureLeaps);
+        await expect(modal).toContainText('-$47.25 / +$71.70');
+
+        await modal.locator('button[data-filter-type="ALL"]').click();
+        await modal.locator(`tr[data-expiry-date="${futureWeekly}"]`).click();
+        await expect(modal.locator('.em-spotlight-date')).toHaveText(futureWeekly);
+
+        await modal.locator('button[data-action="close-modal"]').click();
+        await expect(modal).toBeHidden();
+    });
+
     test('earnings calendar renders current-month events, navigates months, and shows day detail table', async ({ page }) => {
         await mockBaseApis(page);
 

@@ -1,5 +1,6 @@
 package com.hemasundar.services;
 
+import com.hemasundar.dto.ExpectedMoveSnapshotDto;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.services.supabase.*;
 import com.hemasundar.technical.ScreeningResult;
@@ -33,6 +34,8 @@ public class SupabaseServiceTest {
     private CustomScreenerRepository customScreenerRepository;
     @Mock
     private SecurityIndicatorsRepository securityIndicatorsRepository;
+    @Mock
+    private ExpectedMoveRepository expectedMoveRepository;
 
     @BeforeMethod
     public void setup() {
@@ -44,7 +47,8 @@ public class SupabaseServiceTest {
                 screenerResultRepository,
                 customExecutionRepository,
                 customScreenerRepository,
-                securityIndicatorsRepository
+                securityIndicatorsRepository,
+                expectedMoveRepository
         );
     }
 
@@ -211,5 +215,21 @@ public class SupabaseServiceTest {
         Assert.assertEquals(res.getCurrentIV(), 0.45);
         Assert.assertEquals(res.getIvDays(), Integer.valueOf(200));
         verify(securityIndicatorsRepository).saveSecurityIndicators(anyList());
+    }
+
+    @Test
+    public void testExpectedMoveRepositoryDelegation() throws IOException {
+        ExpectedMoveSnapshotDto snap = ExpectedMoveSnapshotDto.builder().symbol("NVDA").spotPrice(138.45).build();
+        supabaseService.saveExpectedMoveSnapshots(List.of(snap));
+        verify(expectedMoveRepository).saveExpectedMoveSnapshots(List.of(snap));
+
+        when(expectedMoveRepository.getExpectedMoveSnapshot("NVDA")).thenReturn(java.util.Optional.of(snap));
+        Assert.assertTrue(supabaseService.getExpectedMoveSnapshot("NVDA").isPresent());
+
+        when(expectedMoveRepository.getExpectedMoveUpdatedAtForSymbols(List.of("NVDA")))
+                .thenReturn(Map.of("NVDA", "2026-10-27T19:45:00Z"));
+        Assert.assertEquals(
+                supabaseService.getExpectedMoveUpdatedAtForSymbols(List.of("NVDA")).get("NVDA"),
+                "2026-10-27T19:45:00Z");
     }
 }

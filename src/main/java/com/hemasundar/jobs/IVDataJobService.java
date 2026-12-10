@@ -8,11 +8,13 @@ import com.hemasundar.services.SupabaseService;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SchwabApiExecutor;
+import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.TelegramUtils;
 import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -258,6 +260,8 @@ public class IVDataJobService {
                     fileSecurities.stream()
                             .filter(Objects::nonNull)
                             .map(Object::toString)
+                            .map(SecuritiesResolver::normalizeSymbol)
+                            .filter(StringUtils::isNotBlank)
                             .forEach(securities::add);
                 }
             } catch (Exception e) {

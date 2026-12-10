@@ -7,6 +7,7 @@
 @import url("/css/base-layout.css") layer(base);
 @import url("/css/cards-badges.css") layer(components);
 @import url("/css/modals-overlays.css") layer(components);
+@import url("/css/expected-move-modal.css") layer(components);
 @import url("/css/dashboard-tables.css") layer(tables);
 @import url("/css/forms-conditions.css") layer(forms);
 @import url("/css/securities-layout.css") layer(pages);
