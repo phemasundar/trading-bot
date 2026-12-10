@@ -37,15 +37,17 @@ public class WikipediaSecuritiesFetcherTest {
             when(mockConnection.execute()).thenReturn(mockResponse);
 
             // Mock HTML table constituents under action=parse response format
-            String mockHtml = "{\"parse\":{\"text\":{\"*\":\"<table id=\\\"constituents\\\"><tr><th>Symbol</th><th>Company</th></tr><tr><td>AAPL</td><td>Apple</td></tr><tr><td>MSFT</td><td>Microsoft</td></tr></table>\"}}}";
+            String mockHtml = "{\"parse\":{\"text\":{\"*\":\"<table id=\\\"constituents\\\"><tr><th>Symbol</th><th>Company</th></tr><tr><td>AAPL</td><td>Apple</td></tr><tr><td>MSFT</td><td>Microsoft</td></tr><tr><td>BF.B</td><td>Brown-Forman</td></tr><tr><td>BRK/B</td><td>Berkshire</td></tr></table>\"}}}";
             when(mockResponse.body()).thenReturn(mockHtml);
 
             List<String> tickers = fetcher.fetch("SPY");
 
             assertNotNull(tickers);
-            assertEquals(tickers.size(), 2);
+            assertEquals(tickers.size(), 4);
             assertTrue(tickers.contains("AAPL"));
             assertTrue(tickers.contains("MSFT"));
+            assertTrue(tickers.contains("BF.B"));
+            assertTrue(tickers.contains("BRK.B"));
         }
     }
 

@@ -7,6 +7,7 @@ import com.hemasundar.services.supabase.EarningsRepository;
 import com.hemasundar.utils.ApiErrorHandler;
 import com.hemasundar.utils.BaseURLs;
 import com.hemasundar.utils.JavaUtils;
+import com.hemasundar.utils.SecuritiesResolver;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -86,9 +87,10 @@ public class FinnHubAPIs {
      * @return {@link EarningsCalendarResponse} filtered up to {@code toDate}
      */
     public EarningsCalendarResponse getEarningsByTicker(String ticker, LocalDate toDate, boolean forceRefresh) {
+        String normalizedTicker = SecuritiesResolver.normalizeSymbol(ticker);
         if (!forceRefresh) {
             List<EarningsCalendarResponse.EarningCalendar> cachedEarnings = earningsRepository
-                    .getEarningsFromCache(ticker, toDate);
+                    .getEarningsFromCache(normalizedTicker, toDate);
 
             if (cachedEarnings != null) {
                 List<EarningsCalendarResponse.EarningCalendar> filteredCached = cachedEarnings.stream()
@@ -98,7 +100,7 @@ public class FinnHubAPIs {
             }
         }
 
-        log.debug("Fetching fresh earnings for: {} (forceRefresh={})", ticker, forceRefresh);
+        log.debug("Fetching fresh earnings for: {} (forceRefresh={})", normalizedTicker, forceRefresh);
 
         LocalDate today = LocalDate.now(JavaUtils.APP_ZONE);
         LocalDate fromDate = today.minusDays(EARNINGS_LOOKBACK_DAYS);
@@ -106,7 +108,7 @@ public class FinnHubAPIs {
         LocalDate fetchUntilDate = toDate.isAfter(oneYearFromNow) ? toDate : oneYearFromNow;
 
         URI uri = UriComponentsBuilder.fromHttpUrl(BaseURLs.FINNHUB_BASE_URL + "/calendar/earnings")
-                .queryParam("symbol", ticker)
+                .queryParam("symbol", normalizedTicker)
                 .queryParam("from", fromDate.toString())
                 .queryParam("to", fetchUntilDate.toString())
                 .queryParam("token", finnhubConfig.getApiKey())
@@ -124,7 +126,7 @@ public class FinnHubAPIs {
 
             if (response.getStatusCode().value() == 429 && attempt < maxAttempts) {
                 log.warn("FinnHub rate limit (429) hit for {} (attempt {}/{}), waiting before retry...",
-                        ticker, attempt, maxAttempts);
+                        normalizedTicker, attempt, maxAttempts);
                 try {
                     Thread.sleep(2000L * attempt);
                 } catch (InterruptedException ie) {
@@ -140,12 +142,12 @@ public class FinnHubAPIs {
         String body = StringUtils.defaultString(response.getBody());
         if (statusCode != 200) {
             if (statusCode == 400) {
-                apiErrorHandler.handle400Error("FinnHub Earnings API", ticker, body);
+                apiErrorHandler.handle400Error("FinnHub Earnings API", normalizedTicker, body);
                 return new EarningsCalendarResponse(List.of());
             }
             throw new RuntimeException("Error fetching earnings: " + response.getStatusCode() + " - " + body);
         }
-        log.debug("Earnings response for {}: {}", ticker, body);
+        log.debug("Earnings response for {}: {}", normalizedTicker, body);
 
         EarningsCalendarResponse result = JavaUtils.convertJsonToPojo(body, EarningsCalendarResponse.class);
         if (result != null) {
@@ -154,10 +156,10 @@ public class FinnHubAPIs {
                     : List.of();
             for (var earning : fetched) {
                 if (earning != null) {
-                    earning.setSymbol(ticker);
+                    earning.setSymbol(normalizedTicker);
                 }
             }
-            earningsRepository.updateCache(ticker, fromDate, fetched);
+            earningsRepository.updateCache(normalizedTicker, fromDate, fetched);
 
             List<EarningsCalendarResponse.EarningCalendar> filteredFresh = fetched.stream()
                     .filter(e -> e != null && e.getDate() != null && !e.getDate().isAfter(toDate))

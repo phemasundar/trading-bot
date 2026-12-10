@@ -481,4 +481,29 @@ public class StrategyExecutionServiceTest {
         assertNotNull(res);
         assertFalse(executionStateTracker.getAlerts().isEmpty());
     }
+
+    @Test
+    public void testExecuteStrategies_CapturesExpectedMoveSnapshotsPerMicroBatch() throws IOException {
+        ExpectedMoveSnapshotService snapshotService = mock(ExpectedMoveSnapshotService.class);
+        StrategyExecutionService serviceWithSnapshots = new StrategyExecutionService(
+                supabaseService, securitiesResolver, ThinkOrSwimAPIs, finnHubAPIs,
+                telegramUtils, technicalScreener, strategiesConfigLoader, schwabApiExecutor,
+                technicalIndicatorPreCalculationService, eventPublisher, executionStateTracker,
+                snapshotService);
+
+        OptionsConfig config = mock(OptionsConfig.class);
+        when(config.getName()).thenReturn("EM Snapshot Strategy");
+        when(config.getStrategyId()).thenReturn("EM Snapshot Strategy");
+        when(config.getSecurities()).thenReturn(List.of("NVDA", "AAPL"));
+        AbstractTradingStrategy strategy = mock(AbstractTradingStrategy.class);
+        when(config.getStrategy()).thenReturn(strategy);
+        when(strategy.getStrategyName()).thenReturn("EM Snapshot Strategy");
+        when(strategy.getStrategyType()).thenReturn(StrategyType.PUT_CREDIT_SPREAD);
+        when(strategy.findTrades(any(), any())).thenReturn(Collections.emptyList());
+        when(strategiesConfigLoader.load(anyString(), anyMap())).thenReturn(List.of(config));
+
+        ExecutionResult result = serviceWithSnapshots.executeStrategies(Set.of(0));
+        assertNotNull(result);
+        verify(snapshotService, times(1)).captureAndPersistForBatch(eq(List.of("NVDA", "AAPL")), any());
+    }
 }

@@ -8,6 +8,7 @@ import com.hemasundar.pojos.QuotesResponse;
 import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.utils.AuthErrorUtils;
+import com.hemasundar.utils.SecuritiesResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -96,7 +97,8 @@ public class MarketDataController {
         Map<String, QuotesResponse.QuoteData> quoteMap = thinkOrSwimAPIs.getQuotes(symbolList, "quote", null);
         List<Map<String, Object>> response = new ArrayList<>();
         for (String symbol : symbolList) {
-            QuotesResponse.QuoteData data = quoteMap.get(symbol);
+            String normalizedSymbol = SecuritiesResolver.normalizeSymbol(symbol);
+            QuotesResponse.QuoteData data = quoteMap.getOrDefault(normalizedSymbol, quoteMap.get(symbol));
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("symbol", symbol);
             if (data != null && data.getQuote() != null) {
@@ -129,14 +131,15 @@ public class MarketDataController {
             return ResponseEntity.status(503).body(Map.of("error", "Supabase is not configured"));
         }
         IVDataRepository repo = ivDataRepository.get();
-        Double ivRank = repo.getIVRank(symbol);
+        String normalizedSymbol = SecuritiesResolver.normalizeSymbol(symbol);
+        Double ivRank = repo.getIVRank(normalizedSymbol);
         if (ivRank == null) {
             return ResponseEntity.noContent().build();
         }
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("symbol", symbol);
+        response.put("symbol", normalizedSymbol);
         response.put("ivRank", Math.round(ivRank * 10.0) / 10.0);
-        response.putAll(repo.getIVStats(symbol));
+        response.putAll(repo.getIVStats(normalizedSymbol));
         return ResponseEntity.ok(response);
     }
 }

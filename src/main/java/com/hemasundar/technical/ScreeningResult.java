@@ -80,6 +80,9 @@ public class ScreeningResult {
     /** Market capitalisation in Billions (sharesOutstanding * lastPrice / 1e9). */
     private Double marketCapB;
 
+    /** ISO timestamp of the latest pre-calculated Expected Move snapshot for this symbol, if available. */
+    private String expectedMoveUpdatedAt;
+
     /**
      * Dollar trading volume (Current stock price * Volume).
      */

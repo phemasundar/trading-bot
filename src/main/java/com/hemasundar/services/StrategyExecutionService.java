@@ -65,6 +65,7 @@ public class StrategyExecutionService {
     private final AuthErrorUtils authErrorUtils;
     private final QuotesCache quotesCache;
     private final StrategyResultFinalizer strategyResultFinalizer;
+    private final ExpectedMoveSnapshotService expectedMoveSnapshotService;
 
     /**
      * Full Spring-injected constructor.
@@ -82,7 +83,8 @@ public class StrategyExecutionService {
             ExecutionStateTracker executionStateTracker,
             AuthErrorUtils authErrorUtils,
             QuotesCache quotesCache,
-            StrategyResultFinalizer strategyResultFinalizer) {
+            StrategyResultFinalizer strategyResultFinalizer,
+            ExpectedMoveSnapshotService expectedMoveSnapshotService) {
         this.supabaseService = supabaseService;
         this.securitiesResolver = securitiesResolver;
         this.thinkOrSwimAPIs = thinkOrSwimAPIs;
@@ -95,6 +97,7 @@ public class StrategyExecutionService {
         this.authErrorUtils = authErrorUtils != null ? authErrorUtils : new AuthErrorUtils();
         this.quotesCache = quotesCache != null ? quotesCache : new QuotesCache();
         this.strategyResultFinalizer = strategyResultFinalizer;
+        this.expectedMoveSnapshotService = expectedMoveSnapshotService;
     }
 
     /**
@@ -112,6 +115,27 @@ public class StrategyExecutionService {
             TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
             ApplicationEventPublisher eventPublisher,
             ExecutionStateTracker executionStateTracker) {
+        this(supabaseService, securitiesResolver, thinkOrSwimAPIs, finnHubAPIs,
+                telegramUtils, technicalScreener, strategiesConfigLoader, schwabApiExecutor,
+                technicalIndicatorPreCalculationService, eventPublisher, executionStateTracker, null);
+    }
+
+    /**
+     * Convenience constructor with explicit {@link ExpectedMoveSnapshotService} for isolated unit tests.
+     */
+    public StrategyExecutionService(
+            SupabaseService supabaseService,
+            SecuritiesResolver securitiesResolver,
+            ThinkOrSwimAPIs thinkOrSwimAPIs,
+            FinnHubAPIs finnHubAPIs,
+            TelegramUtils telegramUtils,
+            TechnicalScreener technicalScreener,
+            StrategiesConfigLoader strategiesConfigLoader,
+            SchwabApiExecutor schwabApiExecutor,
+            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
+            ApplicationEventPublisher eventPublisher,
+            ExecutionStateTracker executionStateTracker,
+            ExpectedMoveSnapshotService expectedMoveSnapshotService) {
         this.supabaseService = supabaseService;
         this.securitiesResolver = securitiesResolver;
         this.thinkOrSwimAPIs = thinkOrSwimAPIs;
@@ -125,6 +149,7 @@ public class StrategyExecutionService {
         this.quotesCache = new QuotesCache();
         this.strategyResultFinalizer = new StrategyResultFinalizer(
                 supabaseService, telegramUtils, eventPublisher, this.executionStateTracker, this.quotesCache);
+        this.expectedMoveSnapshotService = expectedMoveSnapshotService;
     }
 
     /**
@@ -397,6 +422,10 @@ public class StrategyExecutionService {
                             finalizeReadyZeroSymbolStrategies(contexts, strategies.size());
                         }
                     }
+                }
+
+                if (!executionStateTracker.isStopping() && expectedMoveSnapshotService != null) {
+                    expectedMoveSnapshotService.captureAndPersistForBatch(microBatch, cache);
                 }
             } finally {
                 cache.evictAll(microBatch);

@@ -111,6 +111,30 @@ describe('Securities Screen JS Tests', () => {
         const html = createSecurityCardHtml('XYZ', mockData);
         expect(html).toContain('IV Percentile / IV Rank');
         expect(html).toContain('NA');
+        expect(html).toContain('EM: Not Calculated');
+    });
+
+    test('createSecurityCardHtml renders active Expected Move trigger button with fresh/stale indicator when snapshot exists', () => {
+        const freshIso = new Date().toISOString();
+        const freshHtml = createSecurityCardHtml('NVDA', {
+            symbol: 'NVDA',
+            companyName: 'NVIDIA Corp',
+            currentPrice: 138.45,
+            expectedMoveUpdatedAt: freshIso
+        });
+        expect(freshHtml).toContain('data-action="open-expected-move"');
+        expect(freshHtml).toContain('data-symbol="NVDA"');
+        expect(freshHtml).toContain('Expected Move');
+        expect(freshHtml).not.toContain('em-status-dot is-stale');
+
+        const staleIso = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
+        const staleHtml = createSecurityCardHtml('NVDA', {
+            symbol: 'NVDA',
+            companyName: 'NVIDIA Corp',
+            currentPrice: 138.45,
+            expectedMoveUpdatedAt: staleIso
+        });
+        expect(staleHtml).toContain('em-status-dot is-stale');
     });
 
     test('createPendingCardHtml generates waiting card for uncalculated security', () => {

@@ -1,5 +1,16 @@
 # Database Schema & Supabase Configuration
 
+## Feature: Pre-Calculated Expected Move Snapshots (`latest_expected_moves`) (2026-12-09)
+
+Added dedicated persistence for pre-calculated multi-expiry Expected Move snapshots populated during option strategy executions (`StrategyExecutionService` micro-batches via `ExpectedMoveSnapshotService` and `ExpectedMoveRepository`) with zero extra Schwab API calls and zero on-demand UI calculation:
+
+- **`public.latest_expected_moves`** (`PRIMARY KEY (symbol)`, RLS enabled with `"Service Role Full Access"` policy for `service_role`):
+  - Columns: `symbol TEXT PRIMARY KEY`, `spot_price NUMERIC(14, 4) NOT NULL`, `current_iv NUMERIC(10, 4)`, `iv_rank NUMERIC(10, 4)`, `iv_percentile NUMERIC(10, 4)`, `iv_days INTEGER`, `next_earnings_date DATE`, `expirations JSONB NOT NULL DEFAULT '[]'::jsonb`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+  - Each JSONB entry in `expirations` stores per-expiry $1\sigma$ bounds & moves, $2\sigma$ reference bounds (exact geometric $S \cdot e^{\pm 2\sigma\sqrt{T}}$ for LEAPS lognormal, symmetric $S \pm 2\cdot EM$ otherwise), ATM strike & straddle mid, per-expiry blended ATM IV, cycle classification (`WEEKLY`/`MONTHLY`/`LEAPS`), tier metadata/reason, and `crossesEarnings`.
+  - `POST /api/securities/data` performs a single lightweight projection query (`SELECT symbol, updated_at`) to annotate Security cards with upfront availability; `GET /api/securities/{symbol}/expected-moves` loads the full JSONB snapshot on modal open.
+
+---
+
 ## Feature: Unified `filter_config`, JSONB Normalization & RLS Hardening (2026-12-07)
 
 Unified screener filter configuration persistence and hardened Row-Level Security across Supabase tables:

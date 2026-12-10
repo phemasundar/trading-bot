@@ -71,7 +71,7 @@ public class EarningsCalendarController {
                     if (StringUtils.isBlank(sym)) {
                         continue;
                     }
-                    String normalizedSym = sym.trim().toUpperCase();
+                    String normalizedSym = SecuritiesResolver.normalizeSymbol(sym);
                     String canonicalSymbol = "GOOGL".equals(normalizedSym) ? "GOOG" : normalizedSym;
 
                     Map<String, Object> event = new LinkedHashMap<>();
@@ -125,7 +125,7 @@ public class EarningsCalendarController {
                 .filter(Objects::nonNull)
                 .flatMap(Collection::stream)
                 .filter(StringUtils::isNotBlank)
-                .map(s -> s.trim().toUpperCase())
+                .map(SecuritiesResolver::normalizeSymbol)
                 .distinct()
                 .toList();
         if (CollectionUtils.isEmpty(symbols)) {

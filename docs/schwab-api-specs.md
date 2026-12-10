@@ -1,5 +1,16 @@
 # Charles Schwab API Specifications
 
+## Fix: Share-Class Ticker Normalization (`.` vs `/`) & Path Encoding (2026-12-09)
+
+Standardized ticker symbols across the application on dot notation (e.g., `BRK.B`, `BF.B`) via `SecuritiesResolver.normalizeSymbol(String)` while translating outbound Schwab requests to slash notation (`BRK/B`, `BF/B`) inside `ThinkOrSwimAPIs`.
+
+- **Root Cause**: Charles Schwab Market Data endpoints require slash-delimited share-class symbols (`BRK/B`, `BF/B`), whereas FinnHub Earnings, Wikipedia, and REST path parameters expect dot notation (`BRK.B`, `BF.B`). In `ThinkOrSwimAPIs.getQuote`, calling `builder.buildAndExpand(symbol).encode()` expanded `BF/B` into `/BF/B/quotes` without encoding `/` as `%2F`, causing HTTP `404` responses.
+- **Fix**:
+  - Added `SecuritiesResolver.normalizeSymbol(String)` (trim, uppercase, `/` → `.`) and applied it across `SecuritiesResolver`, `WikipediaSecuritiesFetcher`, `FinnHubAPIs`, `MarketDataController`, `EarningsCalendarController`, and `IVDataJobService`; updated `securities/top100.yaml` to `BRK.B`.
+  - Added `ThinkOrSwimAPIs.toSchwabSymbol(String)` (`.` → `/`) for outbound Schwab calls, switched URI construction to `encode().buildAndExpand(...)` so `/` encodes as `%2F` in `/{symbol}/quotes` and single-symbol query params, and normalized returned quote map keys and POJO `symbol` fields back to canonical dot notation.
+
+---
+
 ## Performance: Pre-warming Price History API Calls (2026-07-03)
 
 Implemented parallel pre-fetching (pre-warming) for `PriceHistory` API calls during Technical Screener execution to minimize duplicate requests and lower latency, mirroring the pattern used for option chains.

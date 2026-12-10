@@ -8,6 +8,7 @@ import { escapeHtml, escapeAttr } from '../core/formatters.js';
 import { registerActions } from '../core/dom-actions.js';
 import { API } from '../core/auth-api.js';
 import { createSecurityCardHtml, createPendingCardHtml } from '../components/security-card.js';
+import '../components/expected-move-modal.js';
 
 let securitiesGroups = [];
 let filterConfig = null;

@@ -1,5 +1,7 @@
 package com.hemasundar.api;
 
+import com.hemasundar.dto.ExpectedMoveExpiryDto;
+import com.hemasundar.dto.ExpectedMoveSnapshotDto;
 import com.hemasundar.dto.SecuritiesGroupDto;
 import com.hemasundar.services.SupabaseService;
 import com.hemasundar.technical.SecuritiesFilterConfig;
@@ -16,6 +18,7 @@ import org.testng.annotations.Test;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -110,6 +113,8 @@ public class SecuritiesControllerTest {
                 .ivRank(35.5)
                 .build();
         when(supabaseService.getSecurityIndicatorsForSymbols(any())).thenReturn(Map.of("NVDA", res));
+        when(supabaseService.getExpectedMoveUpdatedAtForSymbols(any()))
+                .thenReturn(Map.of("NVDA", "2026-10-27T19:45:00Z"));
 
         mockMvc.perform(post("/api/securities/data")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -119,7 +124,49 @@ public class SecuritiesControllerTest {
                 .andExpect(jsonPath("$.NVDA.currentPrice").value(120.5))
                 .andExpect(jsonPath("$.NVDA.rsiOversold").value(true))
                 .andExpect(jsonPath("$.NVDA.ivPercentile").value(45.0))
-                .andExpect(jsonPath("$.NVDA.ivRank").value(35.5));
+                .andExpect(jsonPath("$.NVDA.ivRank").value(35.5))
+                .andExpect(jsonPath("$.NVDA.expectedMoveUpdatedAt").value("2026-10-27T19:45:00Z"));
+    }
+
+    @Test
+    public void testGetExpectedMoves_Success() throws Exception {
+        ExpectedMoveSnapshotDto snap = ExpectedMoveSnapshotDto.builder()
+                .symbol("NVDA")
+                .spotPrice(138.45)
+                .currentIv(46.2)
+                .expirations(List.of(ExpectedMoveExpiryDto.builder()
+                        .expiryDate("2026-11-20")
+                        .dte(24)
+                        .expirationType("MONTHLY")
+                        .valid(true)
+                        .upperBound(151.65)
+                        .lowerBound(125.25)
+                        .build()))
+                .updatedAt("2026-10-27T19:45:00Z")
+                .build();
+        when(supabaseService.getExpectedMoveSnapshot("NVDA")).thenReturn(Optional.of(snap));
+
+        mockMvc.perform(get("/api/securities/nvda/expected-moves"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.symbol").value("NVDA"))
+                .andExpect(jsonPath("$.spotPrice").value(138.45))
+                .andExpect(jsonPath("$.expirations[0].expiryDate").value("2026-11-20"));
+    }
+
+    @Test
+    public void testGetExpectedMoves_NotFound() throws Exception {
+        when(supabaseService.getExpectedMoveSnapshot("XYZ")).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/securities/XYZ/expected-moves"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("No Expected Move snapshot available for XYZ"));
+    }
+
+    @Test
+    public void testGetExpectedMoves_InvalidSymbolReturns400() throws Exception {
+        mockMvc.perform(get("/api/securities/BAD$SYM!/expected-moves"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Invalid ticker symbol"));
     }
 
     @Test

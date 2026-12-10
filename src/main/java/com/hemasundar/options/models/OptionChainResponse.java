@@ -288,7 +288,7 @@ public class OptionChainResponse {
         public double strikePrice;
         public String expirationDate;
         public int daysToExpiration;
-        @JsonIgnore public String expirationType;
+        public String expirationType;
         @JsonIgnore public long lastTradingDay;
         @JsonIgnore public int multiplier;
         @JsonIgnore public String settlementType;

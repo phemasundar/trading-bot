@@ -233,10 +233,7 @@ public class WikipediaSecuritiesFetcher {
                 continue; // row doesn't have enough columns (e.g., colspan rows)
             }
 
-            String ticker = cells.get(tickerColIndex).text().trim();
-
-            // Normalize: Wikipedia uses dots (e.g. BRK.B), Broker APIs often expect slashes (BRK/B)
-            ticker = ticker.replace('.', '/');
+            String ticker = SecuritiesResolver.normalizeSymbol(cells.get(tickerColIndex).text());
 
             // Basic validation: a ticker is short, no spaces, not empty
             if (!ticker.isEmpty() && ticker.length() <= 10 && !ticker.contains(" ")) {

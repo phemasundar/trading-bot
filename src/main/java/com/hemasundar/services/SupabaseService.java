@@ -1,5 +1,6 @@
 package com.hemasundar.services;
 
+import com.hemasundar.dto.ExpectedMoveSnapshotDto;
 import com.hemasundar.dto.ScreenerExecutionResult;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.pojos.IVDataPoint;
@@ -15,9 +16,11 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -37,6 +40,7 @@ public class SupabaseService {
     private final CustomExecutionRepository customExecutionRepository;
     private final CustomScreenerRepository customScreenerRepository;
     private final SecurityIndicatorsRepository securityIndicatorsRepository;
+    private final ExpectedMoveRepository expectedMoveRepository;
 
     /**
      * Returns the minimum IV records threshold configured on {@link IVDataRepository}.
@@ -286,6 +290,41 @@ public class SupabaseService {
     public Map<String, ScreeningResult> getSecurityIndicatorsForSymbols(
             Collection<String> symbols) throws IOException {
         return securityIndicatorsRepository.getSecurityIndicatorsForSymbols(symbols);
+    }
+
+    /**
+     * Upserts pre-calculated multi-expiry Expected Move snapshots into {@code latest_expected_moves}.
+     *
+     * @param snapshots list of symbol Expected Move snapshots
+     * @throws IOException if the Supabase request fails
+     */
+    public void saveExpectedMoveSnapshots(List<ExpectedMoveSnapshotDto> snapshots) throws IOException {
+        expectedMoveRepository.saveExpectedMoveSnapshots(snapshots);
+    }
+
+    /**
+     * Retrieves the saved Expected Move snapshot for a single symbol from {@code latest_expected_moves}.
+     *
+     * @param symbol ticker symbol
+     * @return optional snapshot
+     * @throws IOException if the Supabase request fails
+     */
+    public Optional<ExpectedMoveSnapshotDto> getExpectedMoveSnapshot(String symbol) throws IOException {
+        return expectedMoveRepository.getExpectedMoveSnapshot(symbol);
+    }
+
+    /**
+     * Retrieves a lightweight map of {@code symbol -> updated_at} timestamps from {@code latest_expected_moves}.
+     *
+     * @param symbols ticker symbols to inspect
+     * @return map of uppercase symbol to ISO timestamp
+     * @throws IOException if the Supabase request fails
+     */
+    public Map<String, String> getExpectedMoveUpdatedAtForSymbols(Collection<String> symbols) throws IOException {
+        if (expectedMoveRepository == null) {
+            return Collections.emptyMap();
+        }
+        return expectedMoveRepository.getExpectedMoveUpdatedAtForSymbols(symbols);
     }
 
     /**
