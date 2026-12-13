@@ -473,8 +473,48 @@ select.condition-val-input {
         width: 100% !important;
         min-width: 0 !important;
         max-width: none !important;
+        height: 40px;
+        font-size: 0.85rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .btn {
+        min-block-size: 40px;
+    }
+
+    .btn-sm {
+        min-block-size: 36px;
+        padding: 6px 12px;
+    }
+
+    .form-input,
+    .form-select,
+    .form-textarea {
+        min-block-size: 40px;
+        font-size: 0.9rem;
+    }
+
+    .condition-var-select,
+    .condition-op-select,
+    .condition-val-input,
+    select.condition-val-input {
+        height: 40px;
+    }
+
+    .condition-info-btn,
+    .condition-remove-btn {
+        min-inline-size: 36px;
+        min-block-size: 36px;
+        width: 36px;
         height: 36px;
-        font-size: 0.82rem;
+    }
+
+    .info-btn,
+    .info-icon-btn,
+    .help-icon-btn {
+        min-inline-size: 32px;
+        min-block-size: 32px;
     }
 }
 

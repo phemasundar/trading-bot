@@ -3,9 +3,11 @@ const { mockBaseApis } = require('./helpers/mock-api');
 
 test.describe('Trading Bot App Shell & Security E2E', () => {
     test('login page renders without 500s on favicon or static assets', async ({ page }) => {
-        const serverErrors = [];
+        const assetErrors = [];
         page.on('response', res => {
-            if (res.status() >= 500) serverErrors.push(`${res.status()} ${res.url()}`);
+            if (res.status() >= 500 || (res.url().includes('.css') && res.status() >= 400)) {
+                assetErrors.push(`${res.status()} ${res.url()}`);
+            }
         });
 
         await mockBaseApis(page, { authenticated: false });
@@ -14,7 +16,13 @@ test.describe('Trading Bot App Shell & Security E2E', () => {
 
         const icoRes = await page.request.get('/favicon.ico');
         expect(icoRes.status()).toBe(204);
-        expect(serverErrors).toEqual([]);
+
+        const cssRes = await page.request.get('/style.css');
+        expect(cssRes.status()).toBe(200);
+        expect(cssRes.headers()['cache-control']).toContain('no-cache');
+        expect(cssRes.headers()['cache-control']).toContain('private');
+
+        expect(assetErrors).toEqual([]);
     });
 
     test('unauthenticated user visiting dashboard is redirected to login', async ({ page }) => {

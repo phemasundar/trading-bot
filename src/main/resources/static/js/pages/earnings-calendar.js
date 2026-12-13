@@ -314,14 +314,14 @@ function onDayClick(dateStr, date) {
                 ? `<span class="cal-pulled-date">${escapeAttr(formatExpiryDate(ev.lastFetched))}<span class="cal-pulled-age"> (${escapeAttr(timeAgo(pulledTs))})</span></span>`
                 : '—';
             html += `<tr>
-                <td class="cal-symbol">${escapeAttr(ev.symbol)}</td>
-                <td>${hourBadge}</td>
-                <td>${quarter}</td>
-                <td>${ev.epsEstimate || '—'}</td>
-                <td>${ev.epsActual || '—'}</td>
-                <td>${formatRevenue(ev.revenueEstimate)}</td>
-                <td>${formatRevenue(ev.revenueActual)}</td>
-                <td>${pulledCell}</td>
+                <td class="cal-symbol" data-zone="identity" data-label="Symbol">${escapeAttr(ev.symbol)}</td>
+                <td data-zone="identity" data-label="Timing">${hourBadge}</td>
+                <td data-zone="identity" data-label="Quarter">${quarter}</td>
+                <td data-zone="metric" data-label="EPS Est.">${ev.epsEstimate || '—'}</td>
+                <td data-zone="metric" data-label="EPS Act.">${ev.epsActual || '—'}</td>
+                <td data-zone="metric" data-label="Rev. Est.">${formatRevenue(ev.revenueEstimate)}</td>
+                <td data-zone="metric" data-label="Rev. Act.">${formatRevenue(ev.revenueActual)}</td>
+                <td data-zone="metric" data-label="Last Pulled">${pulledCell}</td>
             </tr>`;
         });
         html += '</tbody></table>';

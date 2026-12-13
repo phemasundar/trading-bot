@@ -326,8 +326,16 @@
 
 /* Detail page styles */
 .strategy-detail-container {
+    width: 100%;
     max-width: 900px;
+    min-width: 0;
     margin: 0 auto 32px auto;
+}
+
+.strategy-detail-container > .card {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
 }
 
 .strategy-detail-nav {
@@ -481,14 +489,14 @@
 
     .strategy-filter-chips {
         gap: 6px;
-        overflow-x: auto;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
+        overflow-x: visible;
         padding-bottom: 4px;
-        -webkit-overflow-scrolling: touch;
     }
 
     .strategy-chip {
-        padding: 5px 12px;
+        padding: 6px 12px;
+        min-block-size: 36px;
         font-size: 0.78rem;
         white-space: nowrap;
         flex-shrink: 0;
@@ -500,10 +508,20 @@
         gap: 10px;
     }
 
+    .strategy-detail-nav .btn,
+    .strategy-detail-nav > a,
+    .strategy-detail-nav > .btn {
+        min-block-size: 38px;
+        justify-content: center;
+    }
+
     .strategy-detail-nav > a,
     .strategy-detail-nav > .btn {
         width: 100%;
-        justify-content: center;
+    }
+
+    .strategy-detail-container > .card {
+        padding: 16px 14px !important;
     }
 
     .strategy-detail-actions {
@@ -523,6 +541,7 @@
     .strategy-select-switcher {
         width: 100%;
         flex: 1;
+        min-block-size: 38px;
     }
 
     #execute-strategy-btn {

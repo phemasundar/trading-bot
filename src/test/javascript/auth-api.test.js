@@ -220,17 +220,28 @@ describe('Auth & REST API Client Tests', () => {
                     <a href="/logs.html" class="nav-link">Logs</a>
                 </div>
             </div>
+            <nav class="mobile-bottom-nav">
+                <a href="/" class="mobile-nav-item">Options</a>
+                <a href="/screeners.html" class="mobile-nav-item">Screeners</a>
+                <a href="/execute.html" class="mobile-nav-item">Execute</a>
+                <a href="/securities.html" class="mobile-nav-item">Securities</a>
+                <button type="button" class="mobile-nav-item mobile-nav-more">More</button>
+            </nav>
         `;
 
         applyReadOnlyRestrictions();
 
         expect(document.getElementById('admin-panel').style.display).toBe('none');
-        expect(document.querySelector('a[href="/index.html"]').style.display).not.toBe('none');
-        expect(document.querySelector('a[href="/execute.html"]').style.display).toBe('none');
-        expect(document.querySelector('a[href="/earnings-calendar.html"]').style.display).not.toBe('none');
-        expect(document.querySelector('a[href="/securities.html"]').style.display).toBe('none');
-        expect(document.querySelector('a[href="/config.html"]').style.display).not.toBe('none');
-        expect(document.querySelector('a[href="/logs.html"]').style.display).toBe('none');
+        expect(document.querySelector('.sidebar a[href="/index.html"]').style.display).not.toBe('none');
+        expect(document.querySelector('.sidebar a[href="/execute.html"]').style.display).toBe('none');
+        expect(document.querySelector('.sidebar a[href="/earnings-calendar.html"]').style.display).not.toBe('none');
+        expect(document.querySelector('.sidebar a[href="/securities.html"]').style.display).toBe('none');
+        expect(document.querySelector('.sidebar a[href="/config.html"]').style.display).not.toBe('none');
+        expect(document.querySelector('.sidebar a[href="/logs.html"]').style.display).toBe('none');
+        expect(document.querySelector('.mobile-bottom-nav a[href="/"]').style.display).not.toBe('none');
+        expect(document.querySelector('.mobile-bottom-nav a[href="/screeners.html"]').style.display).not.toBe('none');
+        expect(document.querySelector('.mobile-bottom-nav a[href="/execute.html"]').style.display).toBe('none');
+        expect(document.querySelector('.mobile-bottom-nav a[href="/securities.html"]').style.display).toBe('none');
 
         // All sections have at least one visible link, so none should be hidden
         expect(document.getElementById('options-section').style.display).not.toBe('none');

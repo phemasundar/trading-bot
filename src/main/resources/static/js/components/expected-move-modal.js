@@ -315,17 +315,17 @@ function renderTermStructureTableHtml(state) {
                     data-action="em-select-expiry"
                     data-expiry-date="${escapeAttr(exp.expiryDate)}"
                     aria-selected="${isSelected ? 'true' : 'false'}">
-                    <th scope="row">
+                    <th scope="row" data-zone="identity" data-label="Expiry">
                         ${escapeHtml(exp.expiryDate)}${exp.crossesEarnings ? '<span class="em-earnings-mark" title="Crosses upcoming earnings">⚠</span>' : ''}
                     </th>
-                    <td>${exp.liveDte}d</td>
-                    <td>${formatCycleLabel(exp.expirationType)}</td>
-                    <td>${escapeHtml(range1)}</td>
-                    <td class="em-row-move">${escapeHtml(formatMoveDisplay(exp))}</td>
-                    <td>${escapeHtml(range2)}</td>
-                    <td class="${isHotIv ? 'em-row-iv-hot' : ''}">${escapeHtml(ivVal)}</td>
-                    <td>${escapeHtml(straddle)}</td>
-                    <td>${escapeHtml(exp.tierLabel || '—')}</td>
+                    <td data-zone="identity" data-label="DTE">${exp.liveDte}d</td>
+                    <td data-zone="identity" data-label="Type">${formatCycleLabel(exp.expirationType)}</td>
+                    <td data-zone="metric" data-label="1σ Range">${escapeHtml(range1)}</td>
+                    <td data-zone="metric" data-label="1σ Move" class="em-row-move">${escapeHtml(formatMoveDisplay(exp))}</td>
+                    <td data-zone="metric" data-label="2σ Ref">${escapeHtml(range2)}</td>
+                    <td data-zone="metric" data-label="ATM IV" class="${isHotIv ? 'em-row-iv-hot' : ''}">${escapeHtml(ivVal)}</td>
+                    <td data-zone="metric" data-label="Straddle">${escapeHtml(straddle)}</td>
+                    <td data-zone="metric" data-label="Tier">${escapeHtml(exp.tierLabel || '—')}</td>
                 </tr>`;
         }).join('');
 

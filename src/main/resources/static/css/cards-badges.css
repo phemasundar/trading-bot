@@ -435,3 +435,19 @@
     color: #f87171;
     border-color: rgba(239, 68, 68, 0.4);
 }
+
+@media (max-width: 640px) {
+    .card {
+        padding: 14px 10px;
+    }
+
+    .card-stats {
+        white-space: normal;
+        line-height: 1.35;
+    }
+
+    .error-panel-item {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+}

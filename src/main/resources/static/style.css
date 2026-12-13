@@ -1,6 +1,6 @@
 /*
  * Trading Bot — Central Frontend Stylesheet Entry Point
- * Modular stylesheets ordered safely with CSS @layer.
+ * Modular stylesheets ordered safely with CSS @layer (desktop + mobile <= 640px).
  */
 @layer base, components, tables, forms, pages;
 

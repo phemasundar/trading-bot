@@ -59,6 +59,7 @@ function applyEarlyRbac() {
                     [data-admin-only] { display: none !important; }
                     .sidebar .nav-link:not(.nav-link-logout)${notSelectors} { display: none !important; }
                     .sidebar .sidebar-section:not(:has(.nav-link:not(${notSelectors}))) { display: none !important; }
+                    .mobile-bottom-nav .mobile-nav-item:not(.mobile-nav-more)${notSelectors} { display: none !important; }
                 `;
             }
         }
@@ -141,6 +142,50 @@ const SIDEBAR_NAV_SECTIONS = [
     }
 ];
 
+const MOBILE_BOTTOM_NAV_ITEMS = [
+    { href: '/', aliases: ['/index.html'], icon: '📊', label: 'Options' },
+    { href: '/screeners.html', aliases: ['/screeners'], icon: '🔎', label: 'Screeners' },
+    { href: '/execute.html', aliases: ['/execute', '/execute-screener.html', '/execute-screener'], icon: '▶️', label: 'Execute' },
+    { href: '/securities.html', aliases: ['/securities'], icon: '📁', label: 'Securities' }
+];
+
+function isRouteMatch(item, pathname) {
+    return item.href === pathname || (item.aliases && item.aliases.includes(pathname));
+}
+
+/** Renders the fixed mobile bottom navigation bar (Options, Screeners, Execute, Securities, More). */
+function renderMobileBottomNav(currentPathname, hostEl) {
+    if (typeof document === 'undefined') return null;
+    const host = hostEl || document.querySelector('.app-layout');
+    if (!host) return null;
+
+    const pathname = currentPathname || (typeof window !== 'undefined' && window.location && window.location.pathname) || '/';
+    let nav = host.querySelector('nav.mobile-bottom-nav');
+    if (!nav) {
+        nav = document.createElement('nav');
+        nav.className = 'mobile-bottom-nav';
+        nav.setAttribute('aria-label', 'Mobile Primary Navigation');
+        host.appendChild(nav);
+    }
+
+    const matchedPrimary = MOBILE_BOTTOM_NAV_ITEMS.some(item => isRouteMatch(item, pathname));
+    const itemsHtml = MOBILE_BOTTOM_NAV_ITEMS.map(item => {
+        const isActive = isRouteMatch(item, pathname);
+        return `
+            <a href="${item.href}" class="mobile-nav-item${isActive ? ' active' : ''}"${isActive ? ' aria-current="page"' : ''}>
+                <span class="mobile-nav-icon" aria-hidden="true">${item.icon}</span>
+                <span class="mobile-nav-label">${item.label}</span>
+            </a>`;
+    }).join('');
+
+    nav.innerHTML = `${itemsHtml}
+        <button type="button" class="mobile-nav-item mobile-nav-more${!matchedPrimary ? ' active' : ''}" data-action="toggle-sidebar" aria-label="More navigation menu">
+            <span class="mobile-nav-icon" aria-hidden="true">☰</span>
+            <span class="mobile-nav-label">More</span>
+        </button>`;
+    return nav;
+}
+
 function renderAppSidebar(targetEl, currentPathname) {
     if (typeof document === 'undefined') return;
     const sidebar = targetEl || document.querySelector('nav.sidebar[data-sidebar]');
@@ -149,10 +194,10 @@ function renderAppSidebar(targetEl, currentPathname) {
     const pathname = currentPathname || (typeof window !== 'undefined' && window.location && window.location.pathname) || '/';
     const sectionsHtml = SIDEBAR_NAV_SECTIONS.map(section => {
         const linksHtml = section.items.map(item => {
-            const isActive = item.href === pathname || (item.aliases && item.aliases.includes(pathname));
+            const isActive = isRouteMatch(item, pathname);
             return `
-                <a href="${item.href}" class="nav-link${isActive ? ' active' : ''}">
-                    <span class="nav-icon">${item.icon}</span>
+                <a href="${item.href}" class="nav-link${isActive ? ' active' : ''}"${isActive ? ' aria-current="page"' : ''}>
+                    <span class="nav-icon" aria-hidden="true">${item.icon}</span>
                     <span>${item.label}</span>
                 </a>`;
         }).join('');
@@ -183,6 +228,8 @@ function renderAppSidebar(targetEl, currentPathname) {
     if (document.documentElement) {
         updateThemeIcon(document.documentElement.getAttribute('data-theme') || 'dark');
     }
+
+    renderMobileBottomNav(pathname, sidebar.closest ? sidebar.closest('.app-layout') : null);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -194,7 +241,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const THEME_EXPORTS = {
     SIDEBAR_NAV_SECTIONS,
+    MOBILE_BOTTOM_NAV_ITEMS,
     renderAppSidebar,
+    renderMobileBottomNav,
     toggleTheme,
     updateThemeIcon,
     applyEarlyRbac

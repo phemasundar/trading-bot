@@ -12,6 +12,22 @@ module.exports = defineConfig({
         headless: true,
         bypassCSP: true
     },
+    projects: [
+        {
+            name: 'desktop',
+            testIgnore: /mobile-audit\.spec\.js/
+        },
+        {
+            name: 'mobile',
+            testMatch: /mobile-audit\.spec\.js/,
+            use: {
+                viewport: { width: 390, height: 844 },
+                deviceScaleFactor: 2,
+                isMobile: true,
+                hasTouch: true
+            }
+        }
+    ],
     webServer: process.env.BASE_URL ? undefined : {
         command: `mvn spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=e2e --server.port=${e2ePort} --supabase.url= --telegram.enabled=false"`,
         url: `${defaultBaseUrl}/login.html`,

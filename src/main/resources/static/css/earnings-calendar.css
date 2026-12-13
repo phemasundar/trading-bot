@@ -317,11 +317,114 @@
     }
     .cal-month-label {
         font-size: 1rem;
-        min-width: 160px;
+        min-width: 0;
+        flex: 1 1 auto;
     }
     .cal-header-cell {
         font-size: 0.6rem;
         padding: 6px 2px;
+    }
+}
+
+@media (max-width: 640px) {
+    .page-header-flex {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .cal-sync-badge {
+        flex: 1 1 100%;
+        min-width: 0;
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: break-word;
+        padding: 6px 10px;
+    }
+
+    .cal-refresh-btn {
+        flex: 0 0 auto;
+        min-block-size: 38px;
+        padding: 6px 12px;
+    }
+
+    .cal-nav {
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 14px;
+    }
+
+    .cal-nav .btn {
+        min-block-size: 36px;
+    }
+
+    .cal-today-btn {
+        margin-left: 0;
+    }
+
+    /* Option A 2-Band Agenda rows for Earnings Day Detail table */
+    #cal-detail-body {
+        overflow-x: visible;
+    }
+
+    .cal-detail-table,
+    .cal-detail-table tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .cal-detail-table thead {
+        display: none;
+    }
+
+    .cal-detail-table tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+        padding: 10px 2px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .cal-detail-table tbody td {
+        display: block;
+        padding: 0;
+        border: none;
+        min-width: 0;
+    }
+
+    .cal-detail-table tbody td[data-zone="identity"] {
+        flex: 0 1 auto;
+    }
+
+    .cal-detail-table tbody td[data-zone="metric"] {
+        flex: 0 0 calc(50% - 5px);
+        max-width: calc(50% - 5px);
+        padding-top: 5px;
+        font-size: 0.76rem;
+        border-top: 1px dashed rgba(148, 163, 184, 0.16);
+    }
+
+    .cal-detail-table tbody td[data-zone="metric"]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.6rem;
+        text-transform: uppercase;
+        color: var(--text-muted);
+    }
+
+    .cal-pulled-date {
+        white-space: normal;
     }
 }
 

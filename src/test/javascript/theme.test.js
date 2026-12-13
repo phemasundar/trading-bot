@@ -1,4 +1,4 @@
-const { toggleTheme, updateThemeIcon, applyEarlyRbac, renderAppSidebar } = require('../../main/resources/static/theme');
+const { toggleTheme, updateThemeIcon, applyEarlyRbac, renderAppSidebar, renderMobileBottomNav } = require('../../main/resources/static/theme');
 
 describe('Theme Manager', () => {
     beforeEach(() => {
@@ -90,5 +90,30 @@ describe('Theme Manager', () => {
         expect(emLink).not.toBeNull();
         expect(emLink.textContent).toContain('Expected Move');
         expect(emLink.classList.contains('active')).toBe(true);
+    });
+
+    test('renderMobileBottomNav renders Options/Screeners/Execute/Securities/More and activates matching route', () => {
+        document.body.innerHTML = '<div class="app-layout"><nav class="sidebar" data-sidebar></nav></div>';
+        const sidebar = document.querySelector('nav.sidebar');
+        renderAppSidebar(sidebar, '/index.html');
+
+        const nav = document.querySelector('nav.mobile-bottom-nav');
+        expect(nav).not.toBeNull();
+        const labels = Array.from(nav.querySelectorAll('.mobile-nav-label')).map(el => el.textContent);
+        expect(labels).toEqual(['Options', 'Screeners', 'Execute', 'Securities', 'More']);
+
+        const activeItem = nav.querySelector('.mobile-nav-item.active');
+        expect(activeItem.getAttribute('href')).toBe('/');
+        expect(activeItem.getAttribute('aria-current')).toBe('page');
+
+        // Re-render for a secondary route -> highlights More button without duplicating nav
+        renderMobileBottomNav('/earnings-calendar.html');
+        expect(document.querySelectorAll('nav.mobile-bottom-nav').length).toBe(1);
+        expect(nav.querySelector('.mobile-nav-more').classList.contains('active')).toBe(true);
+    });
+
+    test('renderMobileBottomNav returns null when .app-layout host is absent', () => {
+        document.body.innerHTML = '<div>Login Only</div>';
+        expect(renderMobileBottomNav('/login.html')).toBeNull();
     });
 });

@@ -233,13 +233,17 @@ describe('UI Builder Functions', () => {
         ];
         
         const html = buildTradeTable(trades, 'card123');
-        expect(html).toContain('<table');
+        expect(html).toContain('<table class="data-table ledger-table"');
         expect(html).toContain('AAPL');
         expect(html).toContain('Apple Inc.');
         expect(html).toContain('$150.00');
         expect(html).toContain('SELL');
         expect(html).toContain('text-success'); // for positive ROR
         expect(html).toContain('data-action="sort-table"');
+        expect(html).toContain('data-zone="identity"');
+        expect(html).toContain('data-zone="legs"');
+        expect(html).toContain('data-zone="metric"');
+        expect(html).toContain('data-label="Max Loss"');
     });
 
     test('buildResultCard should create disabled card if no trades', () => {

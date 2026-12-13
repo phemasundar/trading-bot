@@ -1030,7 +1030,7 @@ src/
 └── test/
     ├── java/           # TestNG unit & @SpringBootTest smoke tests
     ├── javascript/     # Jest / JSDOM unit tests
-    ├── e2e/            # Playwright E2E test suite & helpers across all 15 pages (npm run test:e2e)
+    ├── e2e/            # Playwright E2E desktop & 390x844 mobile audit suite across all 15 pages (npm run test:e2e, npm run test:e2e:mobile)
     └── resources/      # Test configuration files
 ```
 
