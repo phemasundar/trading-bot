@@ -50,6 +50,9 @@
     overflow-y: auto;
     padding-right: 8px;
     margin-top: 16px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
 }
 
 .markdown-body::-webkit-scrollbar {
@@ -85,6 +88,8 @@
     border-radius: 4px;
     font-family: var(--font-mono);
     font-size: 0.85em;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .markdown-body pre {
@@ -92,7 +97,24 @@
     padding: 12px;
     border-radius: var(--radius-sm);
     overflow-x: auto;
+    max-width: 100%;
     margin-bottom: 1em;
+}
+
+.markdown-body pre code {
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.markdown-body .mermaid {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.markdown-body .mermaid svg {
+    max-width: 100%;
+    height: auto;
 }
 
 .markdown-body table {
@@ -119,6 +141,7 @@
     margin: 1.25em 0;
     overflow-x: auto;
     overflow-y: hidden;
+    max-width: 100%;
     padding: 6px 0;
 }
 
@@ -241,38 +264,23 @@
     margin-right: 6px;
 }
 
-/* Tablet override: flows naturally under subtitle */
-@media (min-width: 601px) and (max-width: 768px) {
+/* Tablet & Mobile override: flows cleanly inline without overlapping page header */
+@media (max-width: 768px) {
     .market-status-container {
         position: static;
         top: auto;
         right: auto;
-        margin-top: 8px;
-        margin-bottom: 16px;
+        margin-top: 0;
+        margin-bottom: 12px;
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
-        align-items: center;
-    }
-}
-
-/* Mobile override: docks in the top horizontal app bar on the right */
-@media (max-width: 600px) {
-    .market-status-container {
-        position: fixed;
-        top: 10px;
-        right: 12px;
-        z-index: 25;
-        display: flex;
-        align-items: center;
         gap: 6px;
-        margin: 0;
-        padding: 0;
+        align-items: center;
     }
 
     .status-badge {
-        padding: 4px 8px;
-        font-size: 0.65rem;
+        padding: 4px 9px;
+        font-size: 0.68rem;
         box-shadow: none;
     }
 }

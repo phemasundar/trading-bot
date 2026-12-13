@@ -595,6 +595,53 @@
         flex: 0 0 auto;
         justify-content: center;
     }
+
+    /* ── Option A: 2-Band Structured Ledger (zero horizontal scroll, all columns visible) ── */
+    .card:has(.ledger-table) { overflow-x: visible; }
+    .ledger-table, .ledger-table thead, .ledger-table tbody { display: block; width: 100%; }
+    .ledger-table thead tr {
+        display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px;
+        border-bottom: 1px solid var(--border);
+    }
+    .ledger-table thead th:not(.sort-header) { display: none; }
+    .ledger-table thead th.sort-header {
+        display: inline-flex; align-items: center; padding: 5px 10px; min-block-size: 32px;
+        border: 1px solid var(--border); border-radius: 999px; background: var(--bg-input);
+        font-size: 0.68rem; white-space: nowrap;
+    }
+    .ledger-table thead th.sort-header.active { background: var(--primary-dim); border-color: var(--primary); }
+    .ledger-table tbody tr.trade-row {
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+        padding: 10px 2px; border-bottom: 1px solid var(--border);
+    }
+    .ledger-table tbody tr.trade-row td {
+        display: block; padding: 0; border: none; white-space: normal; min-width: 0;
+    }
+    .ledger-table tbody tr.trade-row td[data-zone="identity"] { order: 1; flex: 0 1 auto; font-size: 0.8rem; }
+    .ledger-table tbody tr.trade-row td[data-col="ticker"] { font-size: 0.92rem; }
+    .ledger-table tbody tr.trade-row td[data-col="expiry"],
+    .ledger-table tbody tr.trade-row td[data-col="dropType"] { margin-left: auto; font-size: 0.74rem; }
+    .ledger-table tbody tr.trade-row td[data-zone="action"] { order: 2; flex: 0 0 auto; }
+    .ledger-table tbody tr.trade-row td[data-zone="action"] .btn-history-icon {
+        min-inline-size: 34px; min-block-size: 34px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .ledger-table tbody tr.trade-row td[data-zone="legs"] {
+        order: 10; flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px; padding: 3px 0 4px;
+    }
+    .ledger-table tbody tr.trade-row td[data-zone="legs"] br { display: none; }
+    .ledger-table tbody tr.trade-row td[data-zone="metric"] {
+        order: 20; flex: 0 0 calc(33.333% - 6px); max-width: calc(33.333% - 6px);
+        padding: 5px 4px 2px 0; font-size: 0.74rem; line-height: 1.3;
+        font-variant-numeric: tabular-nums; border-top: 1px dashed rgba(148, 163, 184, 0.16);
+    }
+    .ledger-table tbody tr.trade-row td[data-zone="metric"]::before {
+        content: attr(data-label); display: block; font-size: 0.58rem; font-weight: 600;
+        text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 1px;
+    }
+    .ledger-table tbody tr.trade-detail-panel,
+    .ledger-table tbody tr.trade-detail-panel > td {
+        display: block; width: 100%; white-space: normal; padding: 0;
+    }
 }
 
 

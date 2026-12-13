@@ -192,6 +192,12 @@ function applyReadOnlyRestrictions() {
         const hasVisible = Array.from(links).some(link => isPathAllowed(link.getAttribute('href'), appState.allowedPages));
         section.style.display = hasVisible ? '' : 'none';
     });
+
+    document.querySelectorAll('.mobile-bottom-nav a.mobile-nav-item').forEach(link => {
+        const href = link.getAttribute('href');
+        const allowed = isPathAllowed(href, appState.allowedPages);
+        link.style.display = allowed ? '' : 'none';
+    });
 }
 
 /** Returns true if the current user has read-only access. */

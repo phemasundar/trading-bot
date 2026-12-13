@@ -50,40 +50,47 @@ const AVAILABLE_TRADE_COLUMNS = {
     ticker: {
         header: 'Ticker',
         sortable: true,
+        mobileZone: 'identity',
         render: (t) => `<td><strong>${t.symbol || ''}</strong></td>`,
         getSortVal: (t) => t.symbol || ''
     },
     company: {
         header: 'Company',
         sortable: false,
+        mobileZone: 'identity',
         render: (t) => `<td><span class="text-muted" title="${t.companyName || ''}">${formatCompanyName(t.companyName)}</span></td>`
     },
     price: {
         header: 'Price',
         sortable: false,
+        mobileZone: 'identity',
         render: (t) => `<td class="text-mono">$${(t.underlyingPrice || 0).toFixed(2)}</td>`,
         getSortVal: (t) => t.currentPrice || t.underlyingPrice || 0
     },
     todayPct: {
         header: 'Today',
         sortable: true,
+        mobileZone: 'identity',
         render: (t) => `<td class="today-perf" data-symbol="${escapeAttr(t.symbol || '')}"><span class="text-muted">--</span></td>`,
         getSortVal: (t) => t._todayPct != null ? t._todayPct : -Infinity
     },
     type: {
         header: 'Type',
         sortable: false,
+        mobileZone: 'legs',
         render: (t) => `<td>${formatLegs(t)}</td>`
     },
     expiry: {
         header: 'Expiry',
         sortable: true,
+        mobileZone: 'identity',
         render: (t) => `<td>${formatExpiryDate(t.expiryDate)} <span class="text-muted">(${t.dte || 0}d)</span></td>`,
         getSortVal: (t) => t.dte || 0
     },
     creditDebit: {
         header: 'Credit/Debit',
         sortable: false,
+        mobileZone: 'metric',
         render: (t) => {
             const credit = t.netCredit || 0;
             const creditStr = credit >= 0
@@ -95,18 +102,21 @@ const AVAILABLE_TRADE_COLUMNS = {
     maxLoss: {
         header: 'Max Loss',
         sortable: true,
+        mobileZone: 'metric',
         render: (t) => `<td class="text-danger">$${(t.maxLoss || 0).toFixed(2)}</td>`,
         getSortVal: (t) => t.maxLoss || 0
     },
     extrinsic: {
         header: 'Extrinsic',
         sortable: true,
+        mobileZone: 'metric',
         render: (t) => `<td>$${(t.netExtrinsicValue || 0).toFixed(2)} <span class="text-muted">(${(t.anulizedNetExtrinsicValueToCapitalPercentage || 0).toFixed(1)}%)</span></td>`,
         getSortVal: (t) => t.anulizedNetExtrinsicValueToCapitalPercentage || 0
     },
     breakeven: {
         header: 'Breakeven',
         sortable: true,
+        mobileZone: 'metric',
         render: (t) => `<td>${formatBreakeven(t)}</td>`,
         getSortVal: (t) => {
             const hasCagr = t.breakevenCAGR != null;
@@ -116,6 +126,7 @@ const AVAILABLE_TRADE_COLUMNS = {
     ror: {
         header: 'ROR%',
         sortable: true,
+        mobileZone: 'metric',
         render: (t) => {
             const rorClass = (t.returnOnRisk || 0) >= 0 ? 'text-success' : 'text-danger';
             const rorCagr = computeTradeRorCagr(t);
@@ -136,6 +147,7 @@ const AVAILABLE_TRADE_COLUMNS = {
     costSavings: {
         header: 'Savings %',
         sortable: true,
+        mobileZone: 'metric',
         render: (t) => {
             const savings = getTradeCostSavings(t);
             if (savings == null) return '<td><span class="text-muted">-</span></td>';
@@ -145,6 +157,13 @@ const AVAILABLE_TRADE_COLUMNS = {
         getSortVal: (t) => getTradeCostSavings(t) ?? -Infinity
     }
 };
+
+/** Annotates a rendered trade table cell with mobile ledger zone, key, and header label metadata. */
+function renderTradeCell(col, trade) {
+    const zone = col.mobileZone || 'metric';
+    const attrs = ` data-label="${escapeAttr(col.header)}" data-zone="${escapeAttr(zone)}" data-col="${escapeAttr(col.key)}"`;
+    return col.render(trade).replace(/^<td\b/, `<td${attrs}`);
+}
 
 const DEFAULT_STRATEGY_COLUMNS = {
     availableColumns: [
@@ -225,7 +244,7 @@ function buildTradeTable(tradesOrOpts, cardId = null, strategyId = null, isHisto
 
     const columns = getTradeColumns(resolvedStrategyType);
 
-    let html = `<table class="data-table">
+    let html = `<table class="data-table ledger-table">
         <thead><tr>
             ${isHistoryModal ? '<th>Date Found</th>' : ''}
             ${columns.map(col => col.sortable ? th(col.key, col.header) : `<th>${col.header}</th>`).join('\n            ')}
@@ -245,10 +264,10 @@ function buildTradeTable(tradesOrOpts, cardId = null, strategyId = null, isHisto
         const foundDateDisplay = t.foundDate || '--';
 
         html += `<tr class="trade-row" data-card-id="${escapeAttr(cardId || '')}" data-row-index="${idx}" data-details="${detailsEscaped}" data-tech-indicators="${techIndicatorsAttr}" data-legs-option-data="${legsAttr}" data-symbol="${escapeAttr(sym)}" data-expiry="${escapeAttr(formatExpiryDate(t.expiryDate))}">
-            ${isHistoryModal ? `<td><span class="text-muted text-mono">${escapeHtmlContent(foundDateDisplay)}</span></td>` : ''}
-            ${columns.map(col => col.render(t)).join('\n            ')}
-            ${!isHistoryModal ? `<td data-action="show-trade-history" data-stop-propagation="true" data-strategy-id="${escapeAttr(effectiveStrategyId)}" data-trade="${tradeEscaped}">
-                <button class="btn-history-icon" title="View Similar Historical Trades" style="background:none;border:none;cursor:pointer;font-size:1.1rem;padding:2px 6px;">🕒</button>
+            ${isHistoryModal ? `<td data-zone="identity" data-col="foundDate" data-label="Date Found"><span class="text-muted text-mono">${escapeHtmlContent(foundDateDisplay)}</span></td>` : ''}
+            ${columns.map(col => renderTradeCell(col, t)).join('\n            ')}
+            ${!isHistoryModal ? `<td data-zone="action" data-col="history" data-label="History" data-action="show-trade-history" data-stop-propagation="true" data-strategy-id="${escapeAttr(effectiveStrategyId)}" data-trade="${tradeEscaped}">
+                <button class="btn-history-icon" title="View Similar Historical Trades" aria-label="View similar historical trades" style="background:none;border:none;cursor:pointer;font-size:1.1rem;padding:2px 6px;">🕒</button>
             </td>` : ''}
         </tr>`;
     }

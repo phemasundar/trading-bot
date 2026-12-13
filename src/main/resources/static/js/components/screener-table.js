@@ -130,7 +130,7 @@ function buildScreenerTable(results, cardId = null) {
     }
     const maPeriods = Array.from(maPeriodsSet).toSorted((a, b) => b - a);
 
-    let html = `<table class="data-table">
+    let html = `<table class="data-table ledger-table">
         <thead><tr>
             ${th('ticker', 'Ticker')}
             <th>Company</th>
@@ -197,16 +197,16 @@ function buildScreenerTable(results, cardId = null) {
         const techIndicatorsAttr = escapeAttr(r.allTechnicalIndicatorsSummary || '');
 
         html += `<tr class="trade-row" data-row-index="${idx}" data-details="${detailStr}" data-tech-indicators="${techIndicatorsAttr}">
-            <td><strong class="${typeClass}">${r.symbol || ''}</strong></td>
-            <td><span class="text-muted" title="${r.companyName || ''}">${formatCompanyName(r.companyName)}</span></td>
-            <td class="text-mono">${price}</td>
-            ${hasMarketCap ? `<td class="text-mono">${r.marketCapB != null ? formatMarketCap(r.marketCapB) : '-'}</td>` : ''}
-            ${hasVolume ? `<td>${volume}</td>` : ''}
-            ${hasRsi ? `<td>${rsi}</td>` : ''}
-            ${hasBb ? `<td class="text-muted small">${bb}</td>` : ''}
+            <td data-zone="identity" data-col="ticker" data-label="Ticker"><strong class="${typeClass}">${r.symbol || ''}</strong></td>
+            <td data-zone="identity" data-col="company" data-label="Company"><span class="text-muted" title="${r.companyName || ''}">${formatCompanyName(r.companyName)}</span></td>
+            <td data-zone="identity" data-col="price" data-label="Price" class="text-mono">${price}</td>
+            ${hasMarketCap ? `<td data-zone="metric" data-col="marketCapB" data-label="Mkt Cap" class="text-mono">${r.marketCapB != null ? formatMarketCap(r.marketCapB) : '-'}</td>` : ''}
+            ${hasVolume ? `<td data-zone="metric" data-col="volume" data-label="Volume">${volume}</td>` : ''}
+            ${hasRsi ? `<td data-zone="metric" data-col="rsi" data-label="RSI">${rsi}</td>` : ''}
+            ${hasBb ? `<td data-zone="metric" data-col="bb" data-label="BB (L-U)" class="text-muted small">${bb}</td>` : ''}
             ${maPeriods.map(p => {
                 const val = r.maValues && r.maValues[p];
-                return `<td>${(typeof val === 'number' && val !== 0) ? val.toFixed(2) : '-'}</td>`;
+                return `<td data-zone="metric" data-col="ma_${p}" data-label="SMA ${p}">${(typeof val === 'number' && val !== 0) ? val.toFixed(2) : '-'}</td>`;
             }).join('\n            ')}
         </tr>`;
     }
@@ -228,7 +228,7 @@ function buildDropScreenerTable(results, cardId = null) {
 
     const hasMarketCapDrop = results.some(r => r.marketCapB != null);
 
-    let html = `<table class="data-table">
+    let html = `<table class="data-table ledger-table">
         <thead><tr>
             ${th('ticker', 'Ticker')}
             <th>Company</th>
@@ -266,14 +266,14 @@ function buildDropScreenerTable(results, cardId = null) {
         const techIndicatorsAttr = escapeAttr(r.allTechnicalIndicatorsSummary || '');
 
         html += `<tr class="trade-row" data-row-index="${idx}" data-details="${detailStr}" data-tech-indicators="${techIndicatorsAttr}">
-            <td><strong class="text-danger">${r.symbol || ''}</strong></td>
-            <td><span class="text-muted" title="${r.companyName || ''}">${formatCompanyName(r.companyName)}</span></td>
-            <td class="text-mono">${price}</td>
-            ${hasMarketCapDrop ? `<td class="text-mono">${r.marketCapB != null ? formatMarketCap(r.marketCapB) : '-'}</td>` : ''}
-            <td class="text-muted text-mono">${refPrice}</td>
-            <td><span style="color: ${dropColor}; font-weight: 700;">-${dropPct}%</span></td>
-            <td>${volume}</td>
-            <td class="text-muted small">${dropType}</td>
+            <td data-zone="identity" data-col="ticker" data-label="Ticker"><strong class="text-danger">${r.symbol || ''}</strong></td>
+            <td data-zone="identity" data-col="company" data-label="Company"><span class="text-muted" title="${r.companyName || ''}">${formatCompanyName(r.companyName)}</span></td>
+            <td data-zone="identity" data-col="price" data-label="Price" class="text-mono">${price}</td>
+            ${hasMarketCapDrop ? `<td data-zone="metric" data-col="marketCapB" data-label="Mkt Cap" class="text-mono">${r.marketCapB != null ? formatMarketCap(r.marketCapB) : '-'}</td>` : ''}
+            <td data-zone="metric" data-col="refPrice" data-label="Ref Price" class="text-muted text-mono">${refPrice}</td>
+            <td data-zone="metric" data-col="dropPct" data-label="Drop %"><span style="color: ${dropColor}; font-weight: 700;">-${dropPct}%</span></td>
+            <td data-zone="metric" data-col="volume" data-label="Volume">${volume}</td>
+            <td data-zone="identity" data-col="dropType" data-label="Type" class="text-muted small">${dropType}</td>
         </tr>`;
     }
 
