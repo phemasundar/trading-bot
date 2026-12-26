@@ -11,7 +11,7 @@ import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.PutCreditSpread;
 import com.hemasundar.options.models.TradeSetup;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,10 +31,10 @@ public class IronCondorStrategy extends AbstractTradingStrategy {
     public IronCondorStrategy(StrategyType strategyType,
                               FinnHubAPIs finnHubAPIs,
                               ThinkOrSwimAPIs thinkOrSwimAPIs,
-                              Optional<SupabaseService> supabaseService,
+                              Optional<IVDataRepository> ivDataRepository,
                               PutCreditSpreadStrategy putStrategy,
                               CallCreditSpreadStrategy callStrategy) {
-        super(strategyType, finnHubAPIs, thinkOrSwimAPIs, supabaseService);
+        super(strategyType, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
         this.putStrategy = putStrategy;
         this.callStrategy = callStrategy;
     }

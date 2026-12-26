@@ -22,7 +22,6 @@ const {
     injectTodayPerformance,
     fetchAndInjectTodayPerformance,
     renderOptionDataTable,
-    formatExpectedMoveDetail,
     initTradeRowClicks,
     showTradeHistoryModal,
     formatTechFilterValue,
@@ -58,7 +57,7 @@ const {
     appState,
     CardStore,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 Element.prototype.scrollIntoView = jest.fn();
 window.scrollTo = jest.fn();

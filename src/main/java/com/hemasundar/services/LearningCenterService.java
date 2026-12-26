@@ -1,9 +1,14 @@
 package com.hemasundar.services;
 
+import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.dto.OptionGreekDto;
 import com.hemasundar.dto.StrategyDescriptionDto;
+import com.hemasundar.options.strategies.StrategyType;
+import com.hemasundar.utils.FilePaths;
+import com.hemasundar.utils.JavaUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
@@ -13,16 +18,15 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 
 /**
  * Service for loading, parsing, and caching strategy guides for the Learning Center.
@@ -31,9 +35,28 @@ import java.util.stream.Stream;
 @Service
 public class LearningCenterService {
 
+    private static final List<String> GREEK_DISPLAY_ORDER = List.of("delta", "gamma", "theta", "vega");
+
     private final ResourcePatternResolver resourcePatternResolver = new PathMatchingResourcePatternResolver();
+    private final StrategiesConfigLoader strategiesConfigLoader;
+    private volatile Map<String, Map<String, String>> fallbackStrategyGreeks;
     private volatile List<StrategyDescriptionDto> cachedDescriptions;
     private volatile List<OptionGreekDto> cachedGreeks;
+
+    /**
+     * Spring-injected constructor sourcing static strategy Greeks from {@link StrategiesConfigLoader}.
+     */
+    @Autowired
+    public LearningCenterService(StrategiesConfigLoader strategiesConfigLoader) {
+        this.strategiesConfigLoader = strategiesConfigLoader;
+    }
+
+    /**
+     * Standalone constructor loading {@code strategy-greeks.yml} directly from the classpath.
+     */
+    public LearningCenterService() {
+        this(null);
+    }
 
     /**
      * Retrieves all discovered option strategies parsed from markdown descriptions.
@@ -95,17 +118,14 @@ public class LearningCenterService {
 
     private Map<String, String> loadMarkdownContents() {
         Map<String, String> contents = new LinkedHashMap<>();
-        Path localRoot = Path.of("src/main/resources/static/descriptions");
         loadMarkdownFiles(
                 "classpath*:static/descriptions/*.md",
-                localRoot,
                 name -> "atr_screener.md".equalsIgnoreCase(name)
                         || "volatility.md".equalsIgnoreCase(name)
                         || "expected-move.md".equalsIgnoreCase(name),
                 contents);
         loadMarkdownFiles(
                 "classpath*:static/descriptions/strategies/*.md",
-                localRoot.resolve("strategies"),
                 name -> true,
                 contents);
         return contents;
@@ -113,7 +133,6 @@ public class LearningCenterService {
 
     private void loadMarkdownFiles(
             String classpathPattern,
-            Path localDir,
             Predicate<String> filenameFilter,
             Map<String, String> contents) {
         try {
@@ -137,23 +156,6 @@ public class LearningCenterService {
         } catch (IOException e) {
             log.warn("Failed to discover descriptions via pattern {}: {}", classpathPattern, e.getMessage());
         }
-
-        if (localDir != null && Files.exists(localDir)) {
-            try (Stream<Path> stream = Files.list(localDir)) {
-                stream.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".md")).forEach(p -> {
-                    String filename = p.getFileName().toString();
-                    if (filenameFilter.test(filename) && !contents.containsKey(filename)) {
-                        try {
-                            contents.put(filename, Files.readString(p, StandardCharsets.UTF_8));
-                        } catch (IOException e) {
-                            log.warn("Failed to read local markdown file {}: {}", filename, e.getMessage());
-                        }
-                    }
-                });
-            } catch (IOException e) {
-                log.warn("Failed to list local descriptions folder {}: {}", localDir, e.getMessage());
-            }
-        }
     }
 
     private StrategyDescriptionDto parseMarkdown(String filename, String content) {
@@ -163,63 +165,21 @@ public class LearningCenterService {
 
         String id = filename.endsWith(".md") ? filename.substring(0, filename.length() - 3) : filename;
         String name = id;
-        Map<String, String> greeks = new LinkedHashMap<>();
-        String summary = "";
-        String bias = "Neutral";
         String category = "Options Strategy";
+        String bias = "Neutral";
 
         String[] lines = content.split("\r?\n");
-        boolean inGreeksTable = false;
-        StringBuilder summaryBuilder = new StringBuilder();
-
         for (String rawLine : lines) {
             String line = rawLine.trim();
-
-            if (line.startsWith("# ") && name.equals(id)) {
+            if (line.startsWith("# ")) {
                 name = line.substring(2).trim();
-                continue;
-            }
-
-            if (line.startsWith("### Strategy Option Greeks")) {
-                inGreeksTable = true;
-                continue;
-            }
-
-            if (inGreeksTable) {
-                if (line.startsWith("|")) {
-                    String[] parts = line.split("\\|");
-                    if (parts.length >= 3) {
-                        String greekRaw = stripMarkdown(parts[1]).trim();
-                        String polarityRaw = stripMarkdown(parts[2]).trim();
-
-                        if (greekRaw.toLowerCase().contains("delta")) {
-                            greeks.put("Delta", polarityRaw);
-                        } else if (greekRaw.toLowerCase().contains("gamma")) {
-                            greeks.put("Gamma", polarityRaw);
-                        } else if (greekRaw.toLowerCase().contains("theta")) {
-                            greeks.put("Theta", polarityRaw);
-                        } else if (greekRaw.toLowerCase().contains("vega")) {
-                            greeks.put("Vega", polarityRaw);
-                        }
-                    }
-                } else if (line.isEmpty() && !greeks.isEmpty()) {
-                    inGreeksTable = false;
-                }
-            } else if (!inGreeksTable && !greeks.isEmpty() && StringUtils.isBlank(summary)) {
-                if (!line.isEmpty() && !line.startsWith("#") && !line.startsWith("|") && !line.startsWith("*")) {
-                    summaryBuilder.append(stripMarkdown(line)).append(" ");
-                    if (summaryBuilder.length() > 60) {
-                        summary = summaryBuilder.toString().trim();
-                    }
-                }
+                break;
             }
         }
 
-        if (StringUtils.isBlank(summary)) {
-            summary = summaryBuilder.toString().trim();
-        }
+        Map<String, String> greeks = resolveGreeksFromConfig(id);
+        String summary = extractSummaryFromContent(content);
 
-        // If Greeks table was absent (e.g. screener or educational guide)
         if (greeks.isEmpty()) {
             if (id.toLowerCase().contains("screener")) {
                 category = "Screener";
@@ -227,14 +187,6 @@ public class LearningCenterService {
             } else if (id.toLowerCase().contains("volatility") || id.toLowerCase().contains("expected-move")) {
                 category = "Educational";
                 bias = "Market Metric";
-            }
-            // Extract first non-header, non-empty paragraph
-            for (String rawLine : lines) {
-                String line = stripMarkdown(rawLine.trim());
-                if (!line.isEmpty() && !rawLine.trim().startsWith("#") && StringUtils.isBlank(summary)) {
-                    summary = line;
-                    break;
-                }
             }
         } else {
             String deltaPolarity = greeks.getOrDefault("Delta", "Neutral").toLowerCase();
@@ -256,6 +208,46 @@ public class LearningCenterService {
                 .summary(summary)
                 .greeks(greeks)
                 .build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, String> resolveGreeksFromConfig(String id) {
+        Optional<StrategyType> matchedType = Arrays.stream(StrategyType.values())
+                .filter(t -> t.name().equalsIgnoreCase(id))
+                .findFirst();
+        if (matchedType.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        StrategyType type = matchedType.get();
+        Map<String, String> rawGreeks;
+        if (strategiesConfigLoader != null) {
+            rawGreeks = strategiesConfigLoader.getGreeks(type);
+        } else {
+            Map<String, Map<String, String>> all = fallbackStrategyGreeks;
+            if (all == null) {
+                try {
+                    String yaml = FilePaths.readResource(FilePaths.strategyGreeksConfig);
+                    Map<String, Map<String, String>> parsed = JavaUtils.convertYamlToPojo(yaml, Map.class);
+                    all = parsed != null ? parsed : Collections.emptyMap();
+                } catch (IOException e) {
+                    log.warn("Could not load {}: {}", FilePaths.strategyGreeksConfig, e.getMessage());
+                    all = Collections.emptyMap();
+                }
+                fallbackStrategyGreeks = all;
+            }
+            rawGreeks = all.getOrDefault(type.name(), Collections.emptyMap());
+        }
+        if (rawGreeks == null || rawGreeks.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, String> formatted = new LinkedHashMap<>();
+        for (String key : GREEK_DISPLAY_ORDER) {
+            String value = rawGreeks.get(key);
+            if (StringUtils.isNotBlank(value)) {
+                formatted.put(StringUtils.capitalize(key), StringUtils.capitalize(value.trim().toLowerCase()));
+            }
+        }
+        return formatted;
     }
 
     private String stripMarkdown(String text) {
@@ -290,7 +282,6 @@ public class LearningCenterService {
         Map<String, String> contentsByFilename = new LinkedHashMap<>();
         loadMarkdownFiles(
                 "classpath*:static/descriptions/greeks/*.md",
-                Path.of("src/main/resources/static/descriptions/greeks"),
                 name -> true,
                 contentsByFilename);
 

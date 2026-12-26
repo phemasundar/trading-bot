@@ -49,13 +49,6 @@ public class TokenProvider {
     }
 
     /**
-     * Clears the cached in-memory access token so the next request triggers a fresh OAuth refresh.
-     */
-    public void clearToken() {
-        tokenReference.set(null);
-    }
-
-    /**
      * Returns a valid Schwab API access token, performing double-checked synchronized
      * refresh via the OAuth endpoint whenever no token is cached or the current token
      * is within 30 seconds of expiration.

@@ -97,9 +97,9 @@ function createConditionValElement(varDef, prefillVal = '', customInputElement =
             } else if (cInp) {
                 cInp.style.display = 'none';
             }
-            if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(valSelect);
+            autoAdjustSelectWidth(valSelect);
         });
-        if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(valSelect);
+        autoAdjustSelectWidth(valSelect);
         return valSelect;
     }
 
@@ -218,12 +218,12 @@ function addConditionRow(containerId, variables, prefill = null) {
         } else if (ops.length > 0) {
             opSelect.value = ops[0];
         }
-        if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(opSelect);
+        autoAdjustSelectWidth(opSelect);
     };
 
     populateOperators(parsed ? parsed.operator : null);
     opSelect.addEventListener('change', () => {
-        if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(opSelect);
+        autoAdjustSelectWidth(opSelect);
     });
 
     const initialVarDef = variables && variables.find(v => v.value.toUpperCase() === varSelect.value.toUpperCase());
@@ -237,7 +237,7 @@ function addConditionRow(containerId, variables, prefill = null) {
 
     const onVarChange = () => {
         updateInfoBtn();
-        if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(varSelect);
+        autoAdjustSelectWidth(varSelect);
         populateOperators();
 
         const selectedVal = varSelect.value;
@@ -267,7 +267,7 @@ function addConditionRow(containerId, variables, prefill = null) {
     };
     varSelect.addEventListener('change', onVarChange);
     updateInfoBtn();
-    if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(varSelect);
+    autoAdjustSelectWidth(varSelect);
 
     // Remove Button
     const removeBtn = document.createElement('button');

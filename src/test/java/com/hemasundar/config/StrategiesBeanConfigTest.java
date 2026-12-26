@@ -3,7 +3,7 @@ package com.hemasundar.config;
 import com.hemasundar.apis.FinnHubAPIs;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.options.strategies.*;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.annotations.BeforeMethod;
@@ -20,7 +20,7 @@ public class StrategiesBeanConfigTest {
     @Mock
     private ThinkOrSwimAPIs ThinkOrSwimAPIs;
     @Mock
-    private SupabaseService supabaseService;
+    private IVDataRepository ivDataRepository;
 
     private StrategiesBeanConfig beanConfig;
 
@@ -32,7 +32,7 @@ public class StrategiesBeanConfigTest {
 
     @Test
     public void testBeanInstantiation() {
-        Optional<SupabaseService> optDb = Optional.of(supabaseService);
+        Optional<IVDataRepository> optDb = Optional.of(ivDataRepository);
 
         PutCreditSpreadStrategy pcs = beanConfig.putCreditSpreadStrategy(
                 finnHubAPIs, ThinkOrSwimAPIs, optDb);

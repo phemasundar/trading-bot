@@ -249,9 +249,6 @@ const THEME_EXPORTS = {
     applyEarlyRbac
 };
 
-if (typeof process !== 'undefined' && process.versions && process.versions.node && typeof window !== 'undefined') {
-    Object.assign(window, THEME_EXPORTS);
-}
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = THEME_EXPORTS;
+if (typeof window !== 'undefined') {
+    window.TradingBotTheme = THEME_EXPORTS;
 }

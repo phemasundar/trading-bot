@@ -243,7 +243,7 @@ function renderTechnicalFiltersPanel(root = document) {
                 </div>
                 ${sectionsHtml}
             </div>`;
-        if (typeof hydrateFilterHelpButtons === 'function') hydrateFilterHelpButtons(card);
+        hydrateFilterHelpButtons(card);
     });
 }
 

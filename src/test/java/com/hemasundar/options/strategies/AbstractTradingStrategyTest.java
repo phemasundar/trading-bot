@@ -15,7 +15,7 @@ import com.hemasundar.options.models.TradeLeg;
 import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.pojos.EarningsCalendarResponse;
 import com.hemasundar.services.FilterLogStore;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.utils.MathExpressionParser;
 import com.hemasundar.utils.StrategyTestUtils;
 import org.mockito.Mock;
@@ -64,8 +64,8 @@ public class AbstractTradingStrategyTest {
             setTechnicalIndicatorCache(new TechnicalIndicatorCache());
         }
 
-        DummyStrategy(FinnHubAPIs finnHubAPIs, ThinkOrSwimAPIs thinkOrSwimAPIs, SupabaseService supabaseService) {
-            super(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, Optional.ofNullable(supabaseService));
+        DummyStrategy(FinnHubAPIs finnHubAPIs, ThinkOrSwimAPIs thinkOrSwimAPIs, IVDataRepository ivDataRepository) {
+            super(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, Optional.ofNullable(ivDataRepository));
             setTechnicalIndicatorCache(new TechnicalIndicatorCache());
         }
 
@@ -197,10 +197,10 @@ public class AbstractTradingStrategyTest {
 
     @Test
     public void testFindTrades_PullsEarningsBeforeIVRankExpressionRejects() throws Exception {
-        SupabaseService supabaseService = mock(SupabaseService.class);
-        when(supabaseService.getIVRank("AAPL")).thenReturn(20.0);
+        IVDataRepository ivDataRepository = mock(IVDataRepository.class);
+        when(ivDataRepository.getIVStats("AAPL")).thenReturn(java.util.Map.of("ivRank", 20.0));
 
-        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, supabaseService);
+        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
 
         OptionChainResponse chain = mock(OptionChainResponse.class);
         when(chain.getSymbol()).thenReturn("AAPL");
@@ -254,11 +254,10 @@ public class AbstractTradingStrategyTest {
 
     @Test
     public void testFindTrades_CrossVolatilityExpression_Passes() throws Exception {
-        SupabaseService supabaseService = mock(SupabaseService.class);
-        when(supabaseService.getIVRank("AAPL")).thenReturn(60.0);
-        when(supabaseService.getIVPercentile("AAPL")).thenReturn(75.0);
+        IVDataRepository ivDataRepository = mock(IVDataRepository.class);
+        when(ivDataRepository.getIVStats("AAPL")).thenReturn(java.util.Map.of("ivRank", 60.0, "ivPercentile", 75.0));
 
-        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, supabaseService);
+        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
         customStrategy.getTechnicalIndicatorCache().clear();
         customStrategy.getFilterLogStore().clear();
 
@@ -290,11 +289,10 @@ public class AbstractTradingStrategyTest {
 
     @Test
     public void testFindTrades_CrossVolatilityExpression_Fails() throws Exception {
-        SupabaseService supabaseService = mock(SupabaseService.class);
-        when(supabaseService.getIVRank("AAPL")).thenReturn(60.0);
-        when(supabaseService.getIVPercentile("AAPL")).thenReturn(50.0);
+        IVDataRepository ivDataRepository = mock(IVDataRepository.class);
+        when(ivDataRepository.getIVStats("AAPL")).thenReturn(java.util.Map.of("ivRank", 60.0, "ivPercentile", 50.0));
 
-        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, supabaseService);
+        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
         customStrategy.getTechnicalIndicatorCache().clear();
 
         ScreeningResult screeningResult = ScreeningResult.builder()
@@ -317,11 +315,10 @@ public class AbstractTradingStrategyTest {
 
     @Test
     public void testFindTrades_CrossVolatilityExpression_FailOpenWhenDataUnavailable() throws Exception {
-        SupabaseService supabaseService = mock(SupabaseService.class);
-        when(supabaseService.getIVRank("AAPL")).thenReturn(null);
-        when(supabaseService.getIVPercentile("AAPL")).thenReturn(null);
+        IVDataRepository ivDataRepository = mock(IVDataRepository.class);
+        when(ivDataRepository.getIVStats("AAPL")).thenReturn(Collections.emptyMap());
 
-        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, supabaseService);
+        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
         customStrategy.getTechnicalIndicatorCache().clear();
 
         OptionChainResponse chain = mock(OptionChainResponse.class);
@@ -338,12 +335,10 @@ public class AbstractTradingStrategyTest {
 
     @Test
     public void testIvAndDteAndExpectedMoveAndStrategyNameBranches() throws Exception {
-        SupabaseService supabase = mock(SupabaseService.class);
-        when(supabase.getIVRank("AAPL")).thenReturn(55.0);
-        when(supabase.getIVPercentile("AAPL")).thenReturn(85.0);
-        when(supabase.getCurrentIV("AAPL")).thenReturn(30.0);
+        IVDataRepository ivRepo = mock(IVDataRepository.class);
+        when(ivRepo.getIVStats("AAPL")).thenReturn(java.util.Map.of("ivRank", 55.0, "ivPercentile", 85.0, "currentIV", 30.0));
 
-        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, supabase);
+        DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivRepo);
         customStrategy.getFilterLogStore().clear();
         customStrategy.getTechnicalIndicatorCache().clear();
 
@@ -391,24 +386,14 @@ public class AbstractTradingStrategyTest {
         dteExprOnly.setFilterExpressions(MathExpressionParser.parseRules(List.of("DTE >= 20", "DTE <= 40")));
         assertEquals(customStrategy.findTrades(chain, dteExprOnly).size(), 1);
 
-        when(supabase.getIVRank("AAPL")).thenThrow(new IllegalStateException("missing iv-min-records"));
-        assertThrows(IllegalStateException.class, () -> customStrategy.resolveIVRank("AAPL"));
-        when(supabase.getIVPercentile("AAPL")).thenThrow(new IllegalStateException("missing iv-min-records"));
-        assertThrows(IllegalStateException.class, () -> customStrategy.resolveIVPercentile("AAPL"));
-        when(supabase.getCurrentIV("AAPL")).thenThrow(new IllegalStateException("missing iv-min-records"));
+        when(ivRepo.getIVStats("AAPL")).thenThrow(new IllegalStateException("missing iv-min-records"));
         assertThrows(IllegalStateException.class, () -> customStrategy.resolveCurrentIV("AAPL"));
 
-        doThrow(new RuntimeException("transient")).when(supabase).getIVRank("AAPL");
-        assertNull(customStrategy.resolveIVRank("AAPL"));
-        doThrow(new RuntimeException("transient")).when(supabase).getIVPercentile("AAPL");
-        assertNull(customStrategy.resolveIVPercentile("AAPL"));
-        doThrow(new RuntimeException("transient")).when(supabase).getCurrentIV("AAPL");
+        doThrow(new RuntimeException("transient")).when(ivRepo).getIVStats("AAPL");
         assertNull(customStrategy.resolveCurrentIV("AAPL"));
 
         assertNull(customStrategy.resolveExpectedMove(null, "2026-01-02"));
         assertNull(customStrategy.resolveExpectedMove(chain, ""));
         assertNull(strategy.resolveCurrentIV("AAPL"));
-        assertNull(strategy.resolveIVRank("AAPL"));
-        assertNull(strategy.resolveIVPercentile("AAPL"));
     }
 }

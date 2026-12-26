@@ -7,19 +7,14 @@ src/test/resources/test.properties
 
 /.vscode/
 
-# Vaadin
+# Node / Coverage
 node_modules/
-frontend/generated/
-.pnpm-store/
-target/
-src/main/resources/META-INF/resources/frontend/
-item-cache/
-webpack.generated.js
-vite.generated.ts
+coverage/
 
 # Local Secrets & Overrides
 **/application-local.properties
 **/application-secret.properties
+*service-account*.json
 .env
 .env.*
 

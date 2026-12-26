@@ -1,5 +1,6 @@
 package com.hemasundar.utils;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -7,8 +8,6 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.experimental.UtilityClass;
 
-import java.io.File;
-import java.io.InputStream;
 import java.time.ZoneId;
 import java.util.Map;
 
@@ -80,22 +79,6 @@ public class JavaUtils {
     }
 
     /**
-     * Deserializes JSON content from an {@link java.io.InputStream} into the target type.
-     *
-     * @param inputStream JSON input stream
-     * @param tClass      target class
-     * @param <T>         target type
-     * @return deserialized object instance
-     */
-    public static <T> T readJsonStream(InputStream inputStream, Class<T> tClass) {
-        try {
-            return JSON_MAPPER.readValue(inputStream, tClass);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to read JSON stream: " + e.getMessage(), e);
-        }
-    }
-
-    /**
      * Serializes an object to a compact JSON string.
      *
      * @param value object to serialize
@@ -110,17 +93,16 @@ public class JavaUtils {
     }
 
     /**
-     * Serializes an object to a pretty-printed JSON file.
+     * Converts a POJO or Map into a mutable {@code Map<String, Object>} using the shared JSON mapper.
      *
-     * @param targetFile destination file
-     * @param value      object to serialize
+     * @param value source object to convert
+     * @return map representation, or {@code null} if {@code value} is null
      */
-    public static void writePrettyJsonFile(File targetFile, Object value) {
-        try {
-            JSON_MAPPER.writerWithDefaultPrettyPrinter().writeValue(targetFile, value);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to write JSON file: " + e.getMessage(), e);
+    public static Map<String, Object> convertObjectToMap(Object value) {
+        if (value == null) {
+            return null;
         }
+        return JSON_MAPPER.convertValue(value, new TypeReference<Map<String, Object>>() {});
     }
 
     /**

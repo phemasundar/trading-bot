@@ -10,28 +10,25 @@ import { appState } from '../core/state.js';
 /**
  * Renders the collapsible Filter Details accordion section for a result card.
  *
- * @param {string|Object} filterConfig - JSON string or object describing strategy/screener filters
+ * @param {Object|null} filterConfig - Object describing strategy/screener filters
  * @param {string} filterId - Unique DOM ID for the toggleable details body
  * @returns {string} HTML markup or empty string when no filters are set
  */
 function renderFilterDetailsSection(filterConfig, filterId) {
-    if (!filterConfig) return '';
-    try {
-        const cfg = typeof filterConfig === 'string' ? JSON.parse(filterConfig) : filterConfig;
-        const filterGrid = renderFilterGrid(cfg);
-        if (filterGrid && !filterGrid.includes('No filters configured')) {
-            return `
-                <div class="filter-details-section">
-                    <div class="filter-details-toggle" data-target="${filterId}">
-                        <span class="card-arrow" id="arrow-${filterId}">▶</span>
-                        <span>Filter Details</span>
-                    </div>
-                    <div class="filter-details-body" id="${filterId}">
-                        ${filterGrid}
-                    </div>
-                </div>`;
-        }
-    } catch (e) { /* ignore parse errors */ }
+    if (!filterConfig || typeof filterConfig !== 'object') return '';
+    const filterGrid = renderFilterGrid(filterConfig);
+    if (filterGrid && !filterGrid.includes('No filters configured')) {
+        return `
+            <div class="filter-details-section">
+                <div class="filter-details-toggle" data-target="${filterId}">
+                    <span class="card-arrow" id="arrow-${filterId}">▶</span>
+                    <span>Filter Details</span>
+                </div>
+                <div class="filter-details-body" id="${filterId}">
+                    ${filterGrid}
+                </div>
+            </div>`;
+    }
     return '';
 }
 

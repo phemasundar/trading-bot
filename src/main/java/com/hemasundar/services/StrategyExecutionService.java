@@ -13,6 +13,7 @@ import com.hemasundar.options.models.OptionsConfig;
 import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.options.strategies.AbstractTradingStrategy;
+import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.technical.TechnicalScreener;
 import com.hemasundar.utils.AuthErrorUtils;
@@ -21,11 +22,9 @@ import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.OptionChainCache;
 import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.SecuritiesResolver;
-import com.hemasundar.utils.TelegramUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -53,7 +52,7 @@ public class StrategyExecutionService {
      */
     public static final int OPTION_CHAIN_BATCH_SIZE = 16;
 
-    private final SupabaseService supabaseService;
+    private final IVDataRepository ivDataRepository;
     private final SecuritiesResolver securitiesResolver;
     private final ThinkOrSwimAPIs thinkOrSwimAPIs;
     private final FinnHubAPIs finnHubAPIs;
@@ -72,7 +71,7 @@ public class StrategyExecutionService {
      */
     @Autowired
     public StrategyExecutionService(
-            SupabaseService supabaseService,
+            IVDataRepository ivDataRepository,
             SecuritiesResolver securitiesResolver,
             ThinkOrSwimAPIs thinkOrSwimAPIs,
             FinnHubAPIs finnHubAPIs,
@@ -85,7 +84,7 @@ public class StrategyExecutionService {
             QuotesCache quotesCache,
             StrategyResultFinalizer strategyResultFinalizer,
             ExpectedMoveSnapshotService expectedMoveSnapshotService) {
-        this.supabaseService = supabaseService;
+        this.ivDataRepository = ivDataRepository;
         this.securitiesResolver = securitiesResolver;
         this.thinkOrSwimAPIs = thinkOrSwimAPIs;
         this.finnHubAPIs = finnHubAPIs;
@@ -97,58 +96,6 @@ public class StrategyExecutionService {
         this.authErrorUtils = authErrorUtils != null ? authErrorUtils : new AuthErrorUtils();
         this.quotesCache = quotesCache != null ? quotesCache : new QuotesCache();
         this.strategyResultFinalizer = strategyResultFinalizer;
-        this.expectedMoveSnapshotService = expectedMoveSnapshotService;
-    }
-
-    /**
-     * Convenience constructor creating internal collaborator defaults for isolated unit tests.
-     */
-    public StrategyExecutionService(
-            SupabaseService supabaseService,
-            SecuritiesResolver securitiesResolver,
-            ThinkOrSwimAPIs thinkOrSwimAPIs,
-            FinnHubAPIs finnHubAPIs,
-            TelegramUtils telegramUtils,
-            TechnicalScreener technicalScreener,
-            StrategiesConfigLoader strategiesConfigLoader,
-            SchwabApiExecutor schwabApiExecutor,
-            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
-            ApplicationEventPublisher eventPublisher,
-            ExecutionStateTracker executionStateTracker) {
-        this(supabaseService, securitiesResolver, thinkOrSwimAPIs, finnHubAPIs,
-                telegramUtils, technicalScreener, strategiesConfigLoader, schwabApiExecutor,
-                technicalIndicatorPreCalculationService, eventPublisher, executionStateTracker, null);
-    }
-
-    /**
-     * Convenience constructor with explicit {@link ExpectedMoveSnapshotService} for isolated unit tests.
-     */
-    public StrategyExecutionService(
-            SupabaseService supabaseService,
-            SecuritiesResolver securitiesResolver,
-            ThinkOrSwimAPIs thinkOrSwimAPIs,
-            FinnHubAPIs finnHubAPIs,
-            TelegramUtils telegramUtils,
-            TechnicalScreener technicalScreener,
-            StrategiesConfigLoader strategiesConfigLoader,
-            SchwabApiExecutor schwabApiExecutor,
-            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
-            ApplicationEventPublisher eventPublisher,
-            ExecutionStateTracker executionStateTracker,
-            ExpectedMoveSnapshotService expectedMoveSnapshotService) {
-        this.supabaseService = supabaseService;
-        this.securitiesResolver = securitiesResolver;
-        this.thinkOrSwimAPIs = thinkOrSwimAPIs;
-        this.finnHubAPIs = finnHubAPIs;
-        this.technicalScreener = technicalScreener;
-        this.strategiesConfigLoader = strategiesConfigLoader;
-        this.schwabApiExecutor = schwabApiExecutor;
-        this.technicalIndicatorPreCalculationService = technicalIndicatorPreCalculationService;
-        this.executionStateTracker = executionStateTracker != null ? executionStateTracker : new ExecutionStateTracker();
-        this.authErrorUtils = new AuthErrorUtils();
-        this.quotesCache = new QuotesCache();
-        this.strategyResultFinalizer = new StrategyResultFinalizer(
-                supabaseService, telegramUtils, eventPublisher, this.executionStateTracker, this.quotesCache);
         this.expectedMoveSnapshotService = expectedMoveSnapshotService;
     }
 
@@ -177,8 +124,8 @@ public class StrategyExecutionService {
         String executionId = "exec_" + startTime;
 
         log.info("Starting execution: {}", executionId);
-        if (supabaseService != null) {
-            supabaseService.clearIVStatsCache();
+        if (ivDataRepository != null) {
+            ivDataRepository.clearIVStatsCache();
         }
 
         List<OptionsConfig> allStrategies = getEnabledStrategies();
@@ -271,8 +218,8 @@ public class StrategyExecutionService {
 
         try {
             log.info("Starting custom execution batch: {} ({} strategies)", executionId, configs.size());
-            if (supabaseService != null) {
-                supabaseService.clearIVStatsCache();
+            if (ivDataRepository != null) {
+                ivDataRepository.clearIVStatsCache();
             }
 
             OptionChainCache cache = new OptionChainCache(thinkOrSwimAPIs);
@@ -392,9 +339,9 @@ public class StrategyExecutionService {
                 log.debug("Streaming option chain micro-batch {}-{} of {} symbols",
                         batchStart + 1, batchEnd, orderedSymbols.size());
                 cache.prewarm(microBatch, schwabApiExecutor);
-                if (supabaseService != null) {
+                if (ivDataRepository != null) {
                     try {
-                        supabaseService.preloadIVStats(microBatch);
+                        ivDataRepository.preloadIVStats(microBatch);
                     } catch (Exception e) {
                         log.warn("Failed to preload IV stats for micro-batch: {}", e.getMessage());
                     }

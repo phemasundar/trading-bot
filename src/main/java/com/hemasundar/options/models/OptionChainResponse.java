@@ -307,6 +307,7 @@ public class OptionChainResponse {
         @JsonIgnore public boolean mini;
         @JsonIgnore public boolean nonStandard;
 
+        @JsonIgnore
         public double getAbsDelta() {
             return Math.abs(this.getDelta());
         }

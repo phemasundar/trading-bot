@@ -109,7 +109,7 @@ const {
     appState,
     CardStore,
     logout
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 Element.prototype.scrollIntoView = jest.fn();
 
@@ -198,7 +198,7 @@ describe('Execute Strategy Configuration', () => {
 
         loadFiltersFromResult(btn);
 
-        expect(document.getElementById('alias-input').value).toBe('Iron Condor Strategy (Reload)');
+        expect(document.getElementById('alias-input').value).toBe('Iron Condor Strategy');
         expect(document.getElementById('securities-input').value).toBe('SPY');
         expect(document.querySelector('[data-filter="targetDTE"]').value).toBe('45');
     });
@@ -335,13 +335,13 @@ describe('Template and Result Filter Loading', () => {
             <div id="strategy-templates"></div>
             <input id="alias-input" />
             <input data-filter="minDelta" />
-            <button id="test-btn" data-filter-config="${escapeAttr(JSON.stringify({ minDelta: 0.15 }))}" data-strategy-name="Bull Put Spread Test"></button>
+            <button id="test-btn" data-filter-config="${escapeAttr(JSON.stringify({ strategyType: 'BULL_PUT_SPREAD', minDelta: 0.15 }))}" data-strategy-name="Bull Put Spread Test"></button>
         `;
 
         const btn = document.getElementById('test-btn');
         loadFiltersFromResult(btn);
 
-        expect(document.getElementById('alias-input').value).toBe('Bull Put Spread Test (Reload)');
+        expect(document.getElementById('alias-input').value).toBe('Bull Put Spread Test');
     });
 });
 
@@ -479,7 +479,7 @@ describe('Execution History Filters Loader', () => {
 
         loadFiltersFromResult(btn);
 
-        expect(document.getElementById('alias-input').value).toContain('My Strategy (Reload)');
+        expect(document.getElementById('alias-input').value).toBe('My Strategy');
         expect(document.getElementById('securities-input').value).toBe('AAPL, MSFT');
         expect(document.querySelector('[data-filter="minDelta"]').value).toBe('0.2');
     });

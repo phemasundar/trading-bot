@@ -81,8 +81,7 @@
 }
 
 .form-input,
-.form-select,
-.form-textarea {
+.form-select {
     width: 100%;
     padding: 8px 12px;
     background: var(--bg-input);
@@ -106,7 +105,6 @@
 }
 
 .form-input::placeholder,
-.form-textarea::placeholder,
 input::placeholder,
 textarea::placeholder {
     color: var(--text-placeholder);
@@ -489,8 +487,7 @@ select.condition-val-input {
     }
 
     .form-input,
-    .form-select,
-    .form-textarea {
+    .form-select {
         min-block-size: 40px;
         font-size: 0.9rem;
     }
@@ -510,9 +507,7 @@ select.condition-val-input {
         height: 36px;
     }
 
-    .info-btn,
-    .info-icon-btn,
-    .help-icon-btn {
+    .info-btn {
         min-inline-size: 32px;
         min-block-size: 32px;
     }

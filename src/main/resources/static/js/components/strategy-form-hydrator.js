@@ -187,35 +187,16 @@ function loadFiltersFromResult(btn, isReexecute = false) {
         const filterConfig = JSON.parse(filterConfigStr);
 
         const typeSelect = document.getElementById('strategy-type');
-        let selectedStratType = null;
-        if (typeSelect) {
-            let matched = false;
-            for (const st of STRATEGY_TYPES) {
-                if (strategyName.toUpperCase().includes(st.value) ||
-                    strategyName.toLowerCase().includes(st.label.toLowerCase())) {
-                    typeSelect.value = st.value;
-                    selectedStratType = st.value;
-                    renderSpecificFilters(st.value);
-                    renderStrategyTemplates(st.value);
-                    matched = true;
-                    break;
-                }
-            }
-            if (!matched && filterConfig.strategyType) {
-                typeSelect.value = filterConfig.strategyType;
-                selectedStratType = filterConfig.strategyType;
-                renderSpecificFilters(filterConfig.strategyType);
-                renderStrategyTemplates(filterConfig.strategyType);
-            }
+        const selectedStratType = filterConfig.strategyType || null;
+        if (typeSelect && selectedStratType) {
+            typeSelect.value = selectedStratType;
+            renderSpecificFilters(selectedStratType);
+            renderStrategyTemplates(selectedStratType);
         }
 
         const aliasEl = document.getElementById('alias-input');
         if (aliasEl) {
-            if (isReexecute) {
-                aliasEl.value = strategyName ? strategyName.replace(/\s*\(Reload\)$/, '') : '';
-            } else {
-                aliasEl.value = strategyName ? (strategyName.endsWith('(Reload)') ? strategyName : strategyName + ' (Reload)') : '';
-            }
+            aliasEl.value = strategyName || '';
         }
 
         resetScalarFilterInputs();

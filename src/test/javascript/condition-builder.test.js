@@ -120,7 +120,7 @@ const {
     PRICE_DROP_VARIABLES,
     parseConditionString,
     createConditionValElement
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 Element.prototype.scrollIntoView = jest.fn();
 const modalsHelp = require('../../main/resources/static/js/components/modals-help');

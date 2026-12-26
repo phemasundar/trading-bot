@@ -7,16 +7,18 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import com.hemasundar.technical.ScreeningResult;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.ListUtils;
+import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Repository for storing and retrieving calculated security technical indicators in Supabase.
@@ -25,12 +27,33 @@ import java.util.*;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class SecurityIndicatorsRepository {
     private static final String SECURITY_INDICATORS_PATH = "/rest/v1/latest_security_indicators";
     private static final int BATCH_SIZE = 50;
 
     private final SupabaseClient client;
+    private final IVDataRepository ivDataRepository;
+
+    /**
+     * Spring-injected constructor enabling automatic IV enrichment before persistence.
+     *
+     * @param client           Supabase REST client
+     * @param ivDataRepository IV statistics repository
+     */
+    @Autowired
+    public SecurityIndicatorsRepository(SupabaseClient client, IVDataRepository ivDataRepository) {
+        this.client = client;
+        this.ivDataRepository = ivDataRepository;
+    }
+
+    /**
+     * Convenience constructor when IV enrichment is not required (e.g. isolated unit tests).
+     *
+     * @param client Supabase REST client
+     */
+    public SecurityIndicatorsRepository(SupabaseClient client) {
+        this(client, null);
+    }
 
     /**
      * Saves or updates calculated technical indicators for a collection of securities.
@@ -43,6 +66,9 @@ public class SecurityIndicatorsRepository {
     public void saveSecurityIndicators(List<ScreeningResult> results) throws IOException {
         if (CollectionUtils.isEmpty(results)) {
             return;
+        }
+        if (ivDataRepository != null) {
+            enrichWithIVData(results);
         }
 
         ObjectMapper mapper = client.getObjectMapper();
@@ -234,6 +260,73 @@ public class SecurityIndicatorsRepository {
         } catch (Exception e) {
             if (e instanceof IOException) throw (IOException) e;
             throw new IOException("Failed to fetch security indicators for symbols: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Refreshes and caches IV metrics into {@code latest_security_indicators} for the specified symbols.
+     *
+     * @param symbols collection of stock tickers
+     * @throws IOException if Supabase API calls fail
+     */
+    public void updateSecurityIndicatorsIV(Collection<String> symbols) throws IOException {
+        if (CollectionUtils.isEmpty(symbols)) {
+            return;
+        }
+        Map<String, ScreeningResult> existing = getSecurityIndicatorsForSymbols(symbols);
+        if (MapUtils.isNotEmpty(existing)) {
+            List<ScreeningResult> toUpdate = new ArrayList<>(existing.values());
+            saveSecurityIndicators(toUpdate);
+            log.debug("Refreshed IV metrics in latest_security_indicators for {} securities", toUpdate.size());
+        }
+    }
+
+    /**
+     * Enriches a list of {@link ScreeningResult} instances with IV metrics
+     * (IV Percentile, IV Rank, Current IV, and record count) from {@link IVDataRepository}.
+     *
+     * @param results list of screening results to enrich
+     */
+    public void enrichWithIVData(List<ScreeningResult> results) {
+        if (ivDataRepository == null || CollectionUtils.isEmpty(results)) {
+            return;
+        }
+        try {
+            Set<String> symbols = results.stream()
+                    .filter(Objects::nonNull)
+                    .map(ScreeningResult::getSymbol)
+                    .filter(StringUtils::isNotBlank)
+                    .map(String::toUpperCase)
+                    .collect(Collectors.toSet());
+
+            Map<String, Map<String, Object>> ivStatsMap = ivDataRepository.getIVStatsForSymbols(symbols);
+            if (MapUtils.isNotEmpty(ivStatsMap)) {
+                for (ScreeningResult res : results) {
+                    if (res != null && res.getSymbol() != null) {
+                        applyStatsToResult(res, ivStatsMap.get(res.getSymbol().toUpperCase()));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to enrich securities list with IV data: {}", e.getMessage());
+        }
+    }
+
+    private void applyStatsToResult(ScreeningResult res, Map<String, Object> stats) {
+        if (res == null || stats == null || stats.isEmpty()) {
+            return;
+        }
+        if (stats.get("ivPercentile") instanceof Number num) {
+            res.setIvPercentile(num.doubleValue());
+        }
+        if (stats.get("ivRank") instanceof Number num) {
+            res.setIvRank(num.doubleValue());
+        }
+        if (stats.get("currentIV") instanceof Number num) {
+            res.setCurrentIV(num.doubleValue());
+        }
+        if (stats.get("recordCount") instanceof Number num) {
+            res.setIvDays(num.intValue());
         }
     }
 

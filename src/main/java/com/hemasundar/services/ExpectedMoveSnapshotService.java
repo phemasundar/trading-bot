@@ -14,6 +14,8 @@ import com.hemasundar.options.models.OptionChainResponse.ExpirationDateKey;
 import com.hemasundar.options.models.OptionChainResponse.OptionData;
 import com.hemasundar.pojos.EarningsCalendarResponse;
 import com.hemasundar.pojos.QuotesResponse.QuoteData;
+import com.hemasundar.services.supabase.ExpectedMoveRepository;
+import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.OptionChainCache;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +26,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -34,6 +35,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+
+import static com.hemasundar.services.ExpirationCycleClassifier.classifyExpirationType;
+import static com.hemasundar.services.ExpirationCycleClassifier.computeAtmStraddleMid;
+import static com.hemasundar.services.ExpirationCycleClassifier.computeBlendedAtmIv;
+import static com.hemasundar.services.ExpirationCycleClassifier.extractRawExpirationType;
+import static com.hemasundar.services.ExpirationCycleClassifier.round2;
+import static com.hemasundar.services.ExpirationCycleClassifier.round4;
 
 /**
  * Computes and persists pre-calculated multi-expiry Expected Move snapshots into
@@ -45,10 +53,9 @@ import java.util.TreeMap;
 public class ExpectedMoveSnapshotService {
 
     private static final ZoneId MARKET_ZONE = ZoneId.of("America/New_York");
-    private static final int LEAPS_DTE_THRESHOLD = 365;
-    private static final double MAX_REASONABLE_IV_PCT = 1000.0;
 
-    private final SupabaseService supabaseService;
+    private final ExpectedMoveRepository expectedMoveRepository;
+    private final IVDataRepository ivDataRepository;
     private final QuotesCache quotesCache;
     private final FinnHubAPIs finnHubAPIs;
     private final ExpectedMoveCalculator expectedMoveCalculator;
@@ -60,21 +67,24 @@ public class ExpectedMoveSnapshotService {
      */
     @Autowired
     public ExpectedMoveSnapshotService(
-            SupabaseService supabaseService,
+            ExpectedMoveRepository expectedMoveRepository,
+            IVDataRepository ivDataRepository,
             QuotesCache quotesCache,
             FinnHubAPIs finnHubAPIs) {
-        this(supabaseService, quotesCache, finnHubAPIs, Clock.systemUTC());
+        this(expectedMoveRepository, ivDataRepository, quotesCache, finnHubAPIs, Clock.systemUTC());
     }
 
     /**
      * Constructor with an explicit {@link Clock} for deterministic unit testing.
      */
     ExpectedMoveSnapshotService(
-            SupabaseService supabaseService,
+            ExpectedMoveRepository expectedMoveRepository,
+            IVDataRepository ivDataRepository,
             QuotesCache quotesCache,
             FinnHubAPIs finnHubAPIs,
             Clock clock) {
-        this.supabaseService = supabaseService;
+        this.expectedMoveRepository = expectedMoveRepository;
+        this.ivDataRepository = ivDataRepository;
         this.quotesCache = quotesCache;
         this.finnHubAPIs = finnHubAPIs;
         this.clock = clock != null ? clock : Clock.systemUTC();
@@ -91,7 +101,7 @@ public class ExpectedMoveSnapshotService {
      * @param cache   active execution {@link OptionChainCache}
      */
     public void captureAndPersistForBatch(List<String> symbols, OptionChainCache cache) {
-        if (CollectionUtils.isEmpty(symbols) || cache == null || supabaseService == null) {
+        if (CollectionUtils.isEmpty(symbols) || cache == null || expectedMoveRepository == null) {
             return;
         }
 
@@ -116,7 +126,7 @@ public class ExpectedMoveSnapshotService {
         }
 
         try {
-            supabaseService.saveExpectedMoveSnapshots(snapshots);
+            expectedMoveRepository.saveExpectedMoveSnapshots(snapshots);
             log.debug("Persisted Expected Move snapshots for {}/{} micro-batch symbols",
                     snapshots.size(), symbols.size());
         } catch (Exception e) {
@@ -279,11 +289,11 @@ public class ExpectedMoveSnapshotService {
     }
 
     private Map<String, Object> resolveIvStats(String symbol) {
-        if (supabaseService == null) {
+        if (ivDataRepository == null) {
             return Map.of();
         }
         try {
-            Map<String, Object> stats = supabaseService.getIVStats(symbol);
+            Map<String, Object> stats = ivDataRepository.getIVStats(symbol);
             return stats != null ? stats : Map.of();
         } catch (Exception e) {
             log.debug("[{}] Could not resolve IV stats for Expected Move snapshot: {}", symbol, e.getMessage());
@@ -314,95 +324,6 @@ public class ExpectedMoveSnapshotService {
         }
     }
 
-    private Double computeAtmStraddleMid(StrikeRow atmRow) {
-        if (atmRow == null || atmRow.call() == null || atmRow.put() == null) {
-            return null;
-        }
-        double callMid = OptionChainQuoteValidator.midPrice(atmRow.call());
-        double putMid = OptionChainQuoteValidator.midPrice(atmRow.put());
-        if (callMid <= 0.0 || putMid <= 0.0) {
-            return null;
-        }
-        return round2(callMid + putMid);
-    }
-
-    private Double computeBlendedAtmIv(StrikeRow atmRow) {
-        if (atmRow == null) {
-            return null;
-        }
-        Double callIv = validIvPct(atmRow.call());
-        Double putIv = validIvPct(atmRow.put());
-        if (callIv != null && putIv != null) {
-            return round2((callIv + putIv) / 2.0);
-        }
-        if (callIv != null) {
-            return round2(callIv);
-        }
-        return putIv != null ? round2(putIv) : null;
-    }
-
-    private Double validIvPct(OptionData opt) {
-        if (opt == null) {
-            return null;
-        }
-        double iv = opt.getVolatility();
-        if (Double.isNaN(iv) || Double.isInfinite(iv) || iv <= 0.0 || iv > MAX_REASONABLE_IV_PCT) {
-            return null;
-        }
-        return iv;
-    }
-
-    private String extractRawExpirationType(StrikeRow atmRow, List<StrikeRow> rows) {
-        if (atmRow != null) {
-            if (atmRow.call() != null && StringUtils.isNotBlank(atmRow.call().getExpirationType())) {
-                return atmRow.call().getExpirationType().trim();
-            }
-            if (atmRow.put() != null && StringUtils.isNotBlank(atmRow.put().getExpirationType())) {
-                return atmRow.put().getExpirationType().trim();
-            }
-        }
-        if (CollectionUtils.isNotEmpty(rows)) {
-            for (StrikeRow row : rows) {
-                if (row.call() != null && StringUtils.isNotBlank(row.call().getExpirationType())) {
-                    return row.call().getExpirationType().trim();
-                }
-                if (row.put() != null && StringUtils.isNotBlank(row.put().getExpirationType())) {
-                    return row.put().getExpirationType().trim();
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Classifies an expiration cycle into {@code LEAPS}, {@code MONTHLY}, or {@code WEEKLY}.
-     */
-    static String classifyExpirationType(int dte, String rawSchwabType, LocalDate expiryDate) {
-        if (dte > LEAPS_DTE_THRESHOLD) {
-            return "LEAPS";
-        }
-        if (StringUtils.isNotBlank(rawSchwabType)) {
-            String code = rawSchwabType.trim().toUpperCase();
-            if ("S".equals(code) || "M".equals(code) || "R".equals(code)) {
-                return "MONTHLY";
-            }
-            if ("W".equals(code)) {
-                return "WEEKLY";
-            }
-        }
-        return isThirdFridayMonthly(expiryDate) ? "MONTHLY" : "WEEKLY";
-    }
-
-    private static boolean isThirdFridayMonthly(LocalDate date) {
-        if (date == null) {
-            return false;
-        }
-        int dom = date.getDayOfMonth();
-        DayOfWeek dow = date.getDayOfWeek();
-        return (dow == DayOfWeek.FRIDAY && dom >= 15 && dom <= 21)
-                || (dow == DayOfWeek.THURSDAY && dom >= 14 && dom <= 20);
-    }
-
     private static Double extractDouble(Map<String, Object> map, String key) {
         Object val = map.get(key);
         return val instanceof Number num ? num.doubleValue() : null;
@@ -411,19 +332,5 @@ public class ExpectedMoveSnapshotService {
     private static Integer extractInteger(Map<String, Object> map, String key) {
         Object val = map.get(key);
         return val instanceof Number num ? num.intValue() : null;
-    }
-
-    private static double round2(double value) {
-        if (Double.isNaN(value) || Double.isInfinite(value)) {
-            return 0.0;
-        }
-        return Math.round(value * 100.0) / 100.0;
-    }
-
-    private static double round4(double value) {
-        if (Double.isNaN(value) || Double.isInfinite(value)) {
-            return 0.0;
-        }
-        return Math.round(value * 10_000.0) / 10_000.0;
     }
 }

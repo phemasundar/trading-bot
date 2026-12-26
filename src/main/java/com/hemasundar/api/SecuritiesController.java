@@ -3,7 +3,8 @@ package com.hemasundar.api;
 import com.hemasundar.dto.ExpectedMoveSnapshotDto;
 import com.hemasundar.dto.SecuritiesDataRequest;
 import com.hemasundar.dto.SecuritiesGroupDto;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.ExpectedMoveRepository;
+import com.hemasundar.services.supabase.SecurityIndicatorsRepository;
 import com.hemasundar.technical.SecuritiesFilterConfig;
 import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.SecuritiesResolver;
@@ -44,15 +45,16 @@ public class SecuritiesController {
     private static final Pattern VALID_SYMBOL_PATTERN = Pattern.compile("^[A-Za-z0-9.\\-^]{1,15}$");
 
     private final SecuritiesResolver securitiesResolver;
-    private final SupabaseService supabaseService;
+    private final SecurityIndicatorsRepository securityIndicatorsRepository;
+    private final ExpectedMoveRepository expectedMoveRepository;
 
     /**
-     * Convenience constructor when {@link SupabaseService} is not required (e.g. unit tests).
+     * Convenience constructor when Supabase repositories are not required (e.g. unit tests).
      *
      * @param securitiesResolver securities list and config resolver
      */
     public SecuritiesController(SecuritiesResolver securitiesResolver) {
-        this(securitiesResolver, null);
+        this(securitiesResolver, null, null);
     }
 
     /**
@@ -114,10 +116,10 @@ public class SecuritiesController {
         if (request == null || CollectionUtils.isEmpty(request.getSymbols())) {
             return ResponseEntity.ok(Collections.emptyMap());
         }
-        Map<String, ScreeningResult> results = supabaseService.getSecurityIndicatorsForSymbols(request.getSymbols());
-        if (MapUtils.isNotEmpty(results)) {
+        Map<String, ScreeningResult> results = securityIndicatorsRepository.getSecurityIndicatorsForSymbols(request.getSymbols());
+        if (MapUtils.isNotEmpty(results) && expectedMoveRepository != null) {
             try {
-                Map<String, String> emTimestamps = supabaseService.getExpectedMoveUpdatedAtForSymbols(results.keySet());
+                Map<String, String> emTimestamps = expectedMoveRepository.getExpectedMoveUpdatedAtForSymbols(results.keySet());
                 if (MapUtils.isNotEmpty(emTimestamps)) {
                     results.forEach((sym, result) -> {
                         if (result != null) {
@@ -148,7 +150,7 @@ public class SecuritiesController {
             throw new IllegalArgumentException("Invalid ticker symbol");
         }
         String normSym = symbol.trim().toUpperCase();
-        Optional<ExpectedMoveSnapshotDto> snapshot = supabaseService.getExpectedMoveSnapshot(normSym);
+        Optional<ExpectedMoveSnapshotDto> snapshot = expectedMoveRepository.getExpectedMoveSnapshot(normSym);
         if (snapshot.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .header("Cache-Control", CACHE_CONTROL_NO_STORE)

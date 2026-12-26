@@ -124,8 +124,7 @@ public class StrategiesConfig {
          * Inserted between alias and securitiesFile in the display name.
          */
         private String termType;
-        private String filterType;
-        private Object filter;
+        private Map<String, Object> filter;
         private String securitiesFile;
         private String descriptionFile;
         /**

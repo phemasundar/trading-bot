@@ -4,7 +4,7 @@
  */
 
 import { escapeAttr } from '../core/formatters.js';
-import { initMarkedMath, renderMarkdown } from './modals-help.js';
+import { ensureMarkdownAssetsLoaded, ensureMermaidLoaded, renderMarkdown } from './modals-help.js';
 import { API } from '../core/auth-api.js';
 
 /** Fetches a Learning Center catalog array from `endpoint` with empty/default fallback. */
@@ -113,18 +113,11 @@ function renderGuideErrorState(contentEl, heading, message, backHref, backLabel)
     `;
 }
 
-/** Parses Markdown (with KaTeX math support) and renders it into `contentEl`. */
-function renderMarkdownIntoElement(contentEl, markdownText) {
+/** Lazy-loads Markdown/KaTeX assets, parses Markdown, and renders it into `contentEl`. */
+async function renderMarkdownIntoElement(contentEl, markdownText) {
     if (!contentEl) return;
-    const mdFn = (typeof globalThis !== 'undefined' && 'renderMarkdown' in globalThis) ? globalThis.renderMarkdown : renderMarkdown;
-    if (typeof mdFn === 'function') {
-        contentEl.innerHTML = mdFn(markdownText);
-    } else if (typeof marked !== 'undefined') {
-        if (typeof initMarkedMath === 'function') initMarkedMath();
-        contentEl.innerHTML = marked.parse(markdownText);
-    } else {
-        contentEl.innerHTML = `<pre style="white-space: pre-wrap; font-family: var(--font-sans);">${escapeAttr(markdownText)}</pre>`;
-    }
+    await ensureMarkdownAssetsLoaded();
+    contentEl.innerHTML = renderMarkdown(markdownText);
 }
 
 /** Fetches the first OK response across candidate Markdown URLs or throws an Error. */
@@ -160,20 +153,24 @@ async function renderMermaidDiagrams(container) {
         nodes.push(mermaidDiv);
     });
 
-    if (nodes.length > 0 && typeof mermaid !== 'undefined') {
-        try {
-            const currentTheme = (document.documentElement && document.documentElement.getAttribute('data-theme')) || 'dark';
-            if (typeof mermaid.initialize === 'function') {
-                mermaid.initialize({
-                    startOnLoad: false,
-                    theme: currentTheme === 'light' ? 'default' : 'dark'
-                });
+    if (nodes.length > 0) {
+        await ensureMermaidLoaded();
+        if (typeof globalThis !== 'undefined' && globalThis.mermaid) {
+            try {
+                const mermaidApi = globalThis.mermaid;
+                const currentTheme = (document.documentElement && document.documentElement.getAttribute('data-theme')) || 'dark';
+                if (typeof mermaidApi.initialize === 'function') {
+                    mermaidApi.initialize({
+                        startOnLoad: false,
+                        theme: currentTheme === 'light' ? 'default' : 'dark'
+                    });
+                }
+                if (typeof mermaidApi.run === 'function') {
+                    await mermaidApi.run({ nodes });
+                }
+            } catch (err) {
+                console.warn('Failed to render Mermaid diagrams:', err);
             }
-            if (typeof mermaid.run === 'function') {
-                await mermaid.run({ nodes });
-            }
-        } catch (err) {
-            console.warn('Failed to render Mermaid diagrams:', err);
         }
     }
 }

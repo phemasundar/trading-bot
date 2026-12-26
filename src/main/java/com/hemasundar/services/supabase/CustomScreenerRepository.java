@@ -3,7 +3,6 @@ package com.hemasundar.services.supabase;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.ScreenerExecutionResult;
 import com.hemasundar.technical.ScreeningResult;
@@ -34,13 +33,11 @@ public class CustomScreenerRepository {
      * Saves a custom screener execution result along with its {@code filterConfig}
      * so the UI can display Filter Details and restore form filters.
      *
-     * @param result     the screener execution result (containing optional {@code filterConfig})
-     * @param securities list of scanned ticker symbols
+     * @param result the screener execution result (containing optional {@code filterConfig})
      * @throws IOException if serialization or the Supabase HTTP request fails
      */
-    public void saveCustomScreenerResult(
-            ScreenerExecutionResult result, List<String> securities) throws IOException {
-        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, false);
+    public void saveCustomScreenerResult(ScreenerExecutionResult result) throws IOException {
+        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, false);
         SupabaseClient.postJson(client, CUSTOM_SCREENER_RESULTS_PATH, "return=minimal", payloadNode, "save custom screener result");
         log.debug("Saved custom screener result: {} with {} results",
                 result.getScreenerName(), result.getResultsFound());
@@ -50,16 +47,14 @@ public class CustomScreenerRepository {
      * Updates an existing custom screener execution result in Supabase by its database ID,
      * falling back to an insert if the record no longer exists.
      *
-     * @param id         record primary key to update
-     * @param result     updated {@link ScreenerExecutionResult}
-     * @param securities list of scanned ticker symbols
+     * @param id     record primary key to update
+     * @param result updated {@link ScreenerExecutionResult}
      * @throws IOException if serialization or the Supabase update request fails
      */
-    public void updateCustomScreenerResult(
-            Long id, ScreenerExecutionResult result, List<String> securities) throws IOException {
-        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, true);
+    public void updateCustomScreenerResult(Long id, ScreenerExecutionResult result) throws IOException {
+        ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, true);
         if (SupabaseClient.patchByIdOrInsert(client, CUSTOM_SCREENER_RESULTS_PATH, id, payloadNode,
-                "custom screener result", () -> saveCustomScreenerResult(result, securities))) {
+                "custom screener result", () -> saveCustomScreenerResult(result))) {
             log.debug("Updated custom screener result: id={} {} with {} results",
                     id, result.getScreenerName(), result.getResultsFound());
         }
@@ -96,7 +91,6 @@ public class CustomScreenerRepository {
     private ObjectNode buildPayloadNode(
             ObjectMapper mapper,
             ScreenerExecutionResult result,
-            List<String> securities,
             boolean includeCreatedAt) {
         ObjectNode payloadNode = mapper.createObjectNode();
         payloadNode.put("screener_name", result.getScreenerName());
@@ -107,12 +101,6 @@ public class CustomScreenerRepository {
         if (MapUtils.isNotEmpty(result.getFilterConfig())) {
             payloadNode.set("filter_config", mapper.convertValue(result.getFilterConfig(), ObjectNode.class));
         }
-
-        ArrayNode securitiesArray = mapper.createArrayNode();
-        if (securities != null) {
-            securities.forEach(securitiesArray::add);
-        }
-        payloadNode.set("securities", securitiesArray);
         if (includeCreatedAt) {
             payloadNode.put("created_at", Instant.now().toString());
         }

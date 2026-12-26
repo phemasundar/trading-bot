@@ -14,10 +14,11 @@ import { buildTradeTable, injectTodayPerformance } from './trade-table.js';
 /**
  * Renders an option-chain attribute grid for each leg of an expanded trade row.
  *
- * @param {Array<Object>} legsOptionData - Per-leg action, optionType, and raw optionData entries
+ * @param {Array<Object>} legsOptionData - Per-leg action, optionType, strike, and optionData entries
+ * @param {Object|null} [trade=null] - Owning trade DTO used to hydrate compacted expiration metadata
  * @returns {string} HTML markup for the option-chain details panel
  */
-function renderOptionDataTable(legsOptionData) {
+function renderOptionDataTable(legsOptionData, trade = null) {
     if (!legsOptionData || legsOptionData.length === 0) return '';
 
     const fmt = (v, digits = 2) => (v != null && v !== 0) ? (typeof v === 'number' ? v.toFixed(digits) : v) : '—';
@@ -44,7 +45,6 @@ function renderOptionDataTable(legsOptionData) {
             ['Bid / Ask', `${fmtDollar(d.bid)} / ${fmtDollar(d.ask)}`],
             ['Mark', fmtDollar(d.mark)],
             ['Last', fmtDollar(d.last)],
-            ['Bid×Ask Size', escapeHtmlContent(d.bidAskSize || '—')],
             ['Volume', fmtInt(d.totalVolume)],
             ['Open Interest', fmtInt(d.openInterest)],
             ['IV (Volatility)', d.volatility != null ? `${fmt(d.volatility, 1)}%` : '—'],
@@ -53,21 +53,16 @@ function renderOptionDataTable(legsOptionData) {
             ['Theta', fmt(d.theta, 4)],
             ['Vega', fmt(d.vega, 4)],
             ['Rho', fmt(d.rho, 4)],
-            ['Intrinsic Value', fmtDollar(d.intrinsicValue)],
+            ...(d.intrinsicValue != null ? [['Intrinsic Value', fmtDollar(d.intrinsicValue)]] : []),
             ['Extrinsic Value', fmtDollar(d.extrinsicValue)],
-            ['Time Value', fmtDollar(d.timeValue)],
-            ['Theoretical Value', fmtDollar(d.theoreticalOptionValue)],
-            ['% Change', d.percentChange != null ? `${fmt(d.percentChange, 2)}%` : '—'],
-            ['In The Money', d.inTheMoney ? 'Yes' : 'No'],
-            ['Days to Expiry', d.daysToExpiration != null ? d.daysToExpiration : '—'],
-            ['Expiration Date', escapeHtmlContent(d.expirationDate || '—')],
-            ['Strike', fmtDollar(d.strikePrice)],
-            ['52W High', fmtDollar(d.high52Week)],
-            ['52W Low', fmtDollar(d.low52Week)]
+            ...(d.timeValue != null ? [['Time Value', fmtDollar(d.timeValue)]] : []),
+            ['Days to Expiry', d.daysToExpiration ?? (trade && trade.dte) ?? '—'],
+            ['Expiration Date', escapeHtmlContent(d.expirationDate || (trade && trade.expiryDate) || '—')],
+            ['Strike', fmtDollar(d.strikePrice ?? leg.strike)]
         ];
 
         html += `<div style="padding: 8px 12px 6px; border-bottom: 1px solid var(--border);">
-            <div style="margin-bottom: 6px;">${legLabel} <span style="font-size:0.78rem; color:var(--text-muted); margin-left:6px;">${escapeHtmlContent(d.description || '')}</span></div>
+            <div style="margin-bottom: 6px;">${legLabel}</div>
             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 3px 16px;">`;
 
         for (const [label, val] of rows) {
@@ -82,41 +77,6 @@ function renderOptionDataTable(legsOptionData) {
 
     html += `</div>`;
     return html;
-}
-
-/**
- * Formats 1-sigma Expected Move price boundaries and tier notes for trade details display.
- *
- * @param {Object} trade - Trade DTO containing Expected Move metrics
- * @returns {string} formatted multi-line Expected Move summary or empty string
- */
-function formatExpectedMoveDetail(trade) {
-    if (!trade || trade.expectedMoveLowerPrice == null || trade.expectedMoveUpperPrice == null) {
-        return '';
-    }
-    const tier = trade.expectedMoveTier || 'EM';
-    const lower = Number(trade.expectedMoveLowerPrice).toFixed(2);
-    const upper = Number(trade.expectedMoveUpperPrice).toFixed(2);
-    const up = trade.expectedMoveUpsideDollars != null ? Number(trade.expectedMoveUpsideDollars) : null;
-    const down = trade.expectedMoveDownsideDollars != null ? Number(trade.expectedMoveDownsideDollars) : null;
-    const upPct = trade.expectedMoveUpsidePct != null ? Number(trade.expectedMoveUpsidePct) : null;
-    const downPct = trade.expectedMoveDownsidePct != null ? Number(trade.expectedMoveDownsidePct) : null;
-
-    let line;
-    if (up != null && down != null && Math.abs(up - down) > 0.01) {
-        const pctSuffix = (upPct != null && downPct != null)
-            ? `, -${downPct.toFixed(2)}% / +${upPct.toFixed(2)}%`
-            : '';
-        line = `EM (1σ, ${tier}): $${lower} – $${upper} (-$${down.toFixed(2)} / +$${up.toFixed(2)}${pctSuffix})`;
-    } else if (up != null) {
-        const pctSuffix = upPct != null ? ` / ±${upPct.toFixed(2)}%` : '';
-        line = `EM (1σ, ${tier}): $${lower} – $${upper} (±$${up.toFixed(2)}${pctSuffix})`;
-    } else {
-        line = `EM (1σ, ${tier}): $${lower} – $${upper}`;
-    }
-
-    const reason = trade.expectedMoveReason ? String(trade.expectedMoveReason).trim() : '';
-    return reason ? `${line}\nEM tier selection notes: ${reason}` : line;
 }
 
 let _tradeRowClicksDoc = null;
@@ -153,30 +113,13 @@ function initTradeRowClicks() {
         let legsOptionData = null;
         let cachedTrade = null;
         if (row.dataset.cardId && row.dataset.rowIndex !== undefined) {
-            cachedTrade = CardStore.getTrades(row.dataset.cardId)[Number(row.dataset.rowIndex)];
+            cachedTrade = CardStore.getTrades(row.dataset.cardId)?.[Number(row.dataset.rowIndex)] || null;
             if (cachedTrade && Array.isArray(cachedTrade.legs)) {
-                legsOptionData = cachedTrade.legs.map(l => ({ action: l.action, optionType: l.optionType, optionData: l.optionData || null }));
+                legsOptionData = cachedTrade.legs.map(l => ({ action: l.action, optionType: l.optionType, strike: l.strike, optionData: l.optionData || null }));
             }
-        }
-        if (!legsOptionData) {
-            try {
-                const raw = row.dataset.legsOptionData ? decodeAttr(row.dataset.legsOptionData) : null;
-                legsOptionData = raw ? JSON.parse(raw) : null;
-            } catch (err) {}
         }
 
-        let renderedDetails = decodeAttr(details);
-        if (cachedTrade) {
-            if (!renderedDetails.includes('EM (1σ')) {
-                const emLine = formatExpectedMoveDetail(cachedTrade);
-                if (emLine) {
-                    renderedDetails += `\n${emLine}`;
-                }
-            } else if (cachedTrade.expectedMoveReason
-                    && !renderedDetails.includes('EM tier selection notes:')) {
-                renderedDetails += `\nEM tier selection notes: ${String(cachedTrade.expectedMoveReason).trim()}`;
-            }
-        }
+        const renderedDetails = decodeAttr(details);
 
         const panel = document.createElement('tr');
         panel.className = 'trade-detail-panel';
@@ -194,7 +137,7 @@ function initTradeRowClicks() {
                     </div>
                     <pre class="trade-detail-body">${decodeAttr(techIndicators)}</pre>
                     ` : ''}
-                    ${legsOptionData ? renderOptionDataTable(legsOptionData) : ''}
+                    ${legsOptionData ? renderOptionDataTable(legsOptionData, cachedTrade) : ''}
                     <div class="iv-data-panel" style="margin-top: 10px; font-family: var(--font-mono); font-size: 0.85rem; padding: 8px; background: var(--bg-alt); border-radius: 4px; border: 1px solid var(--border);">
                         <span class="text-muted">Loading Volatility Data...</span>
                     </div>
@@ -283,6 +226,7 @@ function showTradeHistoryModal(cardId, tradeRaw, event) {
                 return;
             }
 
+            CardStore.setTrades('history-modal-table', matches);
             bodyEl.innerHTML = buildTradeTable({ trades: matches, cardId: 'history-modal-table', isHistoryModal: true });
             const symbols = [...new Set(matches.map(m => m.symbol).filter(Boolean))];
             if (symbols.length > 0) {
@@ -306,9 +250,15 @@ if (typeof document !== 'undefined') {
 }
 
 registerActions({
-    'show-trade-history': (el, e) => showTradeHistoryModal(el.dataset.strategyId, el.dataset.trade, e)
+    'show-trade-history': (el, e) => {
+        const row = el.closest('.trade-row');
+        const trade = (row && row.dataset.cardId && row.dataset.rowIndex !== undefined)
+            ? CardStore.getTrades(row.dataset.cardId)?.[Number(row.dataset.rowIndex)] || null
+            : null;
+        showTradeHistoryModal(el.dataset.strategyId, trade, e);
+    }
 });
 
 export {
-    renderOptionDataTable, formatExpectedMoveDetail, initTradeRowClicks, showTradeHistoryModal
+    renderOptionDataTable, initTradeRowClicks, showTradeHistoryModal
 };

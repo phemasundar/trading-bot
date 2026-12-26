@@ -21,9 +21,11 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Repository for persisting and retrieving historical strategy trade records
@@ -35,6 +37,11 @@ import java.util.Map;
 public class TradeHistoryRepository {
     private static final String HISTORICAL_TRADES_PATH = "/rest/v1/historical_trades";
     private static final ZoneId CDT_ZONE = ZoneId.of("America/Chicago");
+    private static final Set<String> OMITTED_TOP_LEVEL_KEYS = Set.of("symbol", "expiryDate", "tradeDetails");
+    private static final Set<String> OMITTED_OPTION_DATA_KEYS = Set.of(
+            "quoteTimeInLong", "absDelta", "expirationType",
+            "putCall", "strikePrice", "expirationDate",
+            "daysToExpiration", "timeValue", "intrinsicValue");
 
     private final SupabaseClient client;
 
@@ -75,7 +82,7 @@ public class TradeHistoryRepository {
                 node.put("expiry_date", StringUtils.defaultString(trade.getExpiryDate()));
                 node.put("execution_time_ms", executionTimeMs);
                 node.put("created_at", OffsetDateTime.now(CDT_ZONE).toString());
-                node.set("trade_data", mapper.valueToTree(trade));
+                node.set("trade_data", buildCompactTradeDataNode(mapper, trade));
 
                 uniqueNodesByHash.put(hash, node);
             }
@@ -130,7 +137,8 @@ public class TradeHistoryRepository {
             int fetchLimit = limit > 0 ? limit : 50;
             StringBuilder pathBuilder = new StringBuilder(HISTORICAL_TRADES_PATH)
                     .append("?symbol=eq.").append(URLEncoder.encode(symbol.trim().toUpperCase(), StandardCharsets.UTF_8))
-                    .append("&select=*&order=created_at.desc&limit=").append(fetchLimit);
+                    .append("&select=symbol,expiry_date,trade_data,created_at&order=created_at.desc&limit=")
+                    .append(fetchLimit);
 
             if (StringUtils.isNotBlank(strategyId)) {
                 pathBuilder.append("&strategy_id=eq.").append(URLEncoder.encode(strategyId.trim(), StandardCharsets.UTF_8));
@@ -155,7 +163,19 @@ public class TradeHistoryRepository {
             for (JsonNode node : arrayNode) {
                 JsonNode tradeDataNode = node.get("trade_data");
                 if (tradeDataNode != null && !tradeDataNode.isNull()) {
-                    trades.add(mapper.treeToValue(tradeDataNode, Trade.class));
+                    Trade trade = mapper.treeToValue(tradeDataNode, Trade.class);
+                    if (trade != null) {
+                        if (StringUtils.isBlank(trade.getSymbol()) && node.hasNonNull("symbol")) {
+                            trade.setSymbol(node.get("symbol").asText());
+                        }
+                        if (StringUtils.isBlank(trade.getExpiryDate()) && node.hasNonNull("expiry_date")) {
+                            trade.setExpiryDate(node.get("expiry_date").asText());
+                        }
+                        if (StringUtils.isBlank(trade.getTradeDetails())) {
+                            trade.setTradeDetails(trade.buildSummaryDetails());
+                        }
+                        trades.add(trade);
+                    }
                 }
             }
             return trades;
@@ -163,6 +183,42 @@ public class TradeHistoryRepository {
             throw e;
         } catch (Exception e) {
             throw new IOException("Failed to retrieve historical trades: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Builds a compacted {@code trade_data} JSONB payload by dropping nulls, redundant row-level
+     * keys ({@code symbol}, {@code expiryDate}, {@code tradeDetails}), and duplicated option contract
+     * metadata inside {@code legs[*].optionData}.
+     */
+    ObjectNode buildCompactTradeDataNode(ObjectMapper mapper, Trade trade) {
+        ObjectNode root = mapper.valueToTree(trade);
+        OMITTED_TOP_LEVEL_KEYS.forEach(root::remove);
+        stripNullFields(root);
+
+        JsonNode legsNode = root.get("legs");
+        if (legsNode instanceof ArrayNode legsArray) {
+            for (JsonNode legNode : legsArray) {
+                if (legNode instanceof ObjectNode legObj) {
+                    JsonNode optNode = legObj.get("optionData");
+                    if (optNode instanceof ObjectNode optObj) {
+                        OMITTED_OPTION_DATA_KEYS.forEach(optObj::remove);
+                        stripNullFields(optObj);
+                    }
+                    stripNullFields(legObj);
+                }
+            }
+        }
+        return root;
+    }
+
+    private void stripNullFields(ObjectNode node) {
+        Iterator<Map.Entry<String, JsonNode>> it = node.fields();
+        while (it.hasNext()) {
+            JsonNode val = it.next().getValue();
+            if (val == null || val.isNull()) {
+                it.remove();
+            }
         }
     }
 }

@@ -4,6 +4,9 @@ import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.ScreenerExecutionResult;
+import com.hemasundar.services.supabase.CustomScreenerRepository;
+import com.hemasundar.services.supabase.IVDataRepository;
+import com.hemasundar.services.supabase.ScreenerResultRepository;
 import com.hemasundar.technical.MathExpression;
 import com.hemasundar.technical.PriceDropScreener;
 import com.hemasundar.technical.RelationalOperator;
@@ -38,7 +41,11 @@ public class ScreenerExecutionServiceTest {
     @Mock
     private TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService;
     @Mock
-    private SupabaseService supabaseService;
+    private IVDataRepository ivDataRepository;
+    @Mock
+    private ScreenerResultRepository screenerResultRepository;
+    @Mock
+    private CustomScreenerRepository customScreenerRepository;
     @Mock
     private SecuritiesResolver securitiesResolver;
     @Mock
@@ -58,7 +65,9 @@ public class ScreenerExecutionServiceTest {
     public void setUp() {
         MockitoAnnotations.openMocks(this);
         screenerExecutionService = new ScreenerExecutionService(
-                supabaseService,
+                ivDataRepository,
+                screenerResultRepository,
+                customScreenerRepository,
                 securitiesResolver,
                 executionStateTracker,
                 thinkOrSwimAPIs,
@@ -95,7 +104,7 @@ public class ScreenerExecutionServiceTest {
 
         screenerExecutionService.executeScreeners(Set.of(0), List.of(config));
 
-        verify(supabaseService, times(1)).saveScreenerResult(any(ScreenerExecutionResult.class));
+        verify(screenerResultRepository, times(1)).saveScreenerResult(any(ScreenerExecutionResult.class));
         verify(telegramUtils, times(1)).sendTechnicalScreenerAlert(anyString(), anyList());
     }
 
@@ -113,21 +122,21 @@ public class ScreenerExecutionServiceTest {
 
         screenerExecutionService.executeScreeners(Set.of(0), List.of(config));
 
-        verify(supabaseService, times(1)).saveScreenerResult(any(ScreenerExecutionResult.class));
+        verify(screenerResultRepository, times(1)).saveScreenerResult(any(ScreenerExecutionResult.class));
     }
 
     @Test
     public void testExecuteScreeners_EmptySelection() throws IOException {
         screenerExecutionService.executeScreeners(Collections.emptySet(), List.of(ScreenerConfig.builder().screenerType(ScreenerType.PRICE_DROP).build()));
-        verify(supabaseService, never()).saveScreenerResult(any());
+        verify(screenerResultRepository, never()).saveScreenerResult(any());
     }
 
     @Test
     public void testGetLatestScreenerResults() throws IOException {
-        when(supabaseService.getAllLatestScreenerResults()).thenReturn(Collections.emptyList());
+        when(screenerResultRepository.getAllLatestScreenerResults()).thenReturn(Collections.emptyList());
         List<ScreenerExecutionResult> results = screenerExecutionService.getLatestScreenerResults();
         assertNotNull(results);
-        verify(supabaseService).getAllLatestScreenerResults();
+        verify(screenerResultRepository).getAllLatestScreenerResults();
     }
 
     @Test
@@ -145,7 +154,7 @@ public class ScreenerExecutionServiceTest {
 
         screenerExecutionService.executeCustomScreener(config);
 
-        verify(supabaseService, times(1)).saveCustomScreenerResult(any(ScreenerExecutionResult.class), anyList());
+        verify(customScreenerRepository, times(1)).saveCustomScreenerResult(any(ScreenerExecutionResult.class));
     }
 
     @Test
@@ -163,7 +172,7 @@ public class ScreenerExecutionServiceTest {
 
         screenerExecutionService.executeCustomScreener(config, 42L);
 
-        verify(supabaseService, times(1)).updateCustomScreenerResult(eq(42L), any(ScreenerExecutionResult.class), anyList());
+        verify(customScreenerRepository, times(1)).updateCustomScreenerResult(eq(42L), any(ScreenerExecutionResult.class));
     }
 
     @Test
@@ -188,8 +197,8 @@ public class ScreenerExecutionServiceTest {
 
         screenerExecutionService.executeCustomScreeners(List.of(config1, config2), List.of(51L, 52L));
 
-        verify(supabaseService).updateCustomScreenerResult(eq(51L), any(), anyList());
-        verify(supabaseService).updateCustomScreenerResult(eq(52L), any(), anyList());
+        verify(customScreenerRepository).updateCustomScreenerResult(eq(51L), any());
+        verify(customScreenerRepository).updateCustomScreenerResult(eq(52L), any());
     }
 
     @Test
@@ -215,46 +224,35 @@ public class ScreenerExecutionServiceTest {
 
         screenerExecutionService.executeCustomScreeners(List.of(config1, config2), Arrays.asList(51L, 52L));
 
-        verify(supabaseService).updateCustomScreenerResult(eq(51L), any(), anyList());
-        verify(supabaseService, never()).updateCustomScreenerResult(eq(52L), any(), anyList());
+        verify(customScreenerRepository).updateCustomScreenerResult(eq(51L), any());
+        verify(customScreenerRepository, never()).updateCustomScreenerResult(eq(52L), any());
     }
 
     @Test
     public void testExecuteCustomScreeners_EmptyList() throws IOException {
         screenerExecutionService.executeCustomScreeners(Collections.emptyList(), Collections.emptyList());
-        verify(supabaseService, never()).updateCustomScreenerResult(anyLong(), any(), anyList());
+        verify(customScreenerRepository, never()).updateCustomScreenerResult(anyLong(), any());
     }
 
     @Test
-    public void testGetLatestScreenerResults_EnrichesFilterConfigAndHandlesErrors() throws IOException {
-        ScreenerExecutionResult unenriched = ScreenerExecutionResult.builder()
+    public void testGetLatestScreenerResults_DelegatesDirectlyToRepository() throws IOException {
+        ScreenerExecutionResult row1 = ScreenerExecutionResult.builder()
                 .screenerName("RSI Screener")
                 .screenerId("RSI_OVERSOLD")
+                .filterConfig(Map.of("rsi", "OVERSOLD"))
                 .build();
-        ScreenerExecutionResult preEnriched = ScreenerExecutionResult.builder()
+        ScreenerExecutionResult row2 = ScreenerExecutionResult.builder()
                 .screenerName("Other")
                 .filterConfig(Map.of("existing", true))
                 .build();
 
-        ScreenerConfig cfg = ScreenerConfig.builder()
-                .alias("RSI Screener")
-                .screenerType(ScreenerType.RSI_OVERSOLD)
-                .filterConfig(Map.of("rsi", "OVERSOLD"))
-                .build();
-
-        when(supabaseService.getAllLatestScreenerResults()).thenReturn(List.of(unenriched, preEnriched));
-        when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Map.of("portfolio", List.of("AAPL")));
-        when(strategiesConfigLoader.loadScreeners(anyMap())).thenReturn(List.of(cfg));
+        when(screenerResultRepository.getAllLatestScreenerResults()).thenReturn(List.of(row1, row2));
 
         List<ScreenerExecutionResult> results = screenerExecutionService.getLatestScreenerResults();
         assertEquals(results.size(), 2);
         assertEquals(results.get(0).getFilterConfig(), Map.of("rsi", "OVERSOLD"));
         assertEquals(results.get(1).getFilterConfig(), Map.of("existing", true));
-
-        when(strategiesConfigLoader.loadScreeners(anyMap())).thenThrow(new RuntimeException("load failed"));
-        List<ScreenerExecutionResult> fallback = screenerExecutionService.getLatestScreenerResults();
-        assertEquals(fallback.size(), 2);
-        assertNull(fallback.get(0).getFilterConfig());
+        verifyNoInteractions(strategiesConfigLoader);
     }
 
     @Test
@@ -292,7 +290,7 @@ public class ScreenerExecutionServiceTest {
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), eq(5), any(), any()))
                 .thenReturn(List.of(ScreeningResult.builder().symbol("MSFT").build()));
         doThrow(new RuntimeException("tg fail")).when(telegramUtils).sendTechnicalScreenerAlert(anyString(), anyList());
-        doThrow(new RuntimeException("db fail")).when(supabaseService).saveScreenerResult(any());
+        doThrow(new RuntimeException("db fail")).when(screenerResultRepository).saveScreenerResult(any());
 
         screenerExecutionService.executeScreeners(
                 Set.of(0, 1, 2),

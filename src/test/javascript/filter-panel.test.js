@@ -19,7 +19,7 @@ const {
     renderTemplateAccordionList,
     executeAllCustomCards,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
     beforeEach(() => {
@@ -218,7 +218,7 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         expect(reloaded).toBe(true);
         expect(pollUntilSpy).toHaveBeenCalledTimes(1);
 
-        const { renderConfig } = require('../../main/resources/static/app');
+        const { renderConfig } = require('./helpers/test-barrel');
         const cfgOut = document.getElementById('config-out');
         renderConfig({ optionsStrategies: [{ alias: 'S1', strategyType: 'PUT_CREDIT_SPREAD', enabled: false }] }, cfgOut, {});
         const hdr = cfgOut.querySelector('.config-card-header');
@@ -232,7 +232,7 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         expect(tgHdr.nextElementSibling.classList.contains('hidden')).toBe(false);
 
         // checkExecutionStatus running + executeSelected success + renderTechnicalFiltersPanel
-        const { checkExecutionStatus, renderTechnicalFiltersPanel } = require('../../main/resources/static/app');
+        const { checkExecutionStatus, renderTechnicalFiltersPanel } = require('./helpers/test-barrel');
         document.body.innerHTML = `
             <div data-tech-filters data-tech-title="Tech Filters" data-tech-subtitle="Sub" data-tech-content-id="tf-body"></div>
             <div id="strategy-checkboxes"><input type="checkbox" value="0" checked data-type="strategy"></div>

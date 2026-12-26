@@ -113,7 +113,6 @@ Guards against earnings assignment risk:
   termType: "Medium Term"
   strategyType: "SHORT_PUT"
   descriptionFile: "strategies/short_put.md"
-  filterType: "CreditSpreadFilter"
   securitiesFile: "portfolio, tracking, 2026"
   filter:
     conditions:

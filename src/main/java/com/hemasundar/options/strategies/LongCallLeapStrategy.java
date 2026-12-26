@@ -10,7 +10,7 @@ import com.hemasundar.options.models.OptionChainResponse.OptionData;
 import com.hemasundar.options.models.OptionType;
 import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.TradeSetup;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.technical.MathExpression;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -34,8 +34,8 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
     public LongCallLeapStrategy(StrategyType strategyType,
                                 FinnHubAPIs finnHubAPIs,
                                 ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                Optional<SupabaseService> supabaseService) {
-        super(strategyType, finnHubAPIs, thinkOrSwimAPIs, supabaseService);
+                                Optional<IVDataRepository> ivDataRepository) {
+        super(strategyType, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
     }
 
     @Override

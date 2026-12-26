@@ -105,7 +105,6 @@ Undefined risk strategies should avoid unexpected earnings volatility:
   termType: "Up To Medium Term"
   strategyType: "SHORT_STRANGLE"
   descriptionFile: "strategies/short_strangle.md"
-  filterType: "ShortStrangleFilter"
   securitiesFile: "portfolio, tracking, 2026"
   filter:
     conditions:

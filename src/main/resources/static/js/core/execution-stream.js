@@ -216,9 +216,8 @@ function openEventStream({ onStatus, onLogs, onFallback } = {}) {
     };
 
     const headers = { 'Accept': 'text/event-stream' };
-    const apiClient = (typeof window !== 'undefined' && window.API) ? window.API : API;
-    if (apiClient && apiClient._accessToken) {
-        headers['Authorization'] = `Bearer ${apiClient._accessToken}`;
+    if (API && API._accessToken) {
+        headers['Authorization'] = `Bearer ${API._accessToken}`;
     }
 
     (async () => {
@@ -269,7 +268,6 @@ function openEventStream({ onStatus, onLogs, onFallback } = {}) {
  */
 function handleExecutionStatusUpdate(status, onComplete) {
     if (!status) return;
-    const apiClient = (typeof window !== 'undefined' && window.API) ? window.API : API;
     if (!status.running) {
         appState.currentExecutionTaskName = '';
         stopPolling();
@@ -284,7 +282,7 @@ function handleExecutionStatusUpdate(status, onComplete) {
             showErrorPanel(status.alerts);
         }
     }
-    return apiClient;
+    return API;
 }
 
 /**
@@ -294,10 +292,9 @@ function handleExecutionStatusUpdate(status, onComplete) {
  */
 function startPollingFallback(onComplete) {
     clearInterval(pollInterval);
-    const apiClient = (typeof window !== 'undefined' && window.API) ? window.API : API;
     pollInterval = setInterval(async () => {
         try {
-            const status = await apiClient.get('/api/status');
+            const status = await API.get('/api/status');
             handleExecutionStatusUpdate(status, onComplete);
         } catch (e) {
             clearInterval(pollInterval);

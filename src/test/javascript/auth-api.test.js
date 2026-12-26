@@ -11,7 +11,7 @@ const {
     signInWithApple,
     appState,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 describe('Auth & REST API Client Tests', () => {
     beforeEach(() => {
@@ -356,7 +356,7 @@ describe('Auth & REST API Client Tests', () => {
             API.get = jest.fn()
                 .mockResolvedValueOnce({ equityStatus: 'PRE_MARKET', optionsStatus: 'POST_MARKET' })
                 .mockRejectedValueOnce(new Error('offline'));
-            const { fetchAndRenderMarketStatus, cancelExecution, startTimer, stopTimer } = require('../../main/resources/static/app');
+            const { fetchAndRenderMarketStatus, cancelExecution, startTimer, stopTimer } = require('./helpers/test-barrel');
             await fetchAndRenderMarketStatus();
             expect(document.querySelector('.market-status-container').textContent).toContain('PRE MARKET');
             await fetchAndRenderMarketStatus();
@@ -388,7 +388,7 @@ describe('Auth & REST API Client Tests', () => {
                 startPolling,
                 stopPolling,
                 pollUntilComplete
-            } = require('../../main/resources/static/app');
+            } = require('./helpers/test-barrel');
 
             document.body.innerHTML = `<div class="main-content"></div>`;
             showErrorPanel([

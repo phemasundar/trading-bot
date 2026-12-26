@@ -5,6 +5,7 @@ import com.hemasundar.config.ApplicationConfigValidator;
 import com.hemasundar.config.ConfigValidationInterceptor;
 import com.hemasundar.config.RolesConfigLoader;
 import com.hemasundar.config.StrategiesConfigLoader;
+import com.hemasundar.config.TechnicalFilterChainParser;
 import com.hemasundar.config.properties.SupabaseConfig;
 import com.hemasundar.dto.CustomExecuteRequest;
 import com.hemasundar.dto.ExecuteRequest;
@@ -17,7 +18,8 @@ import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.ScreenerExecutionService;
 import com.hemasundar.services.StrategyExecutionService;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.CustomExecutionRepository;
+import com.hemasundar.services.supabase.StrategyResultRepository;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import org.mockito.Mock;
@@ -71,7 +73,11 @@ public class StrategyExecutionControllerTest {
     @Mock
     private SupabaseConfig supabaseConfig;
     @Mock
-    private SupabaseService supabaseService;
+    private StrategyResultRepository strategyResultRepository;
+    @Mock
+    private CustomExecutionRepository customExecutionRepository;
+    @Mock
+    private TechnicalFilterChainParser technicalFilterChainParser;
     @Mock
     private WikipediaSecuritiesFetcher wikipediaFetcher;
     @Mock
@@ -98,10 +104,11 @@ public class StrategyExecutionControllerTest {
         asyncExecutor.setVirtualThreads(true);
         taskExecutor = asyncExecutor;
 
-        executionRequestMapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher);
+        executionRequestMapper = new ExecutionRequestMapper(
+                strategiesConfigLoader, securitiesResolver, wikipediaFetcher, technicalFilterChainParser);
         strategyController = new StrategyExecutionController(
                 executionService, screenerExecutionService, stateTracker,
-                filterLogStore, supabaseService, executionRequestMapper, taskExecutor);
+                filterLogStore, strategyResultRepository, customExecutionRepository, executionRequestMapper, taskExecutor);
 
         mockMvc = MockMvcBuilders.standaloneSetup(
                         strategyController,
@@ -136,11 +143,11 @@ public class StrategyExecutionControllerTest {
 
     @Test
     public void testGetLatestResults_ErrorAndCustomResults() throws Exception {
-        when(supabaseService.getAllLatestStrategyResults()).thenThrow(new IOException("DB error"));
+        when(strategyResultRepository.getAllLatestStrategyResults()).thenThrow(new IOException("DB error"));
         mockMvc.perform(get("/api/results"))
                 .andExpect(status().isInternalServerError());
 
-        when(supabaseService.getRecentCustomExecutions(10)).thenReturn(Collections.emptyList());
+        when(customExecutionRepository.getRecentCustomExecutions(10)).thenReturn(Collections.emptyList());
         mockMvc.perform(get("/api/results/custom?limit=10"))
                 .andExpect(status().isOk());
     }
@@ -229,7 +236,7 @@ public class StrategyExecutionControllerTest {
                 .andExpect(jsonPath("$.error").value("An execution is already running"));
 
         when(stateTracker.isExecutionRunning()).thenReturn(false);
-        when(supabaseService.getRecentCustomExecutions(100)).thenReturn(Collections.emptyList());
+        when(customExecutionRepository.getRecentCustomExecutions(100)).thenReturn(Collections.emptyList());
         mockMvc.perform(post("/api/execute/custom/batch")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("[]"))
@@ -239,8 +246,8 @@ public class StrategyExecutionControllerTest {
         StrategyResult mockResult = new StrategyResult();
         mockResult.setStrategyId("123");
         mockResult.setStrategyName("Bullish Put Spread");
-        mockResult.setFilterConfig("{\"strategyType\":\"PUT_CREDIT_SPREAD\",\"securities\":\"AAPL\"}");
-        when(supabaseService.getRecentCustomExecutions(100)).thenReturn(List.of(mockResult));
+        mockResult.setFilterConfig(Map.of("strategyType", "PUT_CREDIT_SPREAD", "securities", "AAPL"));
+        when(customExecutionRepository.getRecentCustomExecutions(100)).thenReturn(List.of(mockResult));
         mockMvc.perform(post("/api/execute/custom/batch")
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -307,9 +314,9 @@ public class StrategyExecutionControllerTest {
         mockMvc.perform(delete("/api/results/custom/123"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deleted").value(true));
-        verify(supabaseService).deleteCustomExecution("123");
+        verify(customExecutionRepository).deleteCustomExecution("123");
 
-        doThrow(new IOException("DB error")).when(supabaseService).deleteCustomExecution("123");
+        doThrow(new IOException("DB error")).when(customExecutionRepository).deleteCustomExecution("123");
         mockMvc.perform(delete("/api/results/custom/123"))
                 .andExpect(status().isInternalServerError());
 
@@ -369,7 +376,7 @@ public class StrategyExecutionControllerTest {
         };
         StrategyExecutionController customController = new StrategyExecutionController(
                 executionService, screenerExecutionService, stateTracker,
-                filterLogStore, supabaseService, executionRequestMapper, rejectingExecutor);
+                filterLogStore, strategyResultRepository, customExecutionRepository, executionRequestMapper, rejectingExecutor);
         MockMvc customMockMvc = MockMvcBuilders.standaloneSetup(customController)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .addInterceptors(interceptor)

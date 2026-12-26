@@ -210,7 +210,6 @@ Guards against holding positions across volatility-crushing earnings releases:
   termType: "Short Term"
   strategyType: "BULLISH_ZEBRA"
   descriptionFile: "strategies/bullish_zebra.md"
-  filterType: "ZebraFilter"
   securitiesFile: "portfolio, tracking, 2026, top100, SPY, QQQ"
   filter:
     conditions:

@@ -9,6 +9,8 @@ import com.hemasundar.options.models.OptionChainResponse.ExpirationDateKey;
 import com.hemasundar.options.models.OptionChainResponse.OptionData;
 import com.hemasundar.pojos.EarningsCalendarResponse;
 import com.hemasundar.pojos.EarningsCalendarResponse.EarningCalendar;
+import com.hemasundar.services.supabase.ExpectedMoveRepository;
+import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.utils.OptionChainCache;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -41,7 +43,10 @@ public class ExpectedMoveSnapshotServiceTest {
             Instant.parse("2026-10-27T15:00:00Z"), ZoneOffset.UTC);
 
     @Mock
-    private SupabaseService supabaseService;
+    private ExpectedMoveRepository expectedMoveRepository;
+
+    @Mock
+    private IVDataRepository ivDataRepository;
 
     @Mock
     private QuotesCache quotesCache;
@@ -54,12 +59,12 @@ public class ExpectedMoveSnapshotServiceTest {
     @BeforeMethod
     public void setup() {
         MockitoAnnotations.openMocks(this);
-        service = new ExpectedMoveSnapshotService(supabaseService, quotesCache, finnHubAPIs, FIXED_CLOCK);
+        service = new ExpectedMoveSnapshotService(expectedMoveRepository, ivDataRepository, quotesCache, finnHubAPIs, FIXED_CLOCK);
     }
 
     @Test
     public void testBuildSnapshot_CoversWeeklyMonthlyEarningsAndLeaps2Sigma() throws IOException {
-        when(supabaseService.getIVStats("NVDA")).thenReturn(Map.of(
+        when(ivDataRepository.getIVStats("NVDA")).thenReturn(Map.of(
                 "currentIV", 45.0,
                 "ivRank", 38.4,
                 "ivPercentile", 44.1,
@@ -123,14 +128,14 @@ public class ExpectedMoveSnapshotServiceTest {
         when(cache.isCached("NVDA")).thenReturn(true);
         when(cache.isCached("UNCACHED")).thenReturn(false);
         when(cache.get("NVDA")).thenReturn(chain);
-        when(supabaseService.getIVStats("NVDA")).thenReturn(Map.of("currentIV", 40.0));
+        when(ivDataRepository.getIVStats("NVDA")).thenReturn(Map.of("currentIV", 40.0));
 
         service.captureAndPersistForBatch(List.of("NVDA", "UNCACHED"), cache);
 
         verify(cache, never()).get("UNCACHED");
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<ExpectedMoveSnapshotDto>> captor = ArgumentCaptor.forClass(List.class);
-        verify(supabaseService).saveExpectedMoveSnapshots(captor.capture());
+        verify(expectedMoveRepository).saveExpectedMoveSnapshots(captor.capture());
         Assert.assertEquals(captor.getValue().size(), 1);
         Assert.assertEquals(captor.getValue().get(0).getSymbol(), "NVDA");
     }
@@ -142,10 +147,10 @@ public class ExpectedMoveSnapshotServiceTest {
 
         when(cache.isCached("AAPL")).thenReturn(true);
         when(cache.get("AAPL")).thenReturn(chain);
-        doThrow(new IOException("DB timeout")).when(supabaseService).saveExpectedMoveSnapshots(anyList());
+        doThrow(new IOException("DB timeout")).when(expectedMoveRepository).saveExpectedMoveSnapshots(anyList());
 
         service.captureAndPersistForBatch(List.of("AAPL"), cache);
-        verify(supabaseService).saveExpectedMoveSnapshots(anyList());
+        verify(expectedMoveRepository).saveExpectedMoveSnapshots(anyList());
     }
 
     @Test
@@ -163,20 +168,20 @@ public class ExpectedMoveSnapshotServiceTest {
     @Test
     public void testClassifyExpirationType_CoversAllBranches() {
         Assert.assertEquals(
-                ExpectedMoveSnapshotService.classifyExpirationType(400, "W", LocalDate.of(2028, 1, 21)),
+                ExpirationCycleClassifier.classifyExpirationType(400, "W", LocalDate.of(2028, 1, 21)),
                 "LEAPS");
         Assert.assertEquals(
-                ExpectedMoveSnapshotService.classifyExpirationType(30, "S", LocalDate.of(2026, 11, 20)),
+                ExpirationCycleClassifier.classifyExpirationType(30, "S", LocalDate.of(2026, 11, 20)),
                 "MONTHLY");
         Assert.assertEquals(
-                ExpectedMoveSnapshotService.classifyExpirationType(30, "W", LocalDate.of(2026, 11, 20)),
+                ExpirationCycleClassifier.classifyExpirationType(30, "W", LocalDate.of(2026, 11, 20)),
                 "WEEKLY");
         // Fallback 3rd Friday check when Schwab type is absent
         Assert.assertEquals(
-                ExpectedMoveSnapshotService.classifyExpirationType(24, null, LocalDate.of(2026, 11, 20)),
+                ExpirationCycleClassifier.classifyExpirationType(24, null, LocalDate.of(2026, 11, 20)),
                 "MONTHLY");
         Assert.assertEquals(
-                ExpectedMoveSnapshotService.classifyExpirationType(10, null, LocalDate.of(2026, 11, 6)),
+                ExpirationCycleClassifier.classifyExpirationType(10, null, LocalDate.of(2026, 11, 6)),
                 "WEEKLY");
     }
 

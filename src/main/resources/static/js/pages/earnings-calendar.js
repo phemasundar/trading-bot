@@ -60,9 +60,7 @@ async function initEarningsCalendar(preserveMonth = false) {
         }
     } else if (_calRefreshPollTimer) {
         stopEarningsRefreshPolling();
-        if (typeof showToast === 'function') {
-            showToast('Earnings calendar refreshed for all project stocks', 'success');
-        }
+        showToast('Earnings calendar refreshed for all project stocks', 'success');
     }
 }
 
@@ -85,7 +83,7 @@ async function refreshAllEarnings() {
                 btn.classList.remove('syncing');
                 if (textEl) textEl.textContent = 'Refresh Earnings';
             }
-            if (typeof showToast === 'function') showToast(res.error, 'error');
+            showToast(res.error, 'error');
             return;
         }
         if (!_calRefreshPollTimer) {
@@ -98,7 +96,7 @@ async function refreshAllEarnings() {
             btn.classList.remove('syncing');
             if (textEl) textEl.textContent = 'Refresh Earnings';
         }
-        if (typeof showToast === 'function') showToast('Failed to refresh earnings calendar', 'error');
+        showToast('Failed to refresh earnings calendar', 'error');
     }
 }
 
@@ -130,7 +128,7 @@ function renderLastPulled(isoStr) {
         minute: '2-digit',
         timeZoneName: 'short'
     });
-    const age = typeof timeAgo === 'function' ? timeAgo(isoStr) : '';
+    const age = timeAgo(isoStr);
     const prefix = isMobile ? 'Pulled: ' : 'Last Pulled: ';
     el.textContent = age && age !== 'Unknown'
         ? `${prefix}${formatted} (${age})`

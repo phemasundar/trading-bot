@@ -4,7 +4,8 @@ import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.config.properties.SupabaseConfig;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.IVDataCollector;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
+import com.hemasundar.services.supabase.SecurityIndicatorsRepository;
 import com.hemasundar.utils.SchwabApiExecutor;
 import com.hemasundar.utils.TelegramUtils;
 import com.hemasundar.utils.WikipediaSecuritiesFetcher;
@@ -25,7 +26,10 @@ import static org.testng.Assert.*;
 public class IVDataJobServiceTest {
 
     @Mock
-    private SupabaseService supabaseService;
+    private IVDataRepository ivDataRepository;
+
+    @Mock
+    private SecurityIndicatorsRepository securityIndicatorsRepository;
 
     @Mock
     private SupabaseConfig supabaseConfig;
@@ -51,7 +55,8 @@ public class IVDataJobServiceTest {
     public void setup() {
         MockitoAnnotations.openMocks(this);
         ivDataJobService = new IVDataJobService(
-                Optional.of(supabaseService),
+                Optional.of(ivDataRepository),
+                Optional.of(securityIndicatorsRepository),
                 supabaseConfig,
                 ThinkOrSwimAPIs,
                 telegramUtils,
@@ -84,7 +89,7 @@ public class IVDataJobServiceTest {
         spyService.runIVDataCollection();
 
         // Verify data was saved
-        verify(supabaseService, times(1)).upsertIVDataBatch(List.of(dataPoint));
+        verify(ivDataRepository, times(1)).upsertIVDataBatch(List.of(dataPoint));
 
         // Verify summary was sent
         verify(telegramUtils, atLeastOnce()).sendMessage(anyString());
@@ -118,8 +123,8 @@ public class IVDataJobServiceTest {
         spyService.runIVDataCollection();
 
         // Only AAPL should be persisted
-        verify(supabaseService, times(1)).upsertIVDataBatch(List.of(aaplDataPoint));
-        verify(supabaseService, never()).upsertIVData(nvrDataPoint);
+        verify(ivDataRepository, times(1)).upsertIVDataBatch(List.of(aaplDataPoint));
+        verify(ivDataRepository, never()).upsertIVData(nvrDataPoint);
 
         // Telegram summary should mention the skipped symbol
         verify(telegramUtils, atLeastOnce()).sendMessage(argThat(msg ->
@@ -153,7 +158,7 @@ public class IVDataJobServiceTest {
 
         spyService.runIVDataCollection();
 
-        verify(supabaseService, times(1)).upsertIVDataBatch(anyList());
+        verify(ivDataRepository, times(1)).upsertIVDataBatch(anyList());
         verify(telegramUtils, atLeastOnce()).sendMessage(argThat(msg ->
                 msg.contains("FAIL_SYM")));
     }
@@ -225,13 +230,13 @@ public class IVDataJobServiceTest {
 
         spyService.runIVDataCollection();
 
-        verify(supabaseService, times(1)).upsertIVDataBatch(List.of(recovered));
+        verify(ivDataRepository, times(1)).upsertIVDataBatch(List.of(recovered));
     }
 
     @Test(expectedExceptions = IllegalStateException.class)
     public void testRunIVDataCollection_ThrowsWhenSupabaseAbsent() {
         IVDataJobService noSupabase = new IVDataJobService(
-                Optional.empty(), supabaseConfig, ThinkOrSwimAPIs,
+                Optional.empty(), Optional.empty(), supabaseConfig, ThinkOrSwimAPIs,
                 telegramUtils, ivDataCollector, schwabApiExecutor, wikipediaFetcher);
         noSupabase.runIVDataCollection();
     }
@@ -249,21 +254,21 @@ public class IVDataJobServiceTest {
             return syms.stream().map(func).toList();
         });
 
-        doThrow(new RuntimeException("batch fail")).when(supabaseService).upsertIVDataBatch(anyList());
-        doThrow(new RuntimeException("msft fail")).when(supabaseService).upsertIVData(dp2);
-        doThrow(new RuntimeException("refresh warn")).when(supabaseService).updateSecurityIndicatorsIV(anySet());
+        doThrow(new RuntimeException("batch fail")).when(ivDataRepository).upsertIVDataBatch(anyList());
+        doThrow(new RuntimeException("msft fail")).when(ivDataRepository).upsertIVData(dp2);
+        doThrow(new RuntimeException("refresh warn")).when(securityIndicatorsRepository).updateSecurityIndicatorsIV(anySet());
 
         IVDataJobService spyService = spy(ivDataJobService);
         doReturn(Set.of("AAPL", "MSFT")).when(spyService).loadAllSecurities();
 
         // Both batch fails and retry has AAPL succeed + MSFT fail individually -> throws (<90% success) or succeeds depending on retry
-        doNothing().doThrow(new RuntimeException("msft fail 2")).when(supabaseService).upsertIVData(dp2);
+        doNothing().doThrow(new RuntimeException("msft fail 2")).when(ivDataRepository).upsertIVData(dp2);
         try {
             spyService.runIVDataCollection();
         } catch (IllegalStateException ignored) {
             // Expected if successRate < 90%
         }
-        verify(supabaseService, atLeastOnce()).upsertIVData(dp1);
+        verify(ivDataRepository, atLeastOnce()).upsertIVData(dp1);
         verify(telegramUtils, atLeastOnce()).sendMessage(anyString());
     }
 

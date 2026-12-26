@@ -9,6 +9,8 @@ import com.hemasundar.events.StrategyExecutionCompletedEvent;
 import com.hemasundar.options.models.OptionsConfig;
 import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.pojos.QuotesResponse.QuoteData;
+import com.hemasundar.services.supabase.CustomExecutionRepository;
+import com.hemasundar.services.supabase.StrategyResultRepository;
 import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.TelegramUtils;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +32,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class StrategyResultFinalizer {
 
-    private final SupabaseService supabaseService;
+    private final StrategyResultRepository strategyResultRepository;
+    private final CustomExecutionRepository customExecutionRepository;
     private final TelegramUtils telegramUtils;
     private final ApplicationEventPublisher eventPublisher;
     private final ExecutionStateTracker executionStateTracker;
@@ -134,7 +137,7 @@ public class StrategyResultFinalizer {
             Long customResultId) {
         if (!isCustomExecution) {
             try {
-                supabaseService.saveStrategyResult(result);
+                strategyResultRepository.saveStrategyResult(result);
                 log.debug("[{}] Saved strategy result to database", config.getName());
             } catch (IOException e) {
                 executionStateTracker.addAlert(ExecutionAlert.Severity.ERROR, AlertMessages.SRC_SUPABASE,
@@ -145,10 +148,10 @@ public class StrategyResultFinalizer {
 
         try {
             if (customResultId != null && customResultId > 0) {
-                supabaseService.updateCustomExecutionResult(customResultId, result, config.getSecurities());
+                customExecutionRepository.updateCustomExecutionResult(customResultId, result);
                 log.debug("Updated custom execution result in Supabase: id={}", customResultId);
             } else {
-                supabaseService.saveCustomExecutionResult(result, config.getSecurities());
+                customExecutionRepository.saveCustomExecutionResult(result);
                 log.debug("Saved custom execution result to Supabase: {}", config.getName());
             }
         } catch (IOException e) {

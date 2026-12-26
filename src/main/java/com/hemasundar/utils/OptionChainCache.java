@@ -81,25 +81,6 @@ public class OptionChainCache extends AbstractApiCache<OptionChainResponse> {
     }
 
     /**
-     * Gets OptionChainResponses for a list of symbols.
-     * Uses lazy loading - only fetches from API if not already cached.
-     *
-     * @param symbols List of stock symbols
-     * @return List of OptionChainResponse objects
-     */
-    public List<OptionChainResponse> getAll(List<String> symbols) {
-        List<OptionChainResponse> responses = new ArrayList<>();
-        for (String symbol : symbols) {
-            try {
-                responses.add(get(symbol));
-            } catch (Exception e) {
-                log.error("Failed to fetch {}: {}", symbol, e.getMessage());
-            }
-        }
-        return responses;
-    }
-
-    /**
      * Prints cache statistics.
      */
     @Override

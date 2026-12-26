@@ -103,7 +103,6 @@ Prevents explosive earnings gaps from violating both wings:
   termType: "Medium Term"
   strategyType: "IRON_CONDOR"
   descriptionFile: "strategies/iron_condor.md"
-  filterType: "IronCondorFilter"
   securitiesFile: "portfolio, tracking, 2026"
   filter:
     conditions:

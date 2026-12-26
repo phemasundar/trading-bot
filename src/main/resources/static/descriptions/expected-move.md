@@ -311,7 +311,7 @@ Configured in `strategies-config.yml`:
    - In `StrategyExecutionService.java`, each 16-symbol micro-batch pre-populates:
      - `OptionChainCache` (single Schwab option chain fetch per unique symbol)
      - `QuotesCache` (single bulk Schwab quotes request per micro-batch)
-     - `IVDataRepository.ivStatsCache` via `supabaseService.preloadIVStats(microBatch)` (single PostgREST RPC `get_iv_stats_bulk` call per micro-batch, including negative-cache entries for `< 20`-row symbols)
+     - `IVDataRepository.ivStatsCache` via `ivDataRepository.preloadIVStats(microBatch)` (single PostgREST RPC `get_iv_stats_bulk` call per micro-batch, including negative-cache entries for `< 20`-row symbols)
      - `EarningsRepository` Caffeine cache (hydrated from Supabase `public.earnings_events`) via upfront `finnHubAPIs.getEarningsByTicker(...)` in `AbstractTradingStrategy.findTrades()`
 2. **Per-`(Symbol, ExpiryDate)` Memoization**:
    - `OptionChainResponse.java` holds a `@JsonIgnore` transient `ConcurrentHashMap<String, ExpectedMoveResult> expectedMoveCache` accessed via `computeIfAbsentExpectedMove(expiryDate, loader)`.
@@ -336,6 +336,6 @@ When a surviving `TradeSetup` is converted via `Trade.fromTradeSetup(setup, symb
      EM tier selection notes: LEAPS geometric lognormal model (DTE > 365, saved currentIV 40.0%)
      ```
 3. **Interactive Row-Click Trade Details Panel (`dashboard.js`)**:
-   - Clicking any trade row on `/index.html` or `/execute.html` renders the formatted `EM (1σ, <Tier>)` range and `EM tier selection notes: <reason>` inside the expandable **Trade Details** panel via `formatExpectedMoveDetail(trade)` (avoiding duplicate lines when `trade.tradeDetails` already embeds the `EM (` / `EM tier selection notes:` lines, while gracefully synthesizing them from structured `expectedMove*` JSON fields for persisted records). No extra column is added to the main trade summary table so horizontal table density remains clean.
+   - Clicking any trade row on `/index.html` or `/execute.html` renders the backend-formatted `EM (1σ, <Tier>)` range and `EM tier selection notes: <reason>` inside the expandable **Trade Details** panel directly from `trade.tradeDetails` (populated by `Trade.fromTradeSetup` and `Trade.buildSummaryDetails`). No extra column is added to the main trade summary table so horizontal table density remains clean.
 4. **Custom Execute Strategy Condition Builder (`/execute.html`)**:
    - `custom-execute.js` includes `LOWER_BREAKEVEN_PRICE`, `UPPER_BREAKEVEN_PRICE`, `LOWER_EXPECTED_MOVE_PRICE`, `UPPER_EXPECTED_MOVE_PRICE`, `DOWNSIDE_EXPECTED_MOVE_DOLLARS`, `UPSIDE_EXPECTED_MOVE_DOLLARS`, `DOWNSIDE_EXPECTED_MOVE_PCT`, and `UPSIDE_EXPECTED_MOVE_PCT` in `TRADE_VARIABLES`, backed by interactive speech-balloon tooltips in `filter-descriptions.json`.

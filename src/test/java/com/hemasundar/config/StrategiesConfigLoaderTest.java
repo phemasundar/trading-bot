@@ -28,13 +28,17 @@ public class StrategiesConfigLoaderTest {
     @Mock
     private com.hemasundar.utils.WikipediaSecuritiesFetcher wikipediaFetcher;
 
+    private TechnicalFilterChainParser filterChainParser;
+
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
         when(putStrategy.getStrategyType()).thenReturn(StrategyType.PUT_CREDIT_SPREAD);
         when(callStrategy.getStrategyType()).thenReturn(StrategyType.CALL_CREDIT_SPREAD);
-        
-        configLoader = new StrategiesConfigLoader(Arrays.asList(putStrategy, callStrategy), wikipediaFetcher);
+
+        com.hemasundar.utils.SecuritiesResolver resolver = new com.hemasundar.utils.SecuritiesResolver(wikipediaFetcher);
+        filterChainParser = new TechnicalFilterChainParser(resolver);
+        configLoader = new StrategiesConfigLoader(Arrays.asList(putStrategy, callStrategy), wikipediaFetcher, resolver, filterChainParser);
         configLoader.init(); // Initialize strategyMap
     }
 
@@ -117,7 +121,7 @@ public class StrategiesConfigLoaderTest {
         Map<String, Object> filters = Map.of(
                 "SIMPLE_MOVING_AVERAGE", Map.of("conditions", List.of("SMA20 >= SMA50"))
         );
-        com.hemasundar.technical.TechnicalFilterChain chain = configLoader.parseTechnicalFilters(filters);
+        com.hemasundar.technical.TechnicalFilterChain chain = filterChainParser.parseTechnicalFilters(filters);
         assertNotNull(chain);
         assertNotNull(chain.getIndicators().getMaFilters().get(20));
         assertNotNull(chain.getIndicators().getMaFilters().get(50));
@@ -128,7 +132,7 @@ public class StrategiesConfigLoaderTest {
         Map<String, Object> filters = Map.of(
                 "SIMPLE_MOVING_AVERAGE", Map.of("conditions", List.of("SMA17 >= SMA50"))
         );
-        configLoader.parseTechnicalFilters(filters);
+        filterChainParser.parseTechnicalFilters(filters);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class, expectedExceptionsMessageRegExp = ".*EMA period 15 is not configured.*")
@@ -136,7 +140,7 @@ public class StrategiesConfigLoaderTest {
         Map<String, Object> filters = Map.of(
                 "EXP_MOVING_AVERAGE", Map.of("conditions", List.of("EMA15 >= EMA21"))
         );
-        configLoader.parseTechnicalFilters(filters);
+        filterChainParser.parseTechnicalFilters(filters);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class, expectedExceptionsMessageRegExp = ".*Volume SMA period 30 is not configured.*")
@@ -144,7 +148,7 @@ public class StrategiesConfigLoaderTest {
         Map<String, Object> filters = Map.of(
                 "DOLLAR_VOLUME", Map.of("conditions", List.of("DOLLAR_VOLUME >= VOLUME_SMA30"))
         );
-        configLoader.parseTechnicalFilters(filters);
+        filterChainParser.parseTechnicalFilters(filters);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class, expectedExceptionsMessageRegExp = ".*High/Drop period 10 is not configured.*")
@@ -152,7 +156,7 @@ public class StrategiesConfigLoaderTest {
         Map<String, Object> filters = Map.of(
                 "PRICE_DROP", Map.of("conditions", List.of("HIGH_10D >= PRICE"))
         );
-        configLoader.parseTechnicalFilters(filters);
+        filterChainParser.parseTechnicalFilters(filters);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class, expectedExceptionsMessageRegExp = ".*RSI period 7 is not configured.*")
@@ -160,7 +164,7 @@ public class StrategiesConfigLoaderTest {
         Map<String, Object> filters = Map.of(
                 "RSI", Map.of("config", Map.of("period", 7), "condition", "OVERSOLD")
         );
-        configLoader.parseTechnicalFilters(filters);
+        filterChainParser.parseTechnicalFilters(filters);
     }
 
     @Test
@@ -173,7 +177,9 @@ public class StrategiesConfigLoaderTest {
                 })
                 .collect(java.util.stream.Collectors.toList());
 
-        StrategiesConfigLoader fullLoader = new StrategiesConfigLoader(allStrategies, wikipediaFetcher);
+        com.hemasundar.utils.SecuritiesResolver fullResolver = new com.hemasundar.utils.SecuritiesResolver(wikipediaFetcher);
+        StrategiesConfigLoader fullLoader = new StrategiesConfigLoader(
+                allStrategies, wikipediaFetcher, fullResolver, new TechnicalFilterChainParser(fullResolver));
         fullLoader.init();
 
         Map<String, List<String>> securitiesMap = Map.of(

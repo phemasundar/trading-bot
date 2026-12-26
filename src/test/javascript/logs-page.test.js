@@ -20,7 +20,7 @@ const {
     fetchAndRenderMarketStatus,
     appState,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 describe('Logs Page Tests', () => {
     beforeEach(() => {

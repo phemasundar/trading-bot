@@ -10,7 +10,8 @@ import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.ScreenerExecutionService;
 import com.hemasundar.services.StrategyExecutionService;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.CustomExecutionRepository;
+import com.hemasundar.services.supabase.StrategyResultRepository;
 import com.hemasundar.technical.ScreenerConfig;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -54,7 +55,8 @@ public class StrategyExecutionController {
     private final ScreenerExecutionService screenerExecutionService;
     private final ExecutionStateTracker stateTracker;
     private final FilterLogStore filterLogStore;
-    private final SupabaseService supabaseService;
+    private final StrategyResultRepository strategyResultRepository;
+    private final CustomExecutionRepository customExecutionRepository;
     private final ExecutionRequestMapper executionRequestMapper;
     private final TaskExecutor applicationTaskExecutor;
 
@@ -110,7 +112,7 @@ public class StrategyExecutionController {
     @GetMapping("/results")
     public ResponseEntity<List<StrategyResult>> getLatestResults() throws IOException {
         try {
-            List<StrategyResult> results = supabaseService.getAllLatestStrategyResults();
+            List<StrategyResult> results = strategyResultRepository.getAllLatestStrategyResults();
             return ResponseEntity.ok()
                     .header("Cache-Control", CACHE_CONTROL_NO_STORE)
                     .body(results);
@@ -132,7 +134,7 @@ public class StrategyExecutionController {
     public ResponseEntity<List<StrategyResult>> getRecentCustomResults(
             @RequestParam(defaultValue = "10") int limit) throws IOException {
         try {
-            List<StrategyResult> results = supabaseService.getRecentCustomExecutions(limit);
+            List<StrategyResult> results = customExecutionRepository.getRecentCustomExecutions(limit);
             return ResponseEntity.ok()
                     .header("Cache-Control", CACHE_CONTROL_NO_STORE)
                     .body(results);
@@ -232,7 +234,7 @@ public class StrategyExecutionController {
         List<CustomExecuteRequest> executionRequests = CollectionUtils.isNotEmpty(requests)
                 ? requests
                 : executionRequestMapper.loadStoredCustomStrategyBatchRequests(
-                        supabaseService.getRecentCustomExecutions(100));
+                        customExecutionRepository.getRecentCustomExecutions(100));
 
         if (CollectionUtils.isEmpty(executionRequests)) {
             throw new IllegalArgumentException("No valid custom strategies found to execute");
@@ -310,7 +312,7 @@ public class StrategyExecutionController {
      */
     @DeleteMapping("/results/custom/{id}")
     public ResponseEntity<Map<String, Object>> deleteCustomResult(@PathVariable String id) throws IOException {
-        supabaseService.deleteCustomExecution(id);
+        customExecutionRepository.deleteCustomExecution(id);
         return ResponseEntity.ok(Map.of("deleted", true, "id", id));
     }
 

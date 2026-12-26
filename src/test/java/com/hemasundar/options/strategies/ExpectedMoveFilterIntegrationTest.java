@@ -14,7 +14,7 @@ import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.OptionFilterValueResolver;
 import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.options.models.ZebraTrade;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.utils.FilterParser;
 import com.hemasundar.utils.StrategyTestUtils;
 import org.mockito.Mock;
@@ -41,7 +41,7 @@ public class ExpectedMoveFilterIntegrationTest {
     @Mock
     private ThinkOrSwimAPIs thinkOrSwimAPIs;
     @Mock
-    private SupabaseService supabaseService;
+    private IVDataRepository ivDataRepository;
 
     private Clock fixedClock;
     private ExpectedMoveCalculator fixedCalculator;
@@ -69,7 +69,7 @@ public class ExpectedMoveFilterIntegrationTest {
         StrategyTestUtils.addOption(chain, expiry, 30, 485.0, 2.90, 3.00, -0.22, true);
 
         PutCreditSpreadStrategy pcsStrategy = new PutCreditSpreadStrategy(
-                StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, Optional.of(supabaseService));
+                StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, Optional.of(ivDataRepository));
         pcsStrategy.setExpectedMoveCalculator(fixedCalculator);
 
         CreditSpreadFilter filter = new CreditSpreadFilter();

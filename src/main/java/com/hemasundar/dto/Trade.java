@@ -165,7 +165,7 @@ public class Trade {
     /**
      * Annualized net extrinsic value as percentage of max loss (risk capital)
      */
-    private double AnnualizedNetExtrinsicValueToCapitalPercentage;
+    private double annualizedNetExtrinsicValueToCapitalPercentage;
 
     /**
      * Full trade details text (matching Telegram format) for expandable view.
@@ -340,8 +340,96 @@ public class Trade {
                 .expectedMoveReason(emReason)
                 .breakevenCAGR(setup.getBreakevenCAGR())
                 .netExtrinsicValue(setup.getNetExtrinsicValue())
-                .AnnualizedNetExtrinsicValueToCapitalPercentage(setup.getAnnualizedNetExtrinsicValueToCapitalPercentage())
+                .annualizedNetExtrinsicValueToCapitalPercentage(setup.getAnnualizedNetExtrinsicValueToCapitalPercentage())
                 .tradeDetails(details.toString())
                 .build();
+    }
+
+    /**
+     * Deterministically reconstructs the human-readable {@code tradeDetails} summary
+     * from this trade's persisted numeric, leg, breakeven, and Expected Move fields.
+     * Used when hydrating compacted {@code historical_trades} rows that omit {@code tradeDetails}.
+     *
+     * @return formatted multi-line trade summary
+     */
+    public String buildSummaryDetails() {
+        StringBuilder details = new StringBuilder();
+        if (legs != null) {
+            for (TradeLegDTO leg : legs) {
+                if (leg == null) {
+                    continue;
+                }
+                String qtyStr = leg.getQuantity() > 1 ? leg.getQuantity() + "x " : "";
+                details.append(leg.getAction()).append(" ")
+                        .append(qtyStr)
+                        .append(String.format("%.0f", leg.getStrike())).append(" ")
+                        .append(leg.getOptionType())
+                        .append(" (δ ").append(String.format("%.2f", leg.getDelta())).append(")")
+                        .append(" → $").append(String.format("%.2f", leg.getPremium()))
+                        .append("\n");
+            }
+        }
+
+        if (netCredit >= 0) {
+            details.append("Credit: $").append(String.format("%.0f", netCredit));
+        } else {
+            details.append("Debit: $").append(String.format("%.0f", -netCredit));
+        }
+        details.append(" | Max Loss: $").append(String.format("%.0f", maxLoss));
+
+        if (returnOnRisk > 0) {
+            details.append(" | RoR: ").append(String.format("%.2f", returnOnRisk)).append("%");
+        }
+
+        details.append("\nBE: $").append(String.format("%.2f", breakEvenPrice))
+                .append(" (").append(String.format("%.2f", breakEvenPercent)).append("%)");
+
+        if (upperBreakEvenPrice > 0 && Math.abs(upperBreakEvenPrice - breakEvenPrice) > 0.01) {
+            details.append(" | Upper BE: $").append(String.format("%.2f", upperBreakEvenPrice))
+                    .append(" (").append(String.format("%.2f", upperBreakEvenPercent))
+                    .append("%)");
+        }
+
+        if (breakevenCAGR != null) {
+            details.append(" [CAGR: ").append(String.format("%.2f", breakevenCAGR)).append("%]");
+        }
+
+        if (expectedMoveLowerPrice != null && expectedMoveUpperPrice != null) {
+            String tier = StringUtils.defaultIfBlank(expectedMoveTier, "EM");
+            details.append("\nEM (1σ, ").append(tier).append("): $")
+                    .append(String.format("%.2f", expectedMoveLowerPrice))
+                    .append(" – $").append(String.format("%.2f", expectedMoveUpperPrice));
+            if (expectedMoveUpsideDollars != null && expectedMoveDownsideDollars != null
+                    && Math.abs(expectedMoveUpsideDollars - expectedMoveDownsideDollars) > 0.01) {
+                details.append(" (-$").append(String.format("%.2f", expectedMoveDownsideDollars))
+                        .append(" / +$").append(String.format("%.2f", expectedMoveUpsideDollars));
+                if (expectedMoveDownsidePct != null && expectedMoveUpsidePct != null) {
+                    details.append(", -").append(String.format("%.2f", expectedMoveDownsidePct))
+                            .append("% / +").append(String.format("%.2f", expectedMoveUpsidePct)).append("%");
+                }
+                details.append(")");
+            } else if (expectedMoveUpsideDollars != null) {
+                details.append(" (±$").append(String.format("%.2f", expectedMoveUpsideDollars));
+                if (expectedMoveUpsidePct != null) {
+                    details.append(" / ±").append(String.format("%.2f", expectedMoveUpsidePct)).append("%");
+                }
+                details.append(")");
+            }
+            if (StringUtils.isNotBlank(expectedMoveReason)) {
+                details.append("\nEM tier selection notes: ").append(expectedMoveReason.trim());
+            }
+        }
+
+        if (costSavingsPercent != null) {
+            details.append("\nCost Savings: ").append(String.format("%.1f", costSavingsPercent)).append("% cheaper");
+        }
+
+        if (netExtrinsicValue != 0) {
+            details.append("\nNet Extrinsic (Annualized to price): $").append(String.format("%.2f", netExtrinsicValue))
+                    .append(" (").append(String.format("%.2f", annualizedNetExtrinsicValueToCapitalPercentage))
+                    .append("%)");
+        }
+
+        return details.toString();
     }
 }
