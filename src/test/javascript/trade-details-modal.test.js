@@ -72,7 +72,7 @@ describe('Trade Details & History Modal Tests', () => {
 
     test('buildTradeTable renders History column and history icon button', () => {
         const trades = [{ symbol: 'AAPL', returnOnRisk: 12.5, maxLoss: 100, expiryDate: '2026-09-18', dte: 30 }];
-        const html = buildTradeTable(trades, 'card-pcs');
+        const html = buildTradeTable({ trades, cardId: 'card-pcs' });
         expect(html).toContain('<th>History</th>');
         expect(html).toContain('btn-history-icon');
         expect(html).toContain('🕒');

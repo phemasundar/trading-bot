@@ -28,7 +28,7 @@ public class ExecutionStateTrackerTest {
     public void testInitialState() {
         Assert.assertFalse(tracker.isExecutionRunning());
         Assert.assertFalse(tracker.isCancellationRequested());
-        Assert.assertFalse(tracker.isAuthFailed());
+        Assert.assertFalse(tracker.isStopping());
         Assert.assertEquals(tracker.getCurrentExecutionTask(), "");
         Assert.assertEquals(tracker.getExecutionStartTimeMs(), 0L);
     }
@@ -38,7 +38,7 @@ public class ExecutionStateTrackerTest {
         tracker.startGlobalExecution("Running Bullish ZEBRA");
         Assert.assertTrue(tracker.isExecutionRunning());
         Assert.assertFalse(tracker.isCancellationRequested());
-        Assert.assertFalse(tracker.isAuthFailed());
+        Assert.assertFalse(tracker.isStopping());
         Assert.assertEquals(tracker.getCurrentExecutionTask(), "Running Bullish ZEBRA");
         Assert.assertTrue(tracker.getExecutionStartTimeMs() > 0);
     }
@@ -59,10 +59,10 @@ public class ExecutionStateTrackerTest {
     @Test
     public void testAuthFailed() {
         tracker.setAuthFailed(true);
-        Assert.assertTrue(tracker.isAuthFailed());
+        Assert.assertTrue(tracker.isStopping());
 
         tracker.setAuthFailed(false);
-        Assert.assertFalse(tracker.isAuthFailed());
+        Assert.assertFalse(tracker.isStopping());
     }
 
     @Test

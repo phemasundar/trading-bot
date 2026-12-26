@@ -113,8 +113,8 @@ describe('UI Builder Functions', () => {
     });
 
     test('buildTradeTable should return empty state if no trades', () => {
-        expect(buildTradeTable(null)).toContain('No trades found');
-        expect(buildTradeTable([])).toContain('No trades found');
+        expect(buildTradeTable()).toContain('No trades found');
+        expect(buildTradeTable({ trades: [] })).toContain('No trades found');
     });
 
     test('buildTradeTable renders ledger rows without duplicate JSON attributes', () => {
@@ -132,7 +132,7 @@ describe('UI Builder Functions', () => {
             breakEvenPrice: 156.0
         }];
 
-        const html = buildTradeTable(trades, 'card123');
+        const html = buildTradeTable({ trades, cardId: 'card123' });
         expect(html).toContain('<table class="data-table ledger-table"');
         expect(html).toContain('AAPL');
         expect(html).toContain('data-card-id="card123"');
@@ -309,7 +309,7 @@ describe('Option Chain Data Table and Live Quote Performance', () => {
     });
 
     test('buildTradeTable renders annualizedNetExtrinsicValueToCapitalPercentage', () => {
-        const html = buildTradeTable([{ symbol: 'AAPL', netExtrinsicValue: 2.5, annualizedNetExtrinsicValueToCapitalPercentage: 14.6, legs: [] }]);
+        const html = buildTradeTable({ trades: [{ symbol: 'AAPL', netExtrinsicValue: 2.5, annualizedNetExtrinsicValueToCapitalPercentage: 14.6, legs: [] }] });
         expect(html).toContain('$2.50');
         expect(html).toContain('(14.6%)');
     });

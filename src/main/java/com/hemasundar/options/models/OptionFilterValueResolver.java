@@ -144,41 +144,6 @@ public class OptionFilterValueResolver {
     }
 
     /**
-     * Resolves a numeric value from candidate metrics and legs.
-     *
-     * @param metrics  map of calculated metrics for the candidate
-     * @param legs     map of leg identifier to OptionData
-     * @param property the variable name
-     * @return the resolved Double value, or null if unresolvable
-     */
-    public static Double resolveCandidateValue(Map<String, Double> metrics,
-                                               Map<String, OptionChainResponse.OptionData> legs,
-                                               String property) {
-        if (StringUtils.isBlank(property)) {
-            return null;
-        }
-
-        String normalized = property.trim().toUpperCase();
-
-        if (normalized.contains(".")) {
-            String[] parts = normalized.split("\\.", 2);
-            String legName = parts[0];
-            String legProp = parts[1];
-
-            if (legs != null && legs.containsKey(legName)) {
-                return resolveLegValue(legs.get(legName), legProp);
-            }
-            return null;
-        }
-
-        if (metrics != null && metrics.containsKey(normalized)) {
-            return metrics.get(normalized);
-        }
-
-        return null;
-    }
-
-    /**
      * Resolves the {@link OptionChainResponse.OptionData} in {@code legs} matching a normalized
      * leg prefix ({@code LEG1}–{@code LEG4}, {@code SHORTLEG}, {@code LONGLEG}, {@code PUTSHORT},
      * {@code CALLSHORT}, etc.).

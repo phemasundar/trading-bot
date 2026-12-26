@@ -302,7 +302,7 @@ public class ExpectedMoveCalculatorTest {
         OptionChainResponse chain = StrategyTestUtils.createMockChain("TSLA", 250.0);
         StrategyTestUtils.addOption(chain, "2026-12-26", 30, 200.0, 40.0, 41.0, 0.90, false); // intrinsic = 50, mid = 40.5 -> fails parity!
         List<StrikeRow> rows = quoteValidator.buildStrikeRows(chain, "2026-12-26");
-        assertFalse(quoteValidator.isValidContract(rows.get(0).call(), 250.0, true, 0.01, 0.25));
+        assertNotNull(quoteValidator.validateContract(rows.get(0).call(), 250.0, true, 0.01, 0.25));
 
         assertNull(ExpectedMoveCalculator.normalizeIvToDecimal(null));
         assertNull(ExpectedMoveCalculator.normalizeIvToDecimal(-999.0));

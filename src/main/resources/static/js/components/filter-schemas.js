@@ -7,159 +7,60 @@
 /** Supported relational comparison operators in condition builder rows. */
 const CONDITION_OPERATORS = ['>=', '<=', '>', '<', '=='];
 
+/** Canonical label lookup shared across condition-builder value dropdowns. */
+const OPTION_LABELS = {
+    PRICE: 'PRICE (Current Price)',
+    SMA20: 'SMA20 (20-day SMA)',
+    SMA50: 'SMA50 (50-day SMA)',
+    SMA100: 'SMA100 (100-day SMA)',
+    SMA200: 'SMA200 (200-day SMA)',
+    EMA9: 'EMA9 (9-day EMA)',
+    EMA21: 'EMA21 (21-day EMA)',
+    EMA50: 'EMA50 (50-day EMA)',
+    BB_LOWER: 'BB_LOWER (Lower Bollinger Band)',
+    BB_UPPER: 'BB_UPPER (Upper Bollinger Band)',
+    VOLUME_SMA20: 'VOLUME_SMA20 (20-day Avg)',
+    VOLUME_SMA50: 'VOLUME_SMA50 (50-day Avg)',
+    '50000000': '$50,000,000 (50M)',
+    '25000000': '$25,000,000 (25M)',
+    '100000000': '$100,000,000 (100M)',
+    '1000000': '1,000,000 (1M)',
+    '500000': '500,000 (500K)',
+    '2000000': '2,000,000 (2M)',
+    'VOLUME_SMA50 * 90%': 'VOLUME_SMA50 * 90%',
+    'VOLUME_SMA50 * 80%': 'VOLUME_SMA50 * 80%'
+};
+
+/** Maps option keys to `{ value, label }` definitions using `OPTION_LABELS`. */
+const pickOptions = (keys) => keys.map(value => ({ value, label: OPTION_LABELS[value] || value }));
+
+/** Builds a variable descriptor with predefined dropdown values from `OPTION_LABELS`. */
+const makeVariable = (value, label, placeholder, optionKeys) => ({
+    value,
+    label,
+    placeholder,
+    allowCustom: true,
+    predefinedValues: pickOptions(optionKeys)
+});
+
 /** Moving-average, EMA, and Bollinger comparison variables for condition rows. */
 const MA_VARIABLES = [
-    {
-        value: 'PRICE',
-        label: 'PRICE (Current Price)',
-        placeholder: 'e.g. SMA50 or 150',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'SMA20', label: 'SMA20 (20-day SMA)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA100', label: 'SMA100 (100-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' },
-            { value: 'EMA9', label: 'EMA9 (9-day EMA)' },
-            { value: 'EMA21', label: 'EMA21 (21-day EMA)' },
-            { value: 'EMA50', label: 'EMA50 (50-day EMA)' },
-            { value: 'BB_LOWER', label: 'BB_LOWER (Lower Bollinger Band)' },
-            { value: 'BB_UPPER', label: 'BB_UPPER (Upper Bollinger Band)' }
-        ]
-    },
-    {
-        value: 'SMA20',
-        label: 'SMA20 (20-day SMA)',
-        placeholder: 'e.g. SMA50 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA100', label: 'SMA100 (100-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' },
-            { value: 'EMA21', label: 'EMA21 (21-day EMA)' }
-        ]
-    },
-    {
-        value: 'SMA50',
-        label: 'SMA50 (50-day SMA)',
-        placeholder: 'e.g. SMA200 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'SMA20', label: 'SMA20 (20-day SMA)' },
-            { value: 'SMA100', label: 'SMA100 (100-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' }
-        ]
-    },
-    {
-        value: 'SMA100',
-        label: 'SMA100 (100-day SMA)',
-        placeholder: 'e.g. SMA200 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' }
-        ]
-    },
-    {
-        value: 'SMA200',
-        label: 'SMA200 (200-day SMA)',
-        placeholder: 'e.g. SMA50 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA100', label: 'SMA100 (100-day SMA)' }
-        ]
-    },
-    {
-        value: 'EMA9',
-        label: 'EMA9 (9-day EMA)',
-        placeholder: 'e.g. EMA21 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'EMA21', label: 'EMA21 (21-day EMA)' },
-            { value: 'EMA50', label: 'EMA50 (50-day EMA)' },
-            { value: 'SMA20', label: 'SMA20 (20-day SMA)' }
-        ]
-    },
-    {
-        value: 'EMA21',
-        label: 'EMA21 (21-day EMA)',
-        placeholder: 'e.g. EMA50 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'EMA9', label: 'EMA9 (9-day EMA)' },
-            { value: 'EMA50', label: 'EMA50 (50-day EMA)' },
-            { value: 'SMA20', label: 'SMA20 (20-day SMA)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' }
-        ]
-    },
-    {
-        value: 'EMA50',
-        label: 'EMA50 (50-day EMA)',
-        placeholder: 'e.g. SMA200 or PRICE',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'PRICE', label: 'PRICE (Current Price)' },
-            { value: 'EMA21', label: 'EMA21 (21-day EMA)' },
-            { value: 'SMA50', label: 'SMA50 (50-day SMA)' },
-            { value: 'SMA200', label: 'SMA200 (200-day SMA)' }
-        ]
-    }
+    makeVariable('PRICE', OPTION_LABELS.PRICE, 'e.g. SMA50 or 150', ['SMA20', 'SMA50', 'SMA100', 'SMA200', 'EMA9', 'EMA21', 'EMA50', 'BB_LOWER', 'BB_UPPER']),
+    makeVariable('SMA20', OPTION_LABELS.SMA20, 'e.g. SMA50 or PRICE', ['PRICE', 'SMA50', 'SMA100', 'SMA200', 'EMA21']),
+    makeVariable('SMA50', OPTION_LABELS.SMA50, 'e.g. SMA200 or PRICE', ['PRICE', 'SMA20', 'SMA100', 'SMA200']),
+    makeVariable('SMA100', OPTION_LABELS.SMA100, 'e.g. SMA200 or PRICE', ['PRICE', 'SMA50', 'SMA200']),
+    makeVariable('SMA200', OPTION_LABELS.SMA200, 'e.g. SMA50 or PRICE', ['PRICE', 'SMA50', 'SMA100']),
+    makeVariable('EMA9', OPTION_LABELS.EMA9, 'e.g. EMA21 or PRICE', ['PRICE', 'EMA21', 'EMA50', 'SMA20']),
+    makeVariable('EMA21', OPTION_LABELS.EMA21, 'e.g. EMA50 or PRICE', ['PRICE', 'EMA9', 'EMA50', 'SMA20', 'SMA50']),
+    makeVariable('EMA50', OPTION_LABELS.EMA50, 'e.g. SMA200 or PRICE', ['PRICE', 'EMA21', 'SMA50', 'SMA200'])
 ];
 
 /** Share and dollar volume condition variables. */
 const VOLUME_VARIABLES = [
-    {
-        value: 'DOLLAR_VOLUME',
-        label: 'DOLLAR_VOLUME (Current Dollar Volume)',
-        placeholder: 'e.g. 50000000',
-        allowCustom: true,
-        predefinedValues: [
-            { value: '50000000', label: '$50,000,000 (50M)' },
-            { value: '25000000', label: '$25,000,000 (25M)' },
-            { value: '100000000', label: '$100,000,000 (100M)' }
-        ]
-    },
-    {
-        value: 'VOLUME',
-        label: 'VOLUME (Current Volume)',
-        placeholder: 'e.g. 1000000 or VOLUME_SMA20',
-        allowCustom: true,
-        predefinedValues: [
-            { value: '1000000', label: '1,000,000 (1M)' },
-            { value: '500000', label: '500,000 (500K)' },
-            { value: '2000000', label: '2,000,000 (2M)' },
-            { value: 'VOLUME_SMA20', label: 'VOLUME_SMA20 (20-day Avg)' },
-            { value: 'VOLUME_SMA50', label: 'VOLUME_SMA50 (50-day Avg)' }
-        ]
-    },
-    {
-        value: 'VOLUME_SMA20',
-        label: 'VOLUME_SMA20 (20-day Avg Volume)',
-        placeholder: 'e.g. VOLUME_SMA50 * 90% or 1000000',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'VOLUME_SMA50', label: 'VOLUME_SMA50' },
-            { value: 'VOLUME_SMA50 * 90%', label: 'VOLUME_SMA50 * 90%' },
-            { value: 'VOLUME_SMA50 * 80%', label: 'VOLUME_SMA50 * 80%' },
-            { value: '1000000', label: '1,000,000 (1M)' }
-        ]
-    },
-    {
-        value: 'VOLUME_SMA50',
-        label: 'VOLUME_SMA50 (50-day Avg Volume)',
-        placeholder: 'e.g. 1000000 or VOLUME_SMA20',
-        allowCustom: true,
-        predefinedValues: [
-            { value: 'VOLUME_SMA20', label: 'VOLUME_SMA20' },
-            { value: '1000000', label: '1,000,000 (1M)' }
-        ]
-    }
+    makeVariable('DOLLAR_VOLUME', 'DOLLAR_VOLUME (Current Dollar Volume)', 'e.g. 50000000', ['50000000', '25000000', '100000000']),
+    makeVariable('VOLUME', 'VOLUME (Current Volume)', 'e.g. 1000000 or VOLUME_SMA20', ['1000000', '500000', '2000000', 'VOLUME_SMA20', 'VOLUME_SMA50']),
+    makeVariable('VOLUME_SMA20', 'VOLUME_SMA20 (20-day Avg Volume)', 'e.g. VOLUME_SMA50 * 90% or 1000000', ['VOLUME_SMA50', 'VOLUME_SMA50 * 90%', 'VOLUME_SMA50 * 80%', '1000000']),
+    makeVariable('VOLUME_SMA50', 'VOLUME_SMA50 (50-day Avg Volume)', 'e.g. 1000000 or VOLUME_SMA20', ['VOLUME_SMA20', '1000000'])
 ];
 
 /** Historical volatility condition variables. */
@@ -268,17 +169,7 @@ const TRADE_VARIABLES = [
     { value: 'COST_SAVINGS_PCT', label: 'COST_SAVINGS_PCT (%)' },
     { value: 'ANNUALIZED_EXTRINSIC_PCT', label: 'ANNUALIZED_EXTRINSIC_PCT (%)' },
     { value: 'MAX_LOSS_UPSIDE', label: 'MAX_LOSS_UPSIDE ($)' },
-    { value: 'MAX_LOSS_DOWNSIDE', label: 'MAX_LOSS_DOWNSIDE ($)' },
-    {
-        value: 'BOLLINGER_BAND',
-        label: 'Bollinger Band',
-        operators: ['==', '<=', '>='],
-        allowCustom: false,
-        predefinedValues: [
-            { value: 'LOWER_BAND', label: 'At/below lower band (LOWER_BAND)' },
-            { value: 'UPPER_BAND', label: 'At/above upper band (UPPER_BAND)' }
-        ]
-    }
+    { value: 'MAX_LOSS_DOWNSIDE', label: 'MAX_LOSS_DOWNSIDE ($)' }
 ];
 
 /** Option-leg condition variables for individual strategy legs. */

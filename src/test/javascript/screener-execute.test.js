@@ -17,6 +17,7 @@ const {
     loadCustomScreenerResults,
     checkCustomScreenerExecutionStatus,
     appState,
+    CardStore,
     API
 } = require('./helpers/test-barrel');
 
@@ -142,10 +143,12 @@ describe('Technical Screener Execution & Dashboard Tests', () => {
             <input id="screener-securities-input" value="">
             <div id="screener-custom-progress" style="display: none;"></div>
             <div id="screener-custom-results"></div>`;
+        CardStore.setFilterConfig('123', { screenerType: 'PRICE_DROP', alias: 'Drop Test', securities: 'AAPL, MSFT', technicalFilters: {} });
+        CardStore.setCardName('123', 'Drop Test');
         const btn = document.createElement('button');
         btn.innerHTML = '▶ Execute';
-        btn.dataset.filterConfig = JSON.stringify({ screenerType: 'PRICE_DROP', alias: 'Drop Test', securities: 'AAPL, MSFT', technicalFilters: {} });
-        btn.dataset.screenerName = 'Drop Test';
+        btn.dataset.cardId = '123';
+        btn.dataset.resultId = '123';
 
         API.post = jest.fn().mockResolvedValue({ message: 'Execution started' });
         API.get = jest.fn().mockResolvedValue([]);
@@ -158,8 +161,10 @@ describe('Technical Screener Execution & Dashboard Tests', () => {
         expect(API.post).not.toHaveBeenCalled();
 
         document.body.innerHTML = '<select id="screener-type"><option value="">Select</option></select><div id="screener-custom-progress" style="display: none;"></div>';
+        CardStore.setFilterConfig('fail-123', { screenerType: '' });
         const failBtn = document.createElement('button');
-        failBtn.dataset.filterConfig = JSON.stringify({ screenerType: '' });
+        failBtn.dataset.cardId = 'fail-123';
+        failBtn.dataset.resultId = '123';
         failBtn.innerHTML = '▶ Execute';
         await reexecuteCustomScreener(failBtn, '123');
         expect(failBtn.disabled).toBe(false);
@@ -187,11 +192,12 @@ describe('Technical Screener Execution & Dashboard Tests', () => {
     });
 
     test('reexecuteAllCustomScreeners and getCustomScreenerPayload handle batch execution', async () => {
+        CardStore.setFilterConfig('201', { screenerType: 'PRICE_DROP', alias: 'Drop 1', securities: 'AAPL' });
+        CardStore.setCardName('201', 'Drop 1');
         document.body.innerHTML = `
             <button id="execute-all-screener-btn">▶ Execute All</button>
             <div id="screener-custom-results"><div class="card">
-                <button data-filter-config="{&quot;screenerType&quot;:&quot;PRICE_DROP&quot;,&quot;alias&quot;:&quot;Drop 1&quot;,&quot;securities&quot;:&quot;AAPL&quot;}"
-                    data-screener-name="Drop 1" data-action="reexecute-custom-screener" data-result-id="201">▶ Execute</button>
+                <button data-card-id="201" data-action="reexecute-custom-screener" data-result-id="201">▶ Execute</button>
             </div></div>
             <select id="screener-type"><option value="PRICE_DROP">Price Drop</option></select>
             <input id="screener-securities-input" value="AAPL">

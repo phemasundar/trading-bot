@@ -37,24 +37,6 @@ public class TechnicalFilterChainParser {
     private final TechnicalRuleBuilder ruleBuilder;
 
     /**
-     * Creates a parser with no {@link SecuritiesResolver}; whitelist loading is
-     * deferred unless explicitly provided via {@link #setFilterConfig(SecuritiesFilterConfig)}.
-     */
-    public TechnicalFilterChainParser() {
-        this((SecuritiesResolver) null);
-    }
-
-    /**
-     * Creates a parser backed by the supplied {@link SecuritiesResolver} to load
-     * {@code securities-filters.yml} on demand.
-     *
-     * @param securitiesResolver resolver used to load indicator whitelist settings
-     */
-    public TechnicalFilterChainParser(SecuritiesResolver securitiesResolver) {
-        this(new IndicatorPeriodValidator(securitiesResolver));
-    }
-
-    /**
      * Spring-injected constructor accepting the shared {@link IndicatorPeriodValidator}.
      *
      * @param periodValidator validator enforcing {@code securities-filters.yml} indicator whitelists
@@ -163,36 +145,6 @@ public class TechnicalFilterChainParser {
 
         builder.filterExpressions(expressions);
         return builder.build();
-    }
-
-    /**
-     * Parses, validates, and appends a list of moving-average rules (supporting SMA and EMA
-     * variables) to {@code indicators} and {@code filterExpressions}.
-     *
-     * @param rawEntry          raw config entry (Map, List, or String)
-     * @param indicators        indicators builder to register MA/EMA periods into
-     * @param filterExpressions target list receiving parsed expressions
-     */
-    public void applyMovingAverageFilters(
-            Object rawEntry,
-            TechnicalIndicators.TechnicalIndicatorsBuilder indicators,
-            List<MathExpression> filterExpressions) {
-        ruleBuilder.applyMovingAverageRuleSet(rawEntry, indicators, filterExpressions, "SIMPLE_MOVING_AVERAGE");
-    }
-
-    /**
-     * Parses, validates, and appends exponential moving-average rules to {@code indicators}
-     * and {@code filterExpressions}.
-     *
-     * @param rawEntry          raw config entry (Map, List, or String)
-     * @param indicators        indicators builder to register MA/EMA periods into
-     * @param filterExpressions target list receiving parsed expressions
-     */
-    public void applyExponentialMovingAverageFilters(
-            Object rawEntry,
-            TechnicalIndicators.TechnicalIndicatorsBuilder indicators,
-            List<MathExpression> filterExpressions) {
-        ruleBuilder.applyMovingAverageRuleSet(rawEntry, indicators, filterExpressions, "EXP_MOVING_AVERAGE");
     }
 
     /**

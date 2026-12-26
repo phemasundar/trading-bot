@@ -6,6 +6,8 @@ import com.hemasundar.dto.StrategyDescriptionDto;
 import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.JavaUtils;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +41,6 @@ public class LearningCenterService {
 
     private final ResourcePatternResolver resourcePatternResolver = new PathMatchingResourcePatternResolver();
     private final StrategiesConfigLoader strategiesConfigLoader;
-    private volatile Map<String, Map<String, String>> fallbackStrategyGreeks;
     private volatile List<StrategyDescriptionDto> cachedDescriptions;
     private volatile List<OptionGreekDto> cachedGreeks;
 
@@ -49,13 +50,6 @@ public class LearningCenterService {
     @Autowired
     public LearningCenterService(StrategiesConfigLoader strategiesConfigLoader) {
         this.strategiesConfigLoader = strategiesConfigLoader;
-    }
-
-    /**
-     * Standalone constructor loading {@code strategy-greeks.yml} directly from the classpath.
-     */
-    public LearningCenterService() {
-        this(null);
     }
 
     /**
@@ -82,11 +76,7 @@ public class LearningCenterService {
         if (StringUtils.isBlank(id)) {
             return Optional.empty();
         }
-        String cleanId = id.trim().toLowerCase();
-        if (cleanId.endsWith(".md")) {
-            cleanId = cleanId.substring(0, cleanId.length() - 3);
-        }
-        final String targetId = cleanId;
+        String targetId = id.trim();
         return loadAllDescriptions().stream()
                 .filter(s -> s.getId().equalsIgnoreCase(targetId))
                 .findFirst();
@@ -228,10 +218,9 @@ public class LearningCenterService {
                 .build();
     }
 
-    @SuppressWarnings("unchecked")
     /**
-     * Resolves display-formatted Greek polarities for the strategy whose type name matches the id,
-     * using {@code strategy-greeks.yml} (lazily loaded and cached when no config loader is injected).
+     * Resolves display-formatted Greek polarities for the strategy whose type name matches the id
+     * via the injected {@link StrategiesConfigLoader}.
      *
      * @param id strategy identifier (matched case-insensitively to a {@link StrategyType})
      * @return ordered Greek-to-polarity map, or empty if no strategy/config matches
@@ -240,28 +229,10 @@ public class LearningCenterService {
         Optional<StrategyType> matchedType = Arrays.stream(StrategyType.values())
                 .filter(t -> t.name().equalsIgnoreCase(id))
                 .findFirst();
-        if (matchedType.isEmpty()) {
+        if (matchedType.isEmpty() || strategiesConfigLoader == null) {
             return Collections.emptyMap();
         }
-        StrategyType type = matchedType.get();
-        Map<String, String> rawGreeks;
-        if (strategiesConfigLoader != null) {
-            rawGreeks = strategiesConfigLoader.getGreeks(type);
-        } else {
-            Map<String, Map<String, String>> all = fallbackStrategyGreeks;
-            if (all == null) {
-                try {
-                    String yaml = FilePaths.readResource(FilePaths.strategyGreeksConfig);
-                    Map<String, Map<String, String>> parsed = JavaUtils.convertYamlToPojo(yaml, Map.class);
-                    all = parsed != null ? parsed : Collections.emptyMap();
-                } catch (IOException e) {
-                    log.warn("Could not load {}: {}", FilePaths.strategyGreeksConfig, e.getMessage());
-                    all = Collections.emptyMap();
-                }
-                fallbackStrategyGreeks = all;
-            }
-            rawGreeks = all.getOrDefault(type.name(), Collections.emptyMap());
-        }
+        Map<String, String> rawGreeks = strategiesConfigLoader.getGreeks(matchedType.get());
         if (rawGreeks == null || rawGreeks.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -281,22 +252,45 @@ public class LearningCenterService {
         return text.replace("**", "").replace("*", "").replace("`", "").trim();
     }
 
-    private static final Map<String, GreekMetadata> GREEK_METADATA = Map.of(
-            "delta", new GreekMetadata("Delta", "Δ", "First-Order", "∂V / ∂S", "Long Calls: +Δ | Long Puts: -Δ", "Directional sensitivity, hedge ratio, probability proxy"),
-            "gamma", new GreekMetadata("Gamma", "Γ", "Second-Order", "∂²V / ∂S²", "Long Options: +Γ | Short Options: -Γ", "Delta acceleration, convexity, pin risk"),
-            "theta", new GreekMetadata("Theta", "Θ", "First-Order", "∂V / ∂t", "Long Options: -Θ | Short Options: +Θ", "Time decay, extrinsic value erosion"),
-            "vega", new GreekMetadata("Vega", "V", "First-Order", "∂V / ∂σ", "Long Options: +V | Short Options: -V", "Implied volatility sensitivity, IV crush"),
-            "rho", new GreekMetadata("Rho", "ρ", "First-Order", "∂V / ∂r", "Long Calls: +ρ | Long Puts: -ρ", "Interest rate sensitivity, cost of carry"),
-            "vanna", new GreekMetadata("Vanna", "∂Δ/∂σ", "Second-Order", "∂²V / (∂S ∂σ)", "OTM Calls: +Vanna | OTM Puts: -Vanna", "Delta sensitivity to IV, market maker hedging"),
-            "charm", new GreekMetadata("Charm", "∂Δ/∂t", "Second-Order", "∂²V / (∂S ∂t)", "OTM: Pulls Δ → 0 | ITM: Pushes Δ → 1", "Delta decay over time, weekend pin risk"),
-            "volga", new GreekMetadata("Volga (Vomma)", "∂²V/∂σ²", "Second-Order", "∂²V / ∂σ²", "OTM Wings: +Volga | ATM: ~0 Volga", "Vega convexity, tail risk & volatility smile")
-    );
+    /** YAML wrapper mapping {@code option-greeks.yml}. */
+    @Data
+    @NoArgsConstructor
+    static class OptionGreeksConfig {
+        private List<GreekMetadata> greeks = Collections.emptyList();
+    }
 
-    /** Static display metadata (symbol, order, derivative, exposure, impact) for an Option Greek. */
-    private record GreekMetadata(String name, String symbol, String order, String derivative, String exposure, String impact) {}
+    /** Static display metadata loaded from {@code option-greeks.yml} for an Option Greek. */
+    @Data
+    @NoArgsConstructor
+    static class GreekMetadata {
+        private String id;
+        private String name;
+        private String symbol;
+        private String order;
+        private String derivative;
+        private String exposure;
+        private String impact;
+    }
 
     /**
-     * Retrieves all Option Greek guides parsed from markdown descriptions, memoizing the result in memory.
+     * Loads Option Greek metadata from {@code option-greeks.yml}.
+     *
+     * @return ordered list of configured Greek metadata entries, or empty if unreadable
+     */
+    private List<GreekMetadata> loadGreekMetadataConfig() {
+        try {
+            String yaml = FilePaths.readResource(FilePaths.optionGreeksConfig);
+            OptionGreeksConfig cfg = JavaUtils.convertYamlToPojo(yaml, OptionGreeksConfig.class);
+            return cfg != null && cfg.getGreeks() != null ? cfg.getGreeks() : Collections.emptyList();
+        } catch (Exception e) {
+            log.warn("Failed to load {}: {}", FilePaths.optionGreeksConfig, e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Retrieves all Option Greek guides parsed from {@code option-greeks.yml} and markdown descriptions,
+     * memoizing the result in memory.
      *
      * @return sorted unmodifiable list of Option Greek DTOs
      */
@@ -312,25 +306,23 @@ public class LearningCenterService {
                 name -> true,
                 contentsByFilename);
 
-        List<String> orderList = List.of("delta", "gamma", "theta", "vega", "rho", "vanna", "charm", "volga");
-        for (String id : orderList) {
-            String filename = id + ".md";
-            String content = contentsByFilename.get(filename);
-            GreekMetadata meta = GREEK_METADATA.get(id);
-            if (meta != null) {
-                String summary = extractSummaryFromContent(content);
-                results.add(OptionGreekDto.builder()
-                        .id(id)
-                        .name(meta.name())
-                        .symbol(meta.symbol())
-                        .order(meta.order())
-                        .derivative(meta.derivative())
-                        .filename("greeks/" + filename)
-                        .summary(summary)
-                        .exposure(meta.exposure())
-                        .impact(meta.impact())
-                        .build());
+        for (GreekMetadata meta : loadGreekMetadataConfig()) {
+            if (meta == null || StringUtils.isBlank(meta.getId())) {
+                continue;
             }
+            String filename = meta.getId() + ".md";
+            String content = contentsByFilename.get(filename);
+            results.add(OptionGreekDto.builder()
+                    .id(meta.getId())
+                    .name(meta.getName())
+                    .symbol(meta.getSymbol())
+                    .order(meta.getOrder())
+                    .derivative(meta.getDerivative())
+                    .filename("greeks/" + filename)
+                    .summary(extractSummaryFromContent(content))
+                    .exposure(meta.getExposure())
+                    .impact(meta.getImpact())
+                    .build());
         }
         snapshot = List.copyOf(results);
         cachedGreeks = snapshot;
@@ -347,14 +339,7 @@ public class LearningCenterService {
         if (StringUtils.isBlank(id)) {
             return Optional.empty();
         }
-        String cleanId = id.trim().toLowerCase();
-        if (cleanId.endsWith(".md")) {
-            cleanId = cleanId.substring(0, cleanId.length() - 3);
-        }
-        if (cleanId.startsWith("greeks/")) {
-            cleanId = cleanId.substring(7);
-        }
-        final String targetId = cleanId;
+        String targetId = id.trim();
         return getOptionGreeks().stream()
                 .filter(g -> g.getId().equalsIgnoreCase(targetId))
                 .findFirst();

@@ -192,9 +192,10 @@ describe('Execute Strategy Configuration', () => {
             securities: ['SPY']
         };
 
+        CardStore.setFilterConfig('ic-card', filterConfig);
+        CardStore.setCardName('ic-card', 'Iron Condor Strategy');
         const btn = document.createElement('button');
-        btn.dataset.filterConfig = escapeAttr(JSON.stringify(filterConfig));
-        btn.dataset.strategyName = 'Iron Condor Strategy';
+        btn.dataset.cardId = 'ic-card';
 
         loadFiltersFromResult(btn);
 
@@ -326,7 +327,9 @@ describe('Template and Result Filter Loading', () => {
         expect(document.querySelector('[data-filter="minDelta"]').value).toBe('0.2');
     });
 
-    test('loadFiltersFromResult should populate form inputs from button dataset', () => {
+    test('loadFiltersFromResult should populate form inputs from CardStore via button data-card-id', () => {
+        CardStore.setFilterConfig('test-card-bps', { strategyType: 'BULL_PUT_SPREAD', minDelta: 0.15 });
+        CardStore.setCardName('test-card-bps', 'Bull Put Spread Test');
         document.body.innerHTML = `
             <select id="strategy-type">
                 <option value="BULL_PUT_SPREAD">Bull Put Spread</option>
@@ -335,7 +338,7 @@ describe('Template and Result Filter Loading', () => {
             <div id="strategy-templates"></div>
             <input id="alias-input" />
             <input data-filter="minDelta" />
-            <button id="test-btn" data-filter-config="${escapeAttr(JSON.stringify({ strategyType: 'BULL_PUT_SPREAD', minDelta: 0.15 }))}" data-strategy-name="Bull Put Spread Test"></button>
+            <button id="test-btn" data-card-id="test-card-bps"></button>
         `;
 
         const btn = document.getElementById('test-btn');
@@ -473,9 +476,10 @@ describe('Execution History Filters Loader', () => {
             minDelta: 0.2
         };
 
+        CardStore.setFilterConfig('my-strat-card', filterConfig);
+        CardStore.setCardName('my-strat-card', 'My Strategy');
         const btn = document.createElement('button');
-        btn.dataset.filterConfig = escapeAttr(JSON.stringify(filterConfig));
-        btn.dataset.strategyName = escapeAttr('My Strategy');
+        btn.dataset.cardId = 'my-strat-card';
 
         loadFiltersFromResult(btn);
 

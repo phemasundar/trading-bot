@@ -68,7 +68,9 @@ public class StrategiesConfigLoader {
         this.availableStrategies = availableStrategies != null ? availableStrategies : Collections.emptyList();
         this.wikipediaFetcher = wikipediaFetcher;
         this.securitiesResolver = securitiesResolver != null ? securitiesResolver : new SecuritiesResolver(wikipediaFetcher);
-        this.filterChainParser = filterChainParser != null ? filterChainParser : new TechnicalFilterChainParser(this.securitiesResolver);
+        this.filterChainParser = filterChainParser != null
+                ? filterChainParser
+                : new TechnicalFilterChainParser(new IndicatorPeriodValidator(this.securitiesResolver));
     }
 
     /**
@@ -262,7 +264,7 @@ public class StrategiesConfigLoader {
                 filterChainParser.parseFundamentalFilters(entry.getFundamentalFilters());
 
         List<String> securities = securitiesResolver.resolveTargetSymbols(
-                entry.getSecuritiesFile(), entry.getSecurities(), securitiesMap, wikipediaFetcher);
+                entry.getSecuritiesFile(), entry.getSecurities(), securitiesMap);
 
         Map<String, Object> filterConfig = new LinkedHashMap<>();
         if (entry.getScreenerType() != null) {
@@ -326,7 +328,7 @@ public class StrategiesConfigLoader {
         }
 
         List<String> securities = securitiesResolver.resolveTargetSymbols(
-                entry.getSecuritiesFile(), entry.getSecurities(), securitiesMap, wikipediaFetcher);
+                entry.getSecuritiesFile(), entry.getSecurities(), securitiesMap);
 
         TechnicalFilterChain technicalFilterChain = null;
         if (entry.hasTechnicalFilter()) {

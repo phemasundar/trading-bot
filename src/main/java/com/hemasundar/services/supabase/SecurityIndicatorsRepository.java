@@ -47,15 +47,6 @@ public class SecurityIndicatorsRepository {
     }
 
     /**
-     * Convenience constructor when IV enrichment is not required (e.g. isolated unit tests).
-     *
-     * @param client Supabase REST client
-     */
-    public SecurityIndicatorsRepository(SupabaseClient client) {
-        this(client, null);
-    }
-
-    /**
      * Saves or updates calculated technical indicators for a collection of securities.
      * Bundles configs and values into indicator-specific JSONB columns.
      * Replaces existing rows on duplicate symbols using merge-duplicates upsert.
@@ -179,43 +170,6 @@ public class SecurityIndicatorsRepository {
             } catch (Exception e) {
                 log.error("Failed to save security indicators batch of {} records: {}", batch.size(), e.getMessage());
             }
-        }
-    }
-
-    /**
-     * Retrieves all saved security indicators from Supabase.
-     *
-     * @return list of parsed {@link ScreeningResult} indicator records
-     * @throws IOException if the Supabase request or JSON parsing fails
-     */
-    public List<ScreeningResult> getAllSecurityIndicators() throws IOException {
-        try {
-            SupabaseResponse response = client.get(SECURITY_INDICATORS_PATH + "?select=*&order=symbol.asc");
-
-            if (response.statusCode() != 200) {
-                throw new IOException(String.format(
-                        "Failed to retrieve security indicators: %d - %s",
-                        response.statusCode(), StringUtils.defaultString(response.body())));
-            }
-
-            String body = StringUtils.defaultString(response.body());
-            if (body.isEmpty() || "[]".equals(body)) {
-                return Collections.emptyList();
-            }
-
-            ObjectMapper mapper = client.getObjectMapper();
-            JsonNode arrayNode = mapper.readTree(body);
-            List<ScreeningResult> results = new ArrayList<>();
-            for (JsonNode node : arrayNode) {
-                ScreeningResult res = mapJsonToScreeningResult(mapper, node);
-                if (res != null) {
-                    results.add(res);
-                }
-            }
-            return results;
-        } catch (Exception e) {
-            if (e instanceof IOException) throw (IOException) e;
-            throw new IOException("Failed to fetch all security indicators: " + e.getMessage(), e);
         }
     }
 
@@ -346,11 +300,11 @@ public class SecurityIndicatorsRepository {
                     .allTechnicalIndicatorsSummary(node.path("indicators_summary").asText(null))
                     .updatedAt(node.hasNonNull("updated_at") ? node.get("updated_at").asText() : null);
 
-            // Unpack RSI (supports multi-config, extracts default or first config)
+            // Unpack RSI (default config)
             JsonNode rsiNode = node.path("rsi");
             if (!rsiNode.isMissingNode() && !rsiNode.isNull()) {
-                JsonNode activeRsi = rsiNode.has("default") ? rsiNode.get("default") : (rsiNode.elements().hasNext() ? rsiNode.elements().next() : null);
-                if (activeRsi != null) {
+                JsonNode activeRsi = rsiNode.get("default");
+                if (activeRsi != null && !activeRsi.isNull()) {
                     builder.rsi(activeRsi.path("value").asDouble(0.0))
                             .previousRsi(activeRsi.path("previousValue").asDouble(0.0))
                             .rsiOversold(activeRsi.path("isOversold").asBoolean(false))
@@ -360,11 +314,11 @@ public class SecurityIndicatorsRepository {
                 }
             }
 
-            // Unpack Bollinger Bands
+            // Unpack Bollinger Bands (default config)
             JsonNode bbNode = node.path("bollinger");
             if (!bbNode.isMissingNode() && !bbNode.isNull()) {
-                JsonNode activeBb = bbNode.has("default") ? bbNode.get("default") : (bbNode.elements().hasNext() ? bbNode.elements().next() : null);
-                if (activeBb != null) {
+                JsonNode activeBb = bbNode.get("default");
+                if (activeBb != null && !activeBb.isNull()) {
                     builder.bollingerLower(activeBb.path("lower").asDouble(0.0))
                             .bollingerMiddle(activeBb.path("middle").asDouble(0.0))
                             .bollingerUpper(activeBb.path("upper").asDouble(0.0))
@@ -416,23 +370,7 @@ public class SecurityIndicatorsRepository {
                 }
                 if (volaNode.path("impliedVolatility").hasNonNull("recordCount")) {
                     builder.ivDays(volaNode.path("impliedVolatility").get("recordCount").asInt());
-                } else if (volaNode.path("impliedVolatility").hasNonNull("ivDays")) {
-                    builder.ivDays(volaNode.path("impliedVolatility").get("ivDays").asInt());
                 }
-            }
-            if (node.hasNonNull("iv_percentile")) {
-                builder.ivPercentile(node.get("iv_percentile").asDouble());
-            }
-            if (node.hasNonNull("iv_rank")) {
-                builder.ivRank(node.get("iv_rank").asDouble());
-            }
-            if (node.hasNonNull("current_iv")) {
-                builder.currentIV(node.get("current_iv").asDouble());
-            }
-            if (node.hasNonNull("iv_days")) {
-                builder.ivDays(node.get("iv_days").asInt());
-            } else if (node.hasNonNull("record_count")) {
-                builder.ivDays(node.get("record_count").asInt());
             }
 
             return builder.build();

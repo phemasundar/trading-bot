@@ -21,6 +21,8 @@ const appState = {
     tradeDataMap: {},
     tradeStrategyIdMap: {},
     tradeStrategyTypeMap: {},
+    cardFilterConfigMap: {},
+    cardNameMap: {},
     strategyColumnsConfig: null,
     activeDashboardFilters: {},
     filterDescriptions: {},
@@ -73,6 +75,28 @@ const CardStore = {
             appState.tradeStrategyTypeMap[cardId] = strategyType;
         }
     },
+    /** Stores `filterConfig` object for `cardId` (avoiding JSON serialization in DOM attributes). */
+    setFilterConfig(cardId, filterConfig) {
+        if (!appState.cardFilterConfigMap) appState.cardFilterConfigMap = {};
+        if (cardId && filterConfig) {
+            appState.cardFilterConfigMap[String(cardId)] = filterConfig;
+        }
+    },
+    /** Returns the stored `filterConfig` object for `cardId`, or `null` if absent. */
+    getFilterConfig(cardId) {
+        return (appState.cardFilterConfigMap && appState.cardFilterConfigMap[String(cardId)]) || null;
+    },
+    /** Stores display name for `cardId`. */
+    setCardName(cardId, name) {
+        if (!appState.cardNameMap) appState.cardNameMap = {};
+        if (cardId) {
+            appState.cardNameMap[String(cardId)] = name || '';
+        }
+    },
+    /** Returns the stored display name for `cardId`, or an empty string. */
+    getCardName(cardId) {
+        return (appState.cardNameMap && appState.cardNameMap[String(cardId)]) || '';
+    },
     /** Returns the current `{ column, direction }` sort state for `cardId`, or `null`. */
     getSortState(cardId) {
         return (appState.tableSortState && appState.tableSortState[cardId]) || null;
@@ -109,6 +133,8 @@ function resetAppState() {
     appState.tradeDataMap = {};
     appState.tradeStrategyIdMap = {};
     appState.tradeStrategyTypeMap = {};
+    appState.cardFilterConfigMap = {};
+    appState.cardNameMap = {};
     appState.strategyColumnsConfig = null;
     appState.activeDashboardFilters = {};
     appState.filterDescriptions = {};

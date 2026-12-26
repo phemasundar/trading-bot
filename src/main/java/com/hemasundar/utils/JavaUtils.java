@@ -85,20 +85,6 @@ public class JavaUtils {
     }
 
     /**
-     * Serializes an object to a compact JSON string.
-     *
-     * @param value object to serialize
-     * @return JSON string representation
-     */
-    public static String toJson(Object value) {
-        try {
-            return JSON_MAPPER.writeValueAsString(value);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to serialize object to JSON: " + e.getMessage(), e);
-        }
-    }
-
-    /**
      * Converts a POJO or Map into a mutable {@code Map<String, Object>} using the shared JSON mapper.
      *
      * @param value source object to convert

@@ -120,17 +120,19 @@ async function renderMarkdownIntoElement(contentEl, markdownText) {
     contentEl.innerHTML = renderMarkdown(markdownText);
 }
 
-/** Fetches the first OK response across candidate Markdown URLs or throws an Error. */
-async function fetchFirstAvailableMarkdown(urls, buildErrorFn) {
-    let lastStatus = 404;
-    for (const url of urls) {
-        const res = await fetch(url);
-        if (res.ok) {
-            return res.text();
-        }
-        lastStatus = res.status;
+/**
+ * Fetches a Markdown document from `url`, returning its text or throwing an Error built by `buildErrorFn`.
+ *
+ * @param {string} url - Canonical Markdown resource URL
+ * @param {Function} buildErrorFn - Receives HTTP status and returns error message string
+ * @returns {Promise<string>} raw Markdown content
+ */
+async function fetchMarkdownText(url, buildErrorFn) {
+    const res = await fetch(url);
+    if (res.ok) {
+        return res.text();
     }
-    throw new Error(buildErrorFn(lastStatus));
+    throw new Error(buildErrorFn(res.status));
 }
 
 /**
@@ -182,6 +184,6 @@ export {
     renderGuideLoadingState,
     renderGuideErrorState,
     renderMarkdownIntoElement,
-    fetchFirstAvailableMarkdown,
+    fetchMarkdownText,
     renderMermaidDiagrams
 };

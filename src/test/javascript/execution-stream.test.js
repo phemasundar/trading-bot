@@ -401,12 +401,12 @@ describe('Dashboard Page Functions', () => {
     test('matchesDashboardFilter should match ticker substring and expiry date before/after', () => {
         const item = { symbol: 'MSFT', expiryDate: '2026-04-17' };
 
-        expect(matchesDashboardFilter(item, 'ticker', 'ms')).toBe(true);
-        expect(matchesDashboardFilter(item, 'ticker', 'aapl')).toBe(false);
+        expect(matchesDashboardFilter({ item, columnKey: 'ticker', filterValue: 'ms' })).toBe(true);
+        expect(matchesDashboardFilter({ item, columnKey: 'ticker', filterValue: 'aapl' })).toBe(false);
 
-        expect(matchesDashboardFilter(item, 'expiry', '2026-05-01', 'before')).toBe(true);
-        expect(matchesDashboardFilter(item, 'expiry', '2026-04-01', 'before')).toBe(false);
-        expect(matchesDashboardFilter(item, 'expiry', '2026-04-01', 'after')).toBe(true);
+        expect(matchesDashboardFilter({ item, columnKey: 'expiry', filterValue: '2026-05-01', dateMode: 'before' })).toBe(true);
+        expect(matchesDashboardFilter({ item, columnKey: 'expiry', filterValue: '2026-04-01', dateMode: 'before' })).toBe(false);
+        expect(matchesDashboardFilter({ item, columnKey: 'expiry', filterValue: '2026-04-01', dateMode: 'after' })).toBe(true);
     });
 
     test('applyDashboardFilter should filter trade rows in DOM and update match count', () => {

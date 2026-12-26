@@ -23,7 +23,7 @@ public class TechnicalFilterChainParserTest {
 
     @BeforeMethod
     public void setUp() {
-        parser = new TechnicalFilterChainParser();
+        parser = new TechnicalFilterChainParser(new IndicatorPeriodValidator());
         SecuritiesFilterConfig cfg = new SecuritiesFilterConfig();
         SecuritiesFilterConfig.FilterSettings settings = new SecuritiesFilterConfig.FilterSettings();
 

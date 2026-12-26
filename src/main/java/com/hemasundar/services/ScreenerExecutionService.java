@@ -108,27 +108,6 @@ public class ScreenerExecutionService {
         this.quotesCache = quotesCache != null ? quotesCache : new QuotesCache();
     }
 
-    /** Convenience constructor that creates new price history and quotes caches; see the full constructor for parameters. */
-    public ScreenerExecutionService(
-            IVDataRepository ivDataRepository,
-            ScreenerResultRepository screenerResultRepository,
-            CustomScreenerRepository customScreenerRepository,
-            SecuritiesResolver securitiesResolver,
-            ExecutionStateTracker executionStateTracker,
-            ThinkOrSwimAPIs thinkOrSwimAPIs,
-            TelegramUtils telegramUtils,
-            TechnicalScreener technicalScreener,
-            PriceDropScreener priceDropScreener,
-            StrategiesConfigLoader strategiesConfigLoader,
-            SchwabApiExecutor schwabApiExecutor,
-            TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService) {
-        this(ivDataRepository, screenerResultRepository, customScreenerRepository,
-                securitiesResolver, executionStateTracker, thinkOrSwimAPIs,
-                telegramUtils, technicalScreener, priceDropScreener, strategiesConfigLoader,
-                schwabApiExecutor, technicalIndicatorPreCalculationService,
-                new PriceHistoryCache(), new QuotesCache());
-    }
-
     /**
      * Loads all enabled technical screeners from strategies-config.json
      */
@@ -195,8 +174,8 @@ public class ScreenerExecutionService {
         prewarmCachesForConfigs(configs);
 
         for (int i = 0; i < configs.size(); i++) {
-            if (executionStateTracker.isCancellationRequested()) {
-                log.info("Custom screener batch cancelled by user request");
+            if (executionStateTracker.isStopping()) {
+                log.info("Custom screener batch cancelled or aborted");
                 break;
             }
 
@@ -236,8 +215,8 @@ public class ScreenerExecutionService {
         prewarmCachesForConfigs(selectedScreeners);
 
         for (ScreenerConfig screenerConfig : selectedScreeners) {
-            if (executionStateTracker.isCancellationRequested()) {
-                log.info("Screener execution cancelled by user request");
+            if (executionStateTracker.isStopping()) {
+                log.info("Screener execution cancelled or aborted");
                 break;
             }
             log.info("Running screener: {}", screenerConfig.getName());

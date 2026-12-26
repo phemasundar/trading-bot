@@ -481,7 +481,7 @@ describe('Strategy Cards, Columns & Term Groups Tests', () => {
                 }
             ];
 
-            const leapHtml = buildTradeTable(leapTrades, 'card-leap', 'LONG_CALL_LEAP', false, 'LONG_CALL_LEAP');
+            const leapHtml = buildTradeTable({ trades: leapTrades, cardId: 'card-leap', strategyId: 'LONG_CALL_LEAP', isHistoryModal: false, strategyType: 'LONG_CALL_LEAP' });
             expect(leapHtml).toContain('Savings %');
             expect(leapHtml).toContain('35.5%');
             expect(leapHtml).not.toContain('ROR%');
@@ -497,7 +497,7 @@ describe('Strategy Cards, Columns & Term Groups Tests', () => {
                 }
             ];
 
-            const pcsHtml = buildTradeTable(pcsTrades, 'card-pcs', 'PUT_CREDIT_SPREAD', false, 'PUT_CREDIT_SPREAD');
+            const pcsHtml = buildTradeTable({ trades: pcsTrades, cardId: 'card-pcs', strategyId: 'PUT_CREDIT_SPREAD', isHistoryModal: false, strategyType: 'PUT_CREDIT_SPREAD' });
             expect(pcsHtml).not.toContain('Savings %');
         });
 

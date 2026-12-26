@@ -237,17 +237,10 @@ function getDashboardItemValue(item, columnKey) {
 /**
  * Tests whether a trade or screener row matches the active filter criteria.
  *
- * @param {Object} itemOrOpts - Row object or options bag `{ item, columnKey, filterValue, dateMode }`
- * @param {string} [columnKey] - Column key when positional args are passed
- * @param {string} [filterValue] - Search query or YYYY-MM-DD date string
- * @param {string} [dateMode='before'] - Date comparison mode (`before` or `after`)
+ * @param {Object} [opts={}] - `{ item, columnKey, filterValue, dateMode }`
  * @returns {boolean} true if the item matches
  */
-function matchesDashboardFilter(itemOrOpts, columnKey, filterValue, dateMode = 'before') {
-    let item = itemOrOpts;
-    if (itemOrOpts && typeof itemOrOpts === 'object' && 'item' in itemOrOpts && 'columnKey' in itemOrOpts) {
-        ({ item, columnKey, filterValue, dateMode = 'before' } = itemOrOpts);
-    }
+function matchesDashboardFilter({ item, columnKey, filterValue, dateMode = 'before' } = {}) {
 
     const itemValue = getDashboardItemValue(item, columnKey);
     if (!itemValue) return false;

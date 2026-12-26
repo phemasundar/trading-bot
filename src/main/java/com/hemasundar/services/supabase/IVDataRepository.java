@@ -182,22 +182,6 @@ public class IVDataRepository {
     }
 
     /**
-     * Computes the IV Percentile for a symbol using the PostgreSQL get_iv_stats_bulk RPC.
-     *
-     * @param symbol stock ticker
-     * @return IV Percentile in range [0, 100], or {@code null} if data is insufficient (< 20 records)
-     * @throws IOException if the Supabase API call fails
-     */
-    public Double getIVPercentile(String symbol) throws IOException {
-        validateConfig();
-        Map<String, Object> stats = getIVStats(symbol);
-        if (stats.get("ivPercentile") instanceof Number num) {
-            return num.doubleValue();
-        }
-        return null;
-    }
-
-    /**
      * Retrieves the latest saved 30-day ATM Implied Volatility percentage for a symbol
      * from the PostgreSQL get_iv_stats_bulk RPC (requires {@code >= minIVRecords} historical rows).
      *

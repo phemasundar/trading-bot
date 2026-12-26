@@ -33,6 +33,7 @@ const {
     deleteCustomResult,
     API,
     appState,
+    CardStore,
     escapeAttr
 } = require('./helpers/test-barrel');
 const executionStream = require('../../main/resources/static/js/core/execution-stream');
@@ -211,9 +212,11 @@ describe('Custom Options Execute Tests', () => {
             strategyType: 'PUT_CREDIT_SPREAD',
             securities: 'NVDA'
         };
+        CardStore.setFilterConfig('99', filterObj);
+        CardStore.setCardName('99', 'NVDA PCS');
         const executeBtn = document.createElement('button');
-        executeBtn.dataset.filterConfig = escapeAttr(JSON.stringify(filterObj));
-        executeBtn.dataset.strategyName = 'NVDA PCS';
+        executeBtn.dataset.cardId = '99';
+        executeBtn.dataset.resultId = '99';
         executeBtn.innerHTML = 'Execute';
 
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Execution started' });
@@ -403,15 +406,16 @@ describe('Custom Options Execute Tests', () => {
     });
 
     test('reexecuteAllCustomStrategies delegates to executeAllCustomCards', async () => {
+        CardStore.setFilterConfig('101', { technicalFilters: {} });
+        CardStore.setCardName('101', 'PUT_CREDIT_SPREAD');
         document.body.innerHTML = `
             <button id="execute-all-custom-btn">▶ Execute All</button>
             <div id="custom-results">
                 <div class="card">
                     <button class="btn btn-sm btn-ghost"
                         data-action="reexecute-custom-strategy"
-                        data-result-id="101"
-                        data-filter-config="{&quot;technicalFilters&quot;:{}}"
-                        data-strategy-name="PUT_CREDIT_SPREAD">▶ Execute</button>
+                        data-card-id="101"
+                        data-result-id="101">▶ Execute</button>
                 </div>
             </div>
             <select id="strategy-type"><option value="PUT_CREDIT_SPREAD">PCS</option></select>

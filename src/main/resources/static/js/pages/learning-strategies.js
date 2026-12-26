@@ -9,7 +9,7 @@ import { isReadOnly } from '../core/auth-api.js';
 import { appState } from '../core/state.js';
 import {
     fetchLearningCatalog, updateActiveChipState, renderFilteredCatalogGrid,
-    renderGuideLoadingState, renderGuideErrorState, renderMarkdownIntoElement, fetchFirstAvailableMarkdown
+    renderGuideLoadingState, renderGuideErrorState, renderMarkdownIntoElement, fetchMarkdownText
 } from '../components/learning-core.js';
 
 let _learningStrategies = [];
@@ -233,10 +233,8 @@ async function initStrategyDetailPage() {
         renderGuideLoadingState(contentEl, 'Loading strategy guide...');
 
         const canonicalFile = filename.startsWith('strategies/') ? filename : `strategies/${filename}`;
-        const candidateUrls = [`/descriptions/${canonicalFile}`];
-
-        const markdownText = await fetchFirstAvailableMarkdown(
-            candidateUrls,
+        const markdownText = await fetchMarkdownText(
+            `/descriptions/${canonicalFile}`,
             (status) => `Strategy description file "${filename}" not found (HTTP ${status})`
         );
 

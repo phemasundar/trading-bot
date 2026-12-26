@@ -75,11 +75,6 @@ public class ExecutionStateTracker {
         }
     }
 
-    /** Returns {@code true} if an authentication failure aborted further API calls in this run. */
-    public boolean isAuthFailed() {
-        return authFailed.get();
-    }
-
     /** Sets the authentication-failure short-circuit flag. */
     public void setAuthFailed(boolean failed) {
         authFailed.set(failed);

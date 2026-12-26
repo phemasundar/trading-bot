@@ -78,47 +78,21 @@ function formatTechFilterValue(val) {
 
     if (typeof val === 'object') {
         let condStr = '';
-        if (val.conditions !== undefined && val.conditions !== null) {
-            if (Array.isArray(val.conditions)) {
-                condStr = val.conditions
-                    .map(c => (typeof c === 'object' && c !== null) ? formatTechFilterValue(c) : String(c))
-                    .filter(Boolean)
+        if (Array.isArray(val.conditions)) {
+            condStr = val.conditions
+                .map(c => (typeof c === 'object' && c !== null) ? formatTechFilterValue(c) : String(c))
+                .filter(Boolean)
+                .join(', ');
+        } else if (typeof val.condition === 'string' && val.condition !== '') {
+            condStr = TECH_CONDITION_LABELS[val.condition] || val.condition;
+        } else if (val.condition && typeof val.condition === 'object') {
+            if (val.condition.type === 'CUSTOM_RANGE') {
+                condStr = `Custom Range (${val.condition.min ?? ''} - ${val.condition.max ?? ''})`;
+            } else {
+                condStr = Object.entries(val.condition)
+                    .map(([k, v]) => `${k}: ${typeof v === 'object' ? formatTechFilterValue(v) : v}`)
                     .join(', ');
-            } else if (typeof val.conditions === 'object') {
-                condStr = formatTechFilterValue(val.conditions);
-            } else {
-                condStr = String(val.conditions);
             }
-        } else if (val.condition !== undefined && val.condition !== null && val.condition !== '') {
-            if (typeof val.condition === 'object') {
-                if ((val.condition.type === 'CUSTOM_RANGE' || val.condition.condition === 'CUSTOM_RANGE') && (val.condition.min !== undefined || val.condition.max !== undefined)) {
-                    condStr = `Custom Range (${val.condition.min ?? ''} - ${val.condition.max ?? ''})`;
-                } else if (val.condition.type || val.condition.condition) {
-                    const typeKey = val.condition.type || val.condition.condition;
-                    const condLabel = TECH_CONDITION_LABELS[typeKey] || typeKey;
-                    const extra = Object.entries(val.condition)
-                        .filter(([k]) => k !== 'type' && k !== 'condition')
-                        .map(([k, v]) => `${k}: ${typeof v === 'object' ? formatTechFilterValue(v) : v}`)
-                        .join(', ');
-                    condStr = extra ? `${condLabel} (${extra})` : condLabel;
-                } else {
-                    condStr = Object.entries(val.condition)
-                        .map(([k, v]) => `${k}: ${typeof v === 'object' ? formatTechFilterValue(v) : v}`)
-                        .join(', ');
-                }
-            } else if (val.condition === 'CUSTOM_RANGE' && (val.min !== undefined || val.max !== undefined)) {
-                condStr = `Custom Range (${val.min ?? ''} - ${val.max ?? ''})`;
-            } else {
-                condStr = TECH_CONDITION_LABELS[String(val.condition)] || String(val.condition);
-            }
-        } else if (val.type === 'CUSTOM_RANGE' && (val.min !== undefined || val.max !== undefined)) {
-            condStr = `Custom Range (${val.min ?? ''} - ${val.max ?? ''})`;
-        } else if (val.type && (val.min !== undefined || val.max !== undefined)) {
-            const rangeParts = [val.min !== undefined ? `min: ${val.min}` : '', val.max !== undefined ? `max: ${val.max}` : ''].filter(Boolean);
-            const condLabel = TECH_CONDITION_LABELS[val.type] || val.type;
-            condStr = `${condLabel} (${rangeParts.join(', ')})`;
-        } else if (val.min !== undefined && val.max !== undefined) {
-            condStr = `${val.min} - ${val.max}`;
         }
 
         const configParts = [];
@@ -133,11 +107,6 @@ function formatTechFilterValue(val) {
             } else if (typeof val.config === 'string') {
                 configParts.push(`Config: ${val.config}`);
             }
-        } else if (val.period !== undefined) {
-            configParts.push(`Period: ${val.period}`);
-        }
-        if (val.lookbackDays !== undefined && val.lookbackDays !== null) {
-            configParts.push(`Lookback: ${val.lookbackDays}d`);
         }
 
         const configStr = configParts.join(', ');
@@ -209,7 +178,7 @@ function renderFilterGrid(cfg) {
     let techFiltersHtml = '';
     let fundamentalFiltersHtml = '';
     const nested = [];
-    const SKIP_KEYS = new Set(['greeks', 'strategyType', 'strategyId', 'customResultId', 'technicalFilterSummary', 'earningsFilterExpressions', 'earnings_filter_expressions']);
+    const SKIP_KEYS = new Set(['greeks', 'strategyType', 'strategyId', 'customResultId', 'technicalFilterSummary']);
 
     for (const [key, val] of entries) {
         if (SKIP_KEYS.has(key)) continue;

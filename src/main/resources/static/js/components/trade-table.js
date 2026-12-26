@@ -173,18 +173,10 @@ function getTradeColumns(strategyType) {
 /**
  * Renders the sortable HTML options trade table for a result card or history modal.
  * Row payloads are resolved from `CardStore` via `data-card-id` / `data-row-index` (no duplicate JSON in DOM).
+ *
+ * @param {Object} [opts={}] - `{ trades, cardId, strategyId, isHistoryModal, strategyType }`
  */
-function buildTradeTable(tradesOrOpts, cardId = null, strategyId = null, isHistoryModal = false, strategyType = null) {
-    let trades = tradesOrOpts;
-    if (tradesOrOpts && typeof tradesOrOpts === 'object' && !Array.isArray(tradesOrOpts)) {
-        ({
-            trades = [],
-            cardId = null,
-            strategyId = null,
-            isHistoryModal = false,
-            strategyType = null
-        } = tradesOrOpts);
-    }
+function buildTradeTable({ trades = [], cardId = null, strategyId = null, isHistoryModal = false, strategyType = null } = {}) {
 
     if (!trades || trades.length === 0) {
         return '<div class="empty-state"><div class="empty-state-icon">📊</div>No trades found</div>';
@@ -349,7 +341,7 @@ registerActions({
 });
 
 export {
-    TABLE_SORT_COLLATOR, SCREENER_SORT_EXTRACTORS, createSortableHeaderFn,
+    TABLE_SORT_COLLATOR, SCREENER_SORT_EXTRACTORS,
     computeTradeRorCagr, compareTableRows, reorderExistingTableRows, AVAILABLE_TRADE_COLUMNS,
     DEFAULT_STRATEGY_COLUMNS, loadStrategyColumnsConfig, getTradeColumns, getTradeCostSavings,
     buildTradeTable, handleTableSort, injectTodayPerformance, fetchAndInjectTodayPerformance

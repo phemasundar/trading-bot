@@ -36,7 +36,7 @@ public class SecurityIndicatorsRepositoryTest {
         mapper.registerModule(new JavaTimeModule());
 
         when(client.getObjectMapper()).thenReturn(mapper);
-        repository = new SecurityIndicatorsRepository(client);
+        repository = new SecurityIndicatorsRepository(client, null);
     }
 
     @Test
@@ -66,16 +66,36 @@ public class SecurityIndicatorsRepositoryTest {
     }
 
     @Test
-    public void testGetAllSecurityIndicators_Success() throws IOException {
-        String json = "[{\"symbol\":\"NVDA\",\"company_name\":\"NVIDIA Corp\",\"current_price\":128.5,\"volume\":45000000,\"rsi\":55.0,\"ma_values\":{\"20\":125.0},\"ema_values\":{\"9\":127.0}}]";
+    public void testGetSecurityIndicatorsForSymbols_CanonicalNestedJson() throws IOException {
+        String richJson = "["
+                + "{\"symbol\":\"MSFT\",\"company_name\":\"Microsoft\",\"current_price\":420.0,"
+                + "\"market_cap_b\":3100.0,\"indicators_summary\":\"Sum\",\"updated_at\":\"2026-01-01T00:00:00Z\","
+                + "\"rsi\":{\"default\":{\"value\":28.5,\"previousValue\":31.0,\"isOversold\":true,\"isOverbought\":false,\"isBullishCrossover\":false,\"isBearishCrossover\":false}},"
+                + "\"bollinger\":{\"default\":{\"lower\":100.0,\"middle\":110.0,\"upper\":120.0,\"priceTouchingLower\":true,\"priceTouchingUpper\":false}},"
+                + "\"moving_averages\":{\"sma\":{\"20\":108.0,\"50\":105.0},\"ema\":{\"9\":109.0}},"
+                + "\"volume\":{\"currentVolume\":5000000,\"sma\":{\"20\":4500000.0}},"
+                + "\"volatility\":{\"atr\":{\"value\":3.2},\"historicalVolatility\":{\"hvRank\":64.0},\"impliedVolatility\":{\"ivPercentile\":70.0,\"ivRank\":60.0,\"currentIV\":29.0,\"recordCount\":90}}}"
+                + "]";
 
-        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, json));
-
-        List<ScreeningResult> list = repository.getAllSecurityIndicators();
-        Assert.assertNotNull(list);
-        Assert.assertEquals(list.size(), 1);
-        Assert.assertEquals(list.get(0).getSymbol(), "NVDA");
-        Assert.assertEquals(list.get(0).getCurrentPrice(), 128.5);
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, richJson));
+        Map<String, ScreeningResult> map = repository.getSecurityIndicatorsForSymbols(List.of("MSFT"));
+        Assert.assertEquals(map.size(), 1);
+        ScreeningResult msft = map.get("MSFT");
+        Assert.assertNotNull(msft);
+        Assert.assertEquals(msft.getMarketCapB(), 3100.0);
+        Assert.assertEquals(msft.getRsi(), 28.5);
+        Assert.assertTrue(msft.isRsiOversold());
+        Assert.assertEquals(msft.getBollingerLower(), 100.0);
+        Assert.assertEquals(msft.getMaValues().get(20), 108.0);
+        Assert.assertEquals(msft.getEmaValues().get(9), 109.0);
+        Assert.assertEquals(msft.getVolume(), 5000000L);
+        Assert.assertEquals(msft.getVolumeMaValues().get(20), 4500000.0);
+        Assert.assertEquals(msft.getAtr(), 3.2);
+        Assert.assertEquals(msft.getHistoricalVolatilityRank(), 64.0);
+        Assert.assertEquals(msft.getIvPercentile(), 70.0);
+        Assert.assertEquals(msft.getIvRank(), 60.0);
+        Assert.assertEquals(msft.getCurrentIV(), 29.0);
+        Assert.assertEquals(msft.getIvDays(), Integer.valueOf(90));
     }
 
     @Test
@@ -136,46 +156,6 @@ public class SecurityIndicatorsRepositoryTest {
 
         verify(client, org.mockito.Mockito.times(2))
                 .post(eq("/rest/v1/latest_security_indicators"), eq("resolution=merge-duplicates"), anyString());
-    }
-
-    @Test
-    public void testGetAllSecurityIndicators_FullNestedJsonAndBranches() throws IOException {
-        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, "[]"));
-        Assert.assertTrue(repository.getAllSecurityIndicators().isEmpty());
-
-        String richJson = "["
-                + "{\"symbol\":\"MSFT\",\"company_name\":\"Microsoft\",\"current_price\":420.0,"
-                + "\"market_cap_b\":3100.0,\"indicators_summary\":\"Sum\",\"updated_at\":\"2026-01-01T00:00:00Z\","
-                + "\"rsi\":{\"custom\":{\"value\":28.5,\"previousValue\":31.0,\"isOversold\":true,\"isOverbought\":false,\"isBullishCrossover\":false,\"isBearishCrossover\":false}},"
-                + "\"bollinger\":{\"custom\":{\"lower\":100.0,\"middle\":110.0,\"upper\":120.0,\"priceTouchingLower\":true,\"priceTouchingUpper\":false}},"
-                + "\"moving_averages\":{\"sma\":{\"20\":108.0,\"50\":105.0},\"ema\":{\"9\":109.0}},"
-                + "\"volume\":{\"currentVolume\":5000000,\"sma\":{\"20\":4500000.0}},"
-                + "\"volatility\":{\"atr\":{\"value\":3.2},\"historicalVolatility\":{\"hvRank\":64.0},\"impliedVolatility\":{\"ivDays\":90}}},"
-                + "{\"symbol\":\"GOOG\",\"current_price\":180.0,\"iv_percentile\":70.0,\"iv_rank\":60.0,\"current_iv\":29.0,\"record_count\":45},"
-                + "{\"symbol\":\"META\",\"current_price\":500.0,\"iv_days\":30}"
-                + "]";
-
-        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, richJson));
-        List<ScreeningResult> results = repository.getAllSecurityIndicators();
-        Assert.assertEquals(results.size(), 3);
-        ScreeningResult msft = results.get(0);
-        Assert.assertEquals(msft.getMarketCapB(), 3100.0);
-        Assert.assertEquals(msft.getRsi(), 28.5);
-        Assert.assertTrue(msft.isRsiOversold());
-        Assert.assertEquals(msft.getBollingerLower(), 100.0);
-        Assert.assertEquals(msft.getMaValues().get(20), 108.0);
-        Assert.assertEquals(msft.getEmaValues().get(9), 109.0);
-        Assert.assertEquals(msft.getVolume(), 5000000L);
-        Assert.assertEquals(msft.getVolumeMaValues().get(20), 4500000.0);
-        Assert.assertEquals(msft.getAtr(), 3.2);
-        Assert.assertEquals(msft.getHistoricalVolatilityRank(), 64.0);
-        Assert.assertEquals(msft.getIvDays(), Integer.valueOf(90));
-        Assert.assertEquals(results.get(1).getIvPercentile(), 70.0);
-        Assert.assertEquals(results.get(1).getIvDays(), Integer.valueOf(45));
-        Assert.assertEquals(results.get(2).getIvDays(), Integer.valueOf(30));
-
-        when(client.get(anyString())).thenReturn(new SupabaseResponse(500, "err"));
-        Assert.assertThrows(IOException.class, () -> repository.getAllSecurityIndicators());
     }
 
     @Test

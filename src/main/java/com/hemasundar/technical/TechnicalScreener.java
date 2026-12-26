@@ -73,17 +73,6 @@ public class TechnicalScreener {
     }
 
     /**
-     * Convenience constructor that creates fresh caches and a new filter log store.
-     */
-    public TechnicalScreener(
-            ThinkOrSwimAPIs thinkOrSwimAPIs,
-            SchwabApiExecutor schwabApiExecutor,
-            VolatilityCalculator volatilityCalculator) {
-        this(thinkOrSwimAPIs, schwabApiExecutor, volatilityCalculator,
-                new PriceHistoryCache(), new QuotesCache(), new TechnicalIndicatorCache(), new FilterLogStore());
-    }
-
-    /**
      * Screens stocks against the given filter chain and optional fundamental conditions,
      * recording filter stages to FilterLogStore when strategyName is provided.
      *
