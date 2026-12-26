@@ -48,16 +48,6 @@ public class MovingAverageFilter implements TechnicalFilter {
         return getCurrentPrice(series) < getCurrentSMA(series);
     }
 
-    /**
-     * Checks if current price is above the moving average.
-     *
-     * @param series The price data series
-     * @return true if price > SMA
-     */
-    public boolean isPriceAboveSMA(BarSeries series) {
-        return getCurrentPrice(series) > getCurrentSMA(series);
-    }
-
     @Override
     public boolean evaluate(BarSeries series) {
         // Default evaluation: returns true if price is below SMA (bearish signal)

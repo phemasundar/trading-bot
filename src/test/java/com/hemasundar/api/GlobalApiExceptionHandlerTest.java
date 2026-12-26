@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
+import org.apache.catalina.connector.ClientAbortException;
 import org.springframework.core.MethodParameter;
 import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.test.web.servlet.MockMvc;
@@ -84,6 +85,7 @@ public class GlobalApiExceptionHandlerTest {
                 HttpStatus.SERVICE_UNAVAILABLE);
         assertEquals(handler.handleIOException(new IOException("disk fail")).getStatusCode(),
                 HttpStatus.INTERNAL_SERVER_ERROR);
+        handler.handleClientAbort(new ClientAbortException("Connection reset by peer"));
         assertEquals(handler.handleGenericException(new RuntimeException("boom")).getStatusCode(),
                 HttpStatus.INTERNAL_SERVER_ERROR);
     }

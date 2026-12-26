@@ -34,7 +34,7 @@ const {
     API,
     appState,
     escapeAttr
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 const executionStream = require('../../main/resources/static/js/core/execution-stream');
 const modalsHelp = require('../../main/resources/static/js/components/modals-help');
 
@@ -77,6 +77,7 @@ describe('Custom Options Execute Tests', () => {
         });
 
         await initExecutePage();
+        expect(API.get).toHaveBeenCalledWith('/api/config/columns');
         const select = document.getElementById('strategy-type');
         expect(select.options.length).toBeGreaterThan(0);
 
@@ -114,6 +115,7 @@ describe('Custom Options Execute Tests', () => {
         `;
 
         await initExecutePage();
+        expect(API.get).toHaveBeenCalledWith('/api/config/columns');
         const select = document.getElementById('strategy-type');
         expect(select.value).toBe('IRON_CONDOR');
         expect(document.getElementById('specific-filters').innerHTML).toContain('Put Short Leg Conditions');

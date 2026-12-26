@@ -195,7 +195,7 @@ async function initStrategyDetailPage() {
     const execBtn = document.getElementById('execute-strategy-btn');
 
     if (execBtn) {
-        const readOnly = (typeof isReadOnly === 'function' && isReadOnly()) ||
+        const readOnly = isReadOnly() ||
                          appState.userRole === 'READONLY' ||
                          (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('userRole') === 'READONLY');
         if (readOnly) {
@@ -248,7 +248,7 @@ async function initStrategyDetailPage() {
             titleEl.textContent = strategyId.replace(/_/g, ' ').toUpperCase();
         }
 
-        renderMarkdownIntoElement(contentEl, markdownText);
+        await renderMarkdownIntoElement(contentEl, markdownText);
     } catch (err) {
         console.error('Failed to load strategy description:', err);
         renderGuideErrorState(

@@ -7,6 +7,9 @@ import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.ScreenerExecutionResult;
+import com.hemasundar.services.supabase.CustomScreenerRepository;
+import com.hemasundar.services.supabase.IVDataRepository;
+import com.hemasundar.services.supabase.ScreenerResultRepository;
 import com.hemasundar.technical.MathExpression;
 import com.hemasundar.technical.PriceDropScreener;
 import com.hemasundar.technical.RelationalOperator;
@@ -25,7 +28,6 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,7 +43,9 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ScreenerExecutionService {
 
-    private final SupabaseService supabaseService;
+    private final IVDataRepository ivDataRepository;
+    private final ScreenerResultRepository screenerResultRepository;
+    private final CustomScreenerRepository customScreenerRepository;
     private final SecuritiesResolver securitiesResolver;
     private final ExecutionStateTracker executionStateTracker;
     private final ThinkOrSwimAPIs thinkOrSwimAPIs;
@@ -56,7 +60,9 @@ public class ScreenerExecutionService {
 
     @Autowired
     public ScreenerExecutionService(
-            SupabaseService supabaseService,
+            IVDataRepository ivDataRepository,
+            ScreenerResultRepository screenerResultRepository,
+            CustomScreenerRepository customScreenerRepository,
             SecuritiesResolver securitiesResolver,
             ExecutionStateTracker executionStateTracker,
             ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -68,7 +74,9 @@ public class ScreenerExecutionService {
             TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService,
             PriceHistoryCache priceHistoryCache,
             QuotesCache quotesCache) {
-        this.supabaseService = supabaseService;
+        this.ivDataRepository = ivDataRepository;
+        this.screenerResultRepository = screenerResultRepository;
+        this.customScreenerRepository = customScreenerRepository;
         this.securitiesResolver = securitiesResolver;
         this.executionStateTracker = executionStateTracker != null ? executionStateTracker : new ExecutionStateTracker();
         this.thinkOrSwimAPIs = thinkOrSwimAPIs;
@@ -83,7 +91,9 @@ public class ScreenerExecutionService {
     }
 
     public ScreenerExecutionService(
-            SupabaseService supabaseService,
+            IVDataRepository ivDataRepository,
+            ScreenerResultRepository screenerResultRepository,
+            CustomScreenerRepository customScreenerRepository,
             SecuritiesResolver securitiesResolver,
             ExecutionStateTracker executionStateTracker,
             ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -93,7 +103,8 @@ public class ScreenerExecutionService {
             StrategiesConfigLoader strategiesConfigLoader,
             SchwabApiExecutor schwabApiExecutor,
             TechnicalIndicatorPreCalculationService technicalIndicatorPreCalculationService) {
-        this(supabaseService, securitiesResolver, executionStateTracker, thinkOrSwimAPIs,
+        this(ivDataRepository, screenerResultRepository, customScreenerRepository,
+                securitiesResolver, executionStateTracker, thinkOrSwimAPIs,
                 telegramUtils, technicalScreener, priceDropScreener, strategiesConfigLoader,
                 schwabApiExecutor, technicalIndicatorPreCalculationService,
                 new PriceHistoryCache(), new QuotesCache());
@@ -110,40 +121,9 @@ public class ScreenerExecutionService {
      * Retrieves all latest technical screener results from Supabase.
      */
     public List<ScreenerExecutionResult> getLatestScreenerResults() throws IOException {
-        List<ScreenerExecutionResult> results = supabaseService.getAllLatestScreenerResults();
-        if (CollectionUtils.isEmpty(results)) {
-            return results;
-        }
-        try {
-            List<ScreenerConfig> configs = getEnabledScreeners();
-            if (CollectionUtils.isEmpty(configs)) {
-                return results;
-            }
-            Map<String, ScreenerConfig> configByName = new HashMap<>();
-            for (ScreenerConfig c : configs) {
-                configByName.put(c.getName(), c);
-                if (c.getScreenerType() != null) {
-                    configByName.putIfAbsent(c.getScreenerType().name(), c);
-                    configByName.putIfAbsent(c.getScreenerType().getDisplayName(), c);
-                }
-            }
-            return results.stream().map(r -> {
-                if (r.getFilterConfig() != null) {
-                    return r;
-                }
-                ScreenerConfig cfg = configByName.get(r.getScreenerName());
-                if (cfg == null) {
-                    cfg = configByName.get(r.getScreenerId());
-                }
-                if (cfg != null && cfg.getFilterConfig() != null) {
-                    return r.toBuilder().filterConfig(cfg.getFilterConfig()).build();
-                }
-                return r;
-            }).collect(Collectors.toList());
-        } catch (Exception e) {
-            log.warn("Failed to enrich screener results with filter configs: {}", e.getMessage());
-            return results;
-        }
+        return screenerResultRepository != null
+                ? screenerResultRepository.getAllLatestScreenerResults()
+                : Collections.emptyList();
     }
 
     public void executeScreeners(Set<Integer> screenerIndices, List<ScreenerConfig> allScreeners) {
@@ -183,8 +163,8 @@ public class ScreenerExecutionService {
             return;
         }
 
-        if (supabaseService != null) {
-            supabaseService.clearIVStatsCache();
+        if (ivDataRepository != null) {
+            ivDataRepository.clearIVStatsCache();
         }
 
         prewarmCachesForConfigs(configs);
@@ -212,8 +192,8 @@ public class ScreenerExecutionService {
             return;
         }
 
-        if (supabaseService != null) {
-            supabaseService.clearIVStatsCache();
+        if (ivDataRepository != null) {
+            ivDataRepository.clearIVStatsCache();
         }
 
         List<ScreenerConfig> selectedScreeners = screenerIndices.stream()
@@ -337,14 +317,14 @@ public class ScreenerExecutionService {
         try {
             if (isCustom) {
                 if (customResultId != null && customResultId > 0) {
-                    supabaseService.updateCustomScreenerResult(customResultId, scrResult, securitiesToScan);
+                    customScreenerRepository.updateCustomScreenerResult(customResultId, scrResult);
                     log.debug("[{}] Updated custom screener result in Supabase: id={}", screenerConfig.getName(), customResultId);
                 } else {
-                    supabaseService.saveCustomScreenerResult(scrResult, securitiesToScan);
+                    customScreenerRepository.saveCustomScreenerResult(scrResult);
                     log.debug("[{}] Saved custom screener result to Supabase", screenerConfig.getName());
                 }
             } else {
-                supabaseService.saveScreenerResult(scrResult);
+                screenerResultRepository.saveScreenerResult(scrResult);
                 log.debug("[{}] Saved global screener result to Supabase", screenerConfig.getName());
             }
         } catch (Exception e) {

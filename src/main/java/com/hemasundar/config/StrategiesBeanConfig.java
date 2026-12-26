@@ -15,7 +15,7 @@ import com.hemasundar.options.strategies.ShortStrangleStrategy;
 import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.options.strategies.ZebraStrategy;
 import com.hemasundar.services.FilterLogStore;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -56,59 +56,59 @@ public class StrategiesBeanConfig {
     @Bean
     public PutCreditSpreadStrategy putCreditSpreadStrategy(FinnHubAPIs finnHubAPIs,
                                                            ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                                           Optional<SupabaseService> supabaseService) {
-        return wireCaches(new PutCreditSpreadStrategy(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, supabaseService));
+                                                           Optional<IVDataRepository> ivDataRepository) {
+        return wireCaches(new PutCreditSpreadStrategy(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
     @Bean
     public CallCreditSpreadStrategy callCreditSpreadStrategy(FinnHubAPIs finnHubAPIs,
                                                              ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                                             Optional<SupabaseService> supabaseService) {
-        return wireCaches(new CallCreditSpreadStrategy(StrategyType.CALL_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, supabaseService));
+                                                             Optional<IVDataRepository> ivDataRepository) {
+        return wireCaches(new CallCreditSpreadStrategy(StrategyType.CALL_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
     @Bean
     public IronCondorStrategy ironCondorStrategy(FinnHubAPIs finnHubAPIs,
                                                  ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                                 Optional<SupabaseService> supabaseService,
+                                                 Optional<IVDataRepository> ivDataRepository,
                                                  PutCreditSpreadStrategy putCreditSpreadStrategy,
                                                  CallCreditSpreadStrategy callCreditSpreadStrategy) {
-        return wireCaches(new IronCondorStrategy(StrategyType.IRON_CONDOR, finnHubAPIs, thinkOrSwimAPIs, supabaseService,
+        return wireCaches(new IronCondorStrategy(StrategyType.IRON_CONDOR, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository,
                 putCreditSpreadStrategy, callCreditSpreadStrategy));
     }
 
     @Bean
     public LongCallLeapStrategy longCallLeapStrategy(FinnHubAPIs finnHubAPIs,
                                                      ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                                     Optional<SupabaseService> supabaseService) {
-        return wireCaches(new LongCallLeapStrategy(StrategyType.LONG_CALL_LEAP, finnHubAPIs, thinkOrSwimAPIs, supabaseService));
+                                                     Optional<IVDataRepository> ivDataRepository) {
+        return wireCaches(new LongCallLeapStrategy(StrategyType.LONG_CALL_LEAP, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
     @Bean
     public BrokenWingButterflyStrategy brokenWingButterflyStrategy(FinnHubAPIs finnHubAPIs,
                                                                    ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                                                   Optional<SupabaseService> supabaseService) {
-        return wireCaches(new BrokenWingButterflyStrategy(StrategyType.BULLISH_BROKEN_WING_BUTTERFLY, finnHubAPIs, thinkOrSwimAPIs, supabaseService));
+                                                                   Optional<IVDataRepository> ivDataRepository) {
+        return wireCaches(new BrokenWingButterflyStrategy(StrategyType.BULLISH_BROKEN_WING_BUTTERFLY, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
     @Bean
     public ZebraStrategy zebraStrategy(FinnHubAPIs finnHubAPIs,
                                        ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                       Optional<SupabaseService> supabaseService) {
-        return wireCaches(new ZebraStrategy(StrategyType.BULLISH_ZEBRA, finnHubAPIs, thinkOrSwimAPIs, supabaseService));
+                                       Optional<IVDataRepository> ivDataRepository) {
+        return wireCaches(new ZebraStrategy(StrategyType.BULLISH_ZEBRA, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
     @Bean
     public ShortPutStrategy shortPutStrategy(FinnHubAPIs finnHubAPIs,
                                              ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                             Optional<SupabaseService> supabaseService) {
-        return wireCaches(new ShortPutStrategy(StrategyType.SHORT_PUT, finnHubAPIs, thinkOrSwimAPIs, supabaseService));
+                                             Optional<IVDataRepository> ivDataRepository) {
+        return wireCaches(new ShortPutStrategy(StrategyType.SHORT_PUT, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
     @Bean
     public ShortStrangleStrategy shortStrangleStrategy(FinnHubAPIs finnHubAPIs,
                                                        ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                                       Optional<SupabaseService> supabaseService) {
-        return wireCaches(new ShortStrangleStrategy(StrategyType.SHORT_STRANGLE, finnHubAPIs, thinkOrSwimAPIs, supabaseService));
+                                                       Optional<IVDataRepository> ivDataRepository) {
+        return wireCaches(new ShortStrangleStrategy(StrategyType.SHORT_STRANGLE, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 }

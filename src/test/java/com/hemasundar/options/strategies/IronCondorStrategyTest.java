@@ -10,7 +10,7 @@ import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.OptionType;
 import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.TradeSetup;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.technical.MathExpression;
 import com.hemasundar.technical.RelationalOperator;
 import com.hemasundar.utils.MathExpressionParser;
@@ -187,10 +187,10 @@ public class IronCondorStrategyTest {
     private static class TestableIronCondorStrategy extends IronCondorStrategy {
         TestableIronCondorStrategy(FinnHubAPIs finnHubAPIs,
                                    ThinkOrSwimAPIs thinkOrSwimAPIs,
-                                   Optional<SupabaseService> supabaseService,
+                                   Optional<IVDataRepository> ivDataRepository,
                                    PutCreditSpreadStrategy putCreditSpreadStrategy,
                                    CallCreditSpreadStrategy callCreditSpreadStrategy) {
-            super(StrategyType.IRON_CONDOR, finnHubAPIs, thinkOrSwimAPIs, supabaseService, putCreditSpreadStrategy, callCreditSpreadStrategy);
+            super(StrategyType.IRON_CONDOR, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository, putCreditSpreadStrategy, callCreditSpreadStrategy);
         }
 
         @Override

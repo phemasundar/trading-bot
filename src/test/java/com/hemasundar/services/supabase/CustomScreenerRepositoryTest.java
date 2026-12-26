@@ -65,7 +65,7 @@ public class CustomScreenerRepositoryTest {
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(201, ""));
 
-        repository.saveCustomScreenerResult(result, List.of("AAPL"));
+        repository.saveCustomScreenerResult(result);
 
         verify(client).post(contains("custom_screener_results"), eq("return=minimal"), contains("\"filter_config\""));
     }
@@ -92,7 +92,7 @@ public class CustomScreenerRepositoryTest {
         when(client.patch(anyString(), eq("return=representation"), anyString()))
                 .thenReturn(new SupabaseResponse(200, "[{\"id\":101}]"));
 
-        repository.updateCustomScreenerResult(101L, result, List.of("AAPL"));
+        repository.updateCustomScreenerResult(101L, result);
 
         verify(client).patch(contains("custom_screener_results?id=eq.101"), eq("return=representation"), contains("\"filter_config\""));
     }
@@ -110,7 +110,7 @@ public class CustomScreenerRepositoryTest {
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(200, ""));
 
-        repository.saveCustomScreenerResult(result, null);
+        repository.saveCustomScreenerResult(result);
 
         verify(client).post(contains("custom_screener_results"), eq("return=minimal"), anyString());
     }
@@ -125,7 +125,7 @@ public class CustomScreenerRepositoryTest {
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(500, "error details"));
 
-        repository.saveCustomScreenerResult(result, Collections.emptyList());
+        repository.saveCustomScreenerResult(result);
     }
 
     @Test

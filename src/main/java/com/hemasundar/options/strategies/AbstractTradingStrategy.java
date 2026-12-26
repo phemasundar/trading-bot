@@ -15,9 +15,8 @@ import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.pojos.QuotesResponse.QuoteData;
 import com.hemasundar.services.EarningsDataResolver;
 import com.hemasundar.services.FilterLogStore;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.technical.MathExpression;
-import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.JavaUtils;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -30,11 +29,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -54,9 +51,9 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     protected final ThinkOrSwimAPIs thinkOrSwimAPIs;
 
     /**
-     * Optional Supabase service for IV Rank and IV Percentile lookups (absent when Supabase is disabled).
+     * Optional IV repository for IV Rank, IV Percentile, and Current IV lookups (absent when Supabase is disabled).
      */
-    protected final Optional<SupabaseService> supabaseService;
+    protected final Optional<IVDataRepository> ivDataRepository;
 
     @Getter
     @Setter
@@ -88,52 +85,11 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
             }
         }
 
-        // Symbol-level IV/HV volatility math expressions (parallel fetch when configured)
+        // Symbol-level IV/HV volatility math expressions (single cached getIVStats lookup)
         List<MathExpression> ivExpressions = filter != null ? filter.getIvExpressions() : Collections.emptyList();
-        if (CollectionUtils.isNotEmpty(ivExpressions)) {
-            CompletableFuture<Double> ivRankFuture = CompletableFuture.supplyAsync(
-                    () -> resolveIVRank(symbol), Thread::startVirtualThread);
-            CompletableFuture<Double> ivPercentileFuture = CompletableFuture.supplyAsync(
-                    () -> resolveIVPercentile(symbol), Thread::startVirtualThread);
-            Double ivRank = ivRankFuture.join();
-            Double ivPercentile = ivPercentileFuture.join();
-
-            Map<String, Double> ivVars = new HashMap<>();
-            if (ivRank != null) {
-                ivVars.put("IV_RANK", ivRank);
-            }
-            if (ivPercentile != null) {
-                ivVars.put("IV_PERCENTILE", ivPercentile);
-            }
-
-            ScreeningResult cached = technicalIndicatorCache != null ? technicalIndicatorCache.get(symbol) : null;
-            if (cached != null) {
-                if (cached.getHistoricalVolatilityRank() != null) {
-                    ivVars.put("HV_RANK", cached.getHistoricalVolatilityRank());
-                }
-                if (cached.getCurrentIV() != null) {
-                    ivVars.put("CURRENT_IV", cached.getCurrentIV());
-                }
-            }
-
-            for (MathExpression expr : ivExpressions) {
-                Double val = ivVars.get(expr.getLeftVariable().toUpperCase());
-                boolean isRightMissing = false;
-                try {
-                    Double.parseDouble(expr.getRightVariable().trim());
-                } catch (NumberFormatException e) {
-                    isRightMissing = (ivVars.get(expr.getRightVariable().trim().toUpperCase()) == null);
-                }
-                String exprDetails = formatVolatilityExpressionDetails(expr, val, ivVars);
-                // Fail-open if historical data is unavailable on either side
-                if (val != null && !isRightMissing && !expr.evaluate(ivVars::get)) {
-                    log.debug("[{}] IV condition failed: {} (details: {}), skipping symbol", symbol, expr, exprDetails);
-                    filterLogStore.logSymbolFilter(strategyName, symbol, expr.toString(), exprDetails, 1, 0);
-                    return Collections.emptyList();
-                } else if (val != null && !isRightMissing) {
-                    filterLogStore.logSymbolFilter(strategyName, symbol, expr.toString(), exprDetails, 1, 1);
-                }
-            }
+        if (!StrategyVolatilityResolver.evaluateVolatilityExpressions(
+                strategyName, symbol, ivExpressions, ivDataRepository, technicalIndicatorCache, filterLogStore)) {
+            return Collections.emptyList();
         }
 
         int targetDTE = filter != null && filter.getTargetDTE() != null ? filter.getTargetDTE() : 0;
@@ -294,53 +250,16 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
      * Resolves and caches the 1-standard-deviation {@link ExpectedMoveResult} for {@code (chain, expiryDate)}.
      */
     protected ExpectedMoveResult resolveExpectedMove(OptionChainResponse chain, String expiryDate) {
-        if (chain == null || StringUtils.isBlank(expiryDate)) {
-            return null;
-        }
-        return chain.computeIfAbsentExpectedMove(expiryDate, cleanExpiry -> {
-            String symbol = chain.getSymbol();
-            QuoteData quoteData = (StringUtils.isNotBlank(symbol) && quotesCache != null)
-                    ? quotesCache.get(symbol)
-                    : null;
-            Double savedCurrentIv = resolveCurrentIV(symbol);
-            Double daysToNextEarnings = null;
-            if (finnHubAPIs != null && StringUtils.isNotBlank(symbol)) {
-                Map<String, Double> earningsVars = EarningsDataResolver.resolve(symbol, cleanExpiry, finnHubAPIs);
-                daysToNextEarnings = earningsVars.get("DAYS_TO_NEXT_EARNINGS");
-            }
-            ExpectedMoveResult result = expectedMoveCalculator.calculateExpectedMoveWaterfall(
-                    chain, cleanExpiry, quoteData, savedCurrentIv, daysToNextEarnings);
-            if (result != null && result.isValid()) {
-                log.debug("[{}] Expected Move [{}]: tier={}, bounds=[${} - ${}], reason={}",
-                        symbol, cleanExpiry, result.getTierUsed(),
-                        String.format("%.2f", result.getLowerBound()),
-                        String.format("%.2f", result.getUpperBound()),
-                        result.getReason());
-            } else if (result != null) {
-                log.warn("[{}] Expected Move unavailable [{}]: tier={}, reason={}",
-                        symbol, cleanExpiry, result.getTierUsed(), result.getReason());
-            }
-            return result;
-        });
+        return StrategyVolatilityResolver.resolveExpectedMove(
+                chain, expiryDate, expectedMoveCalculator, quotesCache, finnHubAPIs, ivDataRepository);
     }
 
     /**
      * Resolves the latest saved 30-day ATM Current IV percentage for {@code symbol}
-     * from {@link SupabaseService} (requiring {@code >= 20} historical records).
+     * from {@link IVDataRepository} (requiring {@code >= 20} historical records).
      */
     protected Double resolveCurrentIV(String symbol) {
-        if (StringUtils.isBlank(symbol) || supabaseService.isEmpty()) {
-            return null;
-        }
-        try {
-            return supabaseService.get().getCurrentIV(symbol);
-        } catch (IllegalStateException e) {
-            log.error("[{}] Configuration error fetching Current IV: {}", symbol, e.getMessage());
-            throw e;
-        } catch (Exception e) {
-            log.warn("[{}] Error fetching Current IV from Supabase: {}", symbol, e.getMessage());
-            return null;
-        }
+        return StrategyVolatilityResolver.resolveCurrentIV(symbol, ivDataRepository);
     }
 
     private static boolean isNumericLiteral(String value) {
@@ -382,78 +301,5 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
             });
         }
         return pipeline;
-    }
-
-    /**
-     * Resolves the IV Rank for a symbol using Supabase (fail-open on runtime failure).
-     */
-    protected Double resolveIVRank(String symbol) {
-        if (supabaseService.isEmpty()) {
-            return null;
-        }
-        try {
-            Double rank = supabaseService.get().getIVRank(symbol);
-            if (rank != null) {
-                log.debug("[{}] Fetched IV Rank: {}%", symbol, String.format("%.1f", rank));
-            } else {
-                log.debug("[{}] IV Rank unavailable (insufficient data)", symbol);
-            }
-            return rank;
-        } catch (IllegalStateException e) {
-            log.error("[{}] Configuration error fetching IV Rank: {}", symbol, e.getMessage());
-            throw e;
-        } catch (Exception e) {
-            log.error("[{}] Error fetching IV Rank: {}, allowing trade (fail-open)", symbol, e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Resolves the IV Percentile for a symbol using Supabase (fail-open on runtime failure).
-     */
-    protected Double resolveIVPercentile(String symbol) {
-        if (supabaseService.isEmpty()) {
-            return null;
-        }
-        try {
-            Double percentile = supabaseService.get().getIVPercentile(symbol);
-            if (percentile != null) {
-                log.debug("[{}] Fetched IV Percentile: {}%", symbol, String.format("%.1f", percentile));
-            } else {
-                log.debug("[{}] IV Percentile unavailable (insufficient data)", symbol);
-            }
-            return percentile;
-        } catch (IllegalStateException e) {
-            log.error("[{}] Configuration error fetching IV Percentile: {}", symbol, e.getMessage());
-            throw e;
-        } catch (Exception e) {
-            log.error("[{}] Error fetching IV Percentile: {}, allowing trade (fail-open)", symbol, e.getMessage());
-            return null;
-        }
-    }
-
-    private String formatVolatilityExpressionDetails(MathExpression expr, Double leftVal, Map<String, Double> ivVars) {
-        if (expr == null) {
-            return null;
-        }
-        String leftVar = expr.getLeftVariable().toUpperCase();
-        String leftStr = leftVal != null ? String.format("%s: %.1f%%", leftVar, leftVal) : leftVar + ": N/A";
-        String rightVar = expr.getRightVariable().trim().toUpperCase();
-        try {
-            double num = Double.parseDouble(rightVar);
-            return leftStr + " (target: " + String.format("%.1f", num) + ")";
-        } catch (NumberFormatException e) {
-            Double rightVal = ivVars.get(rightVar);
-            if (rightVal != null) {
-                double scale = expr.getRightScale() != null ? expr.getRightScale() : 1.0;
-                double offset = expr.getRightOffset() != null ? expr.getRightOffset() : 0.0;
-                double target = (rightVal * scale) + offset;
-                if (scale != 1.0 || offset != 0.0) {
-                    return String.format("%s, %s: %.1f%% (target: %.1f%%)", leftStr, rightVar, rightVal, target);
-                }
-                return String.format("%s, %s: %.1f%%", leftStr, rightVar, rightVal);
-            }
-            return leftStr + ", " + rightVar + ": N/A";
-        }
     }
 }

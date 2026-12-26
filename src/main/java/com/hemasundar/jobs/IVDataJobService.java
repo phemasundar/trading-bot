@@ -4,7 +4,8 @@ import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.config.properties.SupabaseConfig;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.IVDataCollector;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.IVDataRepository;
+import com.hemasundar.services.supabase.SecurityIndicatorsRepository;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SchwabApiExecutor;
@@ -33,7 +34,9 @@ import java.util.*;
 @RequiredArgsConstructor
 public class IVDataJobService {
 
-    private final Optional<SupabaseService> supabaseService;
+    private final Optional<IVDataRepository> ivDataRepository;
+
+    private final Optional<SecurityIndicatorsRepository> securityIndicatorsRepository;
 
     private final SupabaseConfig supabaseConfig;
 
@@ -65,8 +68,8 @@ public class IVDataJobService {
         log.info("IV DATA COLLECTION - SETUP");
         log.info("=".repeat(80));
 
-        if (supabaseService.isPresent()) {
-            log.info("✓ Supabase service via Spring Bean active");
+        if (ivDataRepository.isPresent()) {
+            log.info("✓ Supabase IV repository via Spring Bean active");
         } else {
             log.error("✗ Supabase bean not available");
             throw new IllegalStateException("Supabase bean not available for IV data collection");
@@ -151,16 +154,16 @@ public class IVDataJobService {
         }
 
         if (!pointsToUpsert.isEmpty()) {
-            if (supabaseService.isPresent()) {
+            if (ivDataRepository.isPresent()) {
                 try {
-                    supabaseService.get().upsertIVDataBatch(pointsToUpsert);
+                    ivDataRepository.get().upsertIVDataBatch(pointsToUpsert);
                     successCount += pointsToUpsert.size();
                     log.info("✓ Batch-saved {} IV records to Supabase", pointsToUpsert.size());
                 } catch (Exception e) {
                     log.error("Error batch-saving IV records to Supabase: {}. Falling back to individual records.", e.getMessage());
                     for (IVDataPoint dp : pointsToUpsert) {
                         try {
-                            supabaseService.get().upsertIVData(dp);
+                            ivDataRepository.get().upsertIVData(dp);
                             successCount++;
                         } catch (Exception ex) {
                             log.error("[{}] Error saving individual IV record to Supabase: {}", dp.getSymbol(), ex.getMessage());
@@ -176,12 +179,12 @@ public class IVDataJobService {
     }
 
     private void refreshCachedIVIndicators() {
-        if (supabaseService.isEmpty() || CollectionUtils.isEmpty(allSecurities)) {
+        if (securityIndicatorsRepository.isEmpty() || CollectionUtils.isEmpty(allSecurities)) {
             return;
         }
         try {
             log.info("Refreshing IV metrics in cached security indicators for {} securities...", allSecurities.size());
-            supabaseService.get().updateSecurityIndicatorsIV(allSecurities);
+            securityIndicatorsRepository.get().updateSecurityIndicatorsIV(allSecurities);
         } catch (Exception e) {
             log.warn("Failed to refresh IV metrics in cached security indicators: {}", e.getMessage());
         }

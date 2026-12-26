@@ -46,7 +46,43 @@ const MARKDOWN_SCRIPT_ASSETS = [
     }
 ];
 
+const MERMAID_SCRIPT_ASSET = {
+    src: 'https://cdn.jsdelivr.net/npm/mermaid@11.6.0/dist/mermaid.min.js',
+    integrity: 'sha384-zkWMJO4sgpPUzyuOgDx8HB/K55glbAwajEpk1Go2NWRuPkPA/wIhoEJTuSkmOYrV'
+};
+
 let _markdownAssetsPromise = null;
+let _mermaidAssetPromise = null;
+
+/**
+ * Dynamically lazy-loads Mermaid.js on demand when rendering guide pages containing Mermaid blocks.
+ *
+ * @param {boolean} [forceLoad=false] - Bypasses the Node/Jest short-circuit for unit tests
+ * @returns {Promise<void>} resolves once Mermaid is loaded or already available
+ */
+function ensureMermaidLoaded(forceLoad = false) {
+    if (typeof globalThis !== 'undefined' && globalThis.mermaid && !forceLoad) return Promise.resolve();
+    if (typeof document === 'undefined' || !document.head) return Promise.resolve();
+    if (!forceLoad && isNodeTestEnv()) return Promise.resolve();
+    if (_mermaidAssetPromise && !forceLoad) return _mermaidAssetPromise;
+
+    const existing = document.querySelector(`script[src="${MERMAID_SCRIPT_ASSET.src}"]`);
+    if (existing && !forceLoad) return Promise.resolve();
+
+    const loadPromise = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = MERMAID_SCRIPT_ASSET.src;
+        script.integrity = MERMAID_SCRIPT_ASSET.integrity;
+        script.crossOrigin = 'anonymous';
+        script.referrerPolicy = 'no-referrer';
+        script.onload = () => resolve();
+        script.onerror = () => resolve();
+        document.head.appendChild(script);
+    });
+
+    if (!forceLoad) _mermaidAssetPromise = loadPromise;
+    return loadPromise;
+}
 
 /**
  * Dynamically lazy-loads KaTeX CSS, KaTeX JS, Marked, and marked-katex-extension
@@ -267,13 +303,7 @@ async function showInfo(event, filename, strategyName) {
     });
 
     try {
-        let res = await fetch(`/descriptions/${filename}`);
-        if (!res.ok && !filename.startsWith('strategies/')) {
-            res = await fetch(`/descriptions/strategies/${filename}`);
-        }
-        if (!res.ok && filename.startsWith('strategies/')) {
-            res = await fetch(`/descriptions/${filename.substring(11)}`);
-        }
+        const res = await fetch(`/descriptions/${filename}`);
         if (!res.ok) throw new Error('File not found');
         const text = await res.text();
 
@@ -417,5 +447,5 @@ export {
     INFO_ICON_SVG, renderFilterHelpBtn, hydrateFilterHelpButtons, renderDocInfoBtn,
     createModalOverlay, closeModalOverlay, showInfo, loadFilterDescriptions,
     showFilterHelp, showTechFilterHelp, showScreenerTypeHelp,
-    ensureMarkdownAssetsLoaded, initMarkedMath, renderMarkdown
+    ensureMarkdownAssetsLoaded, ensureMermaidLoaded, initMarkedMath, renderMarkdown
 };

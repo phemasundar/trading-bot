@@ -84,13 +84,6 @@ public class ScreeningResult {
     private String expectedMoveUpdatedAt;
 
     /**
-     * Dollar trading volume (Current stock price * Volume).
-     */
-    public Double getDollarVolume() {
-        return currentPrice * volume;
-    }
-
-    /**
      * Returns {@code allTechnicalIndicatorsSummary} when populated, falling back to
      * {@link #getFormattedSummary()} for serializing a single canonical summary field.
      */

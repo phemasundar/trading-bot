@@ -192,4 +192,30 @@ public class SecurityIndicatorsRepositoryTest {
         when(client.get(anyString())).thenReturn(new SupabaseResponse(200, "{bad json"));
         Assert.assertThrows(IOException.class, () -> repository.getSecurityIndicatorsForSymbols(List.of("AAPL")));
     }
+
+    @Test
+    public void testEnrichAndRefreshIVIndicators() throws IOException {
+        IVDataRepository ivRepo = org.mockito.Mockito.mock(IVDataRepository.class);
+        SecurityIndicatorsRepository enrichedRepo = new SecurityIndicatorsRepository(client, ivRepo);
+
+        when(ivRepo.getIVStatsForSymbols(org.mockito.ArgumentMatchers.anySet()))
+                .thenReturn(Map.of("NVDA", Map.of(
+                        "ivPercentile", 65.5,
+                        "ivRank", 52.0,
+                        "currentIV", 41.2,
+                        "recordCount", 250)));
+
+        String json = "[{\"symbol\":\"NVDA\",\"current_price\":130.0}]";
+        when(client.get(anyString())).thenReturn(new SupabaseResponse(200, json));
+        when(client.post(anyString(), eq("resolution=merge-duplicates"), anyString()))
+                .thenReturn(new SupabaseResponse(201, ""));
+
+        enrichedRepo.updateSecurityIndicatorsIV(List.of("NVDA"));
+        verify(client).post(eq("/rest/v1/latest_security_indicators"), eq("resolution=merge-duplicates"),
+                org.mockito.ArgumentMatchers.contains("\"ivPercentile\":65.5"));
+
+        // Empty input no-ops
+        enrichedRepo.updateSecurityIndicatorsIV(Collections.emptyList());
+        enrichedRepo.enrichWithIVData(Collections.emptyList());
+    }
 }

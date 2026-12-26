@@ -1,5 +1,6 @@
 package com.hemasundar.services.supabase;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -7,12 +8,14 @@ import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.collections4.MapUtils;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Repository for persisting and querying latest options strategy execution results
@@ -43,8 +46,8 @@ public class StrategyResultRepository {
             payloadNode.set("trades", mapper.valueToTree(result.getTrades()));
             payloadNode.put("updated_at", Instant.now().toString());
 
-            if (StringUtils.isNotEmpty(result.getFilterConfig())) {
-                payloadNode.set("filter_config", mapper.readTree(result.getFilterConfig()));
+            if (MapUtils.isNotEmpty(result.getFilterConfig())) {
+                payloadNode.set("filter_config", mapper.valueToTree(result.getFilterConfig()));
             }
 
             SupabaseClient.postJson(
@@ -84,13 +87,13 @@ public class StrategyResultRepository {
             List<Trade> trades = mapper.readerForListOf(Trade.class).readValue(node.get("trades"));
             Instant updatedAt = Instant.parse(node.get("updated_at").asText());
 
-            String filterConfig = null;
+            Map<String, Object> filterConfig = null;
             String strategyType = null;
             JsonNode filterNode = node.get("filter_config");
             if (filterNode != null && !filterNode.isNull()) {
-                filterConfig = filterNode.toString();
-                if (filterNode.has("strategyType")) {
-                    strategyType = filterNode.get("strategyType").asText();
+                filterConfig = mapper.convertValue(filterNode, new TypeReference<HashMap<String, Object>>() {});
+                if (filterConfig.get("strategyType") instanceof String st) {
+                    strategyType = st;
                 }
             }
 

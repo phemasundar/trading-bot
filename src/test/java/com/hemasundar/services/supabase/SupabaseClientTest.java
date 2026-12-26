@@ -85,37 +85,6 @@ public class SupabaseClientTest {
     }
 
     @Test
-    public void testTestConnection_Success() throws IOException {
-        mockServer.expect(requestTo("https://test.supabase.co/rest/v1/iv_data?select=id&limit=1"))
-                .andExpect(method(HttpMethod.GET))
-                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
-
-        Assert.assertTrue(supabaseClient.testConnection());
-        mockServer.verify();
-    }
-
-    @Test
-    public void testTestConnection_Failure() throws IOException {
-        mockServer.expect(requestTo("https://test.supabase.co/rest/v1/iv_data?select=id&limit=1"))
-                .andExpect(method(HttpMethod.GET))
-                .andRespond(withStatus(HttpStatus.NOT_FOUND).body("not found"));
-
-        Assert.assertFalse(supabaseClient.testConnection());
-        mockServer.verify();
-    }
-
-    @Test(expectedExceptions = IOException.class)
-    public void testTestConnection_Exception() throws IOException {
-        mockServer.expect(requestTo("https://test.supabase.co/rest/v1/iv_data?select=id&limit=1"))
-                .andExpect(method(HttpMethod.GET))
-                .andRespond(req -> {
-                    throw new RuntimeException("Network error");
-                });
-
-        supabaseClient.testConnection();
-    }
-
-    @Test
     public void testGetObjectMapper() {
         Assert.assertNotNull(supabaseClient.getObjectMapper());
     }

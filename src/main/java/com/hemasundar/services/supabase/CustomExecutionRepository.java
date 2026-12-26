@@ -1,19 +1,21 @@
 package com.hemasundar.services.supabase;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.dto.Trade;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.collections4.MapUtils;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Repository for storing, updating, retrieving, and deleting custom options
@@ -30,13 +32,12 @@ public class CustomExecutionRepository {
     /**
      * Persists a new custom strategy execution result to Supabase.
      *
-     * @param result     custom strategy execution result
-     * @param securities target ticker symbols scanned during the run
+     * @param result custom strategy execution result
      * @throws IOException if serialization or the Supabase HTTP request fails
      */
-    public void saveCustomExecutionResult(StrategyResult result, List<String> securities) throws IOException {
+    public void saveCustomExecutionResult(StrategyResult result) throws IOException {
         try {
-            ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, false);
+            ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, false);
             SupabaseClient.postJson(client, CUSTOM_EXECUTION_RESULTS_PATH, "return=minimal", payloadNode, "save custom execution result");
             log.debug("Saved custom execution result: {} with {} trades",
                     result.getStrategyName(), result.getTradesFound());
@@ -51,16 +52,15 @@ public class CustomExecutionRepository {
      * Updates an existing custom execution result in Supabase by its primary key,
      * falling back to an insert if no matching row is found.
      *
-     * @param id         primary key of the existing custom result row
-     * @param result     updated {@link StrategyResult}
-     * @param securities target ticker symbols scanned during the run
+     * @param id     primary key of the existing custom result row
+     * @param result updated {@link StrategyResult}
      * @throws IOException if serialization or the Supabase HTTP request fails
      */
-    public void updateCustomExecutionResult(Long id, StrategyResult result, List<String> securities) throws IOException {
+    public void updateCustomExecutionResult(Long id, StrategyResult result) throws IOException {
         try {
-            ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, securities, true);
+            ObjectNode payloadNode = buildPayloadNode(client.getObjectMapper(), result, true);
             if (SupabaseClient.patchByIdOrInsert(client, CUSTOM_EXECUTION_RESULTS_PATH, id, payloadNode,
-                    "custom execution result", () -> saveCustomExecutionResult(result, securities))) {
+                    "custom execution result", () -> saveCustomExecutionResult(result))) {
                 log.debug("Updated custom execution result: id={} {} with {} trades",
                         id, result.getStrategyName(), result.getTradesFound());
             }
@@ -100,22 +100,16 @@ public class CustomExecutionRepository {
     }
 
     private ObjectNode buildPayloadNode(
-            ObjectMapper mapper, StrategyResult result, List<String> securities, boolean includeCreatedAt) throws IOException {
+            ObjectMapper mapper, StrategyResult result, boolean includeCreatedAt) {
         ObjectNode payloadNode = mapper.createObjectNode();
         payloadNode.put("strategy_name", result.getStrategyName());
         payloadNode.put("execution_time_ms", result.getExecutionTimeMs());
         payloadNode.put("trades_found", result.getTradesFound());
         payloadNode.set("trades", mapper.valueToTree(result.getTrades()));
 
-        if (StringUtils.isNotEmpty(result.getFilterConfig())) {
-            payloadNode.set("filter_config", mapper.readTree(result.getFilterConfig()));
+        if (MapUtils.isNotEmpty(result.getFilterConfig())) {
+            payloadNode.set("filter_config", mapper.valueToTree(result.getFilterConfig()));
         }
-
-        ArrayNode securitiesArray = mapper.createArrayNode();
-        if (securities != null) {
-            securities.forEach(securitiesArray::add);
-        }
-        payloadNode.set("securities", securitiesArray);
         if (includeCreatedAt) {
             payloadNode.put("created_at", Instant.now().toString());
         }
@@ -140,12 +134,20 @@ public class CustomExecutionRepository {
                 createdAt = Instant.now();
             }
 
+            Map<String, Object> filterConfig = null;
+            String strategyType = null;
             JsonNode filterNode = node.get("filter_config");
-            String filterConfig = (filterNode != null && !filterNode.isNull()) ? filterNode.toString() : null;
+            if (filterNode != null && !filterNode.isNull()) {
+                filterConfig = mapper.convertValue(filterNode, new TypeReference<HashMap<String, Object>>() {});
+                if (filterConfig.get("strategyType") instanceof String st) {
+                    strategyType = st;
+                }
+            }
 
             return StrategyResult.builder()
                     .strategyId(String.valueOf(node.get("id").asLong()))
                     .strategyName(strategyName)
+                    .strategyType(strategyType)
                     .executionTimeMs(executionTimeMs)
                     .tradesFound(tradesFound)
                     .trades(trades)

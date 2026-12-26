@@ -203,7 +203,7 @@ async function initGreekDetailPage() {
         renderGuideLoadingState(contentEl, 'Loading Greek guide...');
 
         const markdownText = await fetchFirstAvailableMarkdown(
-            [`/descriptions/greeks/${filename}`, `/descriptions/${filename}`],
+            [`/descriptions/greeks/${filename}`],
             (status) => `Option Greek guide "${filename}" not found (HTTP ${status})`
         );
 
@@ -214,7 +214,7 @@ async function initGreekDetailPage() {
             document.title = `${cleanId.toUpperCase()} — Option Greeks`;
         }
 
-        renderMarkdownIntoElement(contentEl, markdownText);
+        await renderMarkdownIntoElement(contentEl, markdownText);
     } catch (err) {
         console.error('Failed to load Greek description:', err);
         renderGuideErrorState(

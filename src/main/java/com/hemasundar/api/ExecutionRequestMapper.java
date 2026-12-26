@@ -1,6 +1,7 @@
 package com.hemasundar.api;
 
 import com.hemasundar.config.StrategiesConfigLoader;
+import com.hemasundar.config.TechnicalFilterChainParser;
 import com.hemasundar.dto.CustomExecuteRequest;
 import com.hemasundar.dto.CustomScreenerRequest;
 import com.hemasundar.dto.ScreenerExecutionResult;
@@ -12,7 +13,6 @@ import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.technical.ScreenerType;
 import com.hemasundar.technical.TechnicalFilterChain;
 import com.hemasundar.utils.FilterParser;
-import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SecuritiesResolver;
 import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +41,7 @@ public class ExecutionRequestMapper {
     private final StrategiesConfigLoader strategiesConfigLoader;
     private final SecuritiesResolver securitiesResolver;
     private final WikipediaSecuritiesFetcher wikipediaFetcher;
+    private final TechnicalFilterChainParser technicalFilterChainParser;
 
     /**
      * Converts a custom options strategy payload into a validated {@link OptionsConfig}.
@@ -71,7 +72,7 @@ public class ExecutionRequestMapper {
 
         TechnicalFilterChain technicalFilterChain = null;
         if (MapUtils.isNotEmpty(request.getTechnicalFilters())) {
-            technicalFilterChain = strategiesConfigLoader.parseTechnicalFilters(request.getTechnicalFilters());
+            technicalFilterChain = technicalFilterChainParser.parseTechnicalFilters(request.getTechnicalFilters());
             if (filter != null) {
                 filter.setTechnicalFilters(request.getTechnicalFilters());
             }
@@ -100,11 +101,11 @@ public class ExecutionRequestMapper {
         }
         List<CustomExecuteRequest> executionRequests = new ArrayList<>();
         for (StrategyResult r : recent) {
-            if (StringUtils.isBlank(r.getFilterConfig())) {
+            if (MapUtils.isEmpty(r.getFilterConfig())) {
                 continue;
             }
             try {
-                Map<String, Object> filterMap = JavaUtils.convertJsonToMap(r.getFilterConfig(), Object.class);
+                Map<String, Object> filterMap = r.getFilterConfig();
                 Long customResultId = parseOptionalId(r.getStrategyId());
                 Map<String, Object> tf = filterMap.get("technicalFilters") instanceof Map<?, ?> map
                         ? (Map<String, Object>) map
@@ -146,7 +147,7 @@ public class ExecutionRequestMapper {
 
         List<String> symbols = resolveTargetSymbols(request.getSecuritiesFile(), request.getSecurities());
         TechnicalFilterChain technicalFilterChain = MapUtils.isNotEmpty(request.getTechnicalFilters())
-                ? strategiesConfigLoader.parseTechnicalFilters(request.getTechnicalFilters())
+                ? technicalFilterChainParser.parseTechnicalFilters(request.getTechnicalFilters())
                 : null;
 
         return ScreenerConfig.builder()

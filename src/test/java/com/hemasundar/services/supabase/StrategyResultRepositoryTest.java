@@ -13,6 +13,7 @@ import org.testng.annotations.Test;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -46,7 +47,7 @@ public class StrategyResultRepositoryTest {
                 .trades(Collections.emptyList())
                 .tradesFound(0)
                 .executionTimeMs(150)
-                .filterConfig("{\"minDTE\":30}")
+                .filterConfig(Map.of("minDTE", 30))
                 .build();
 
         when(client.post(anyString(), eq("resolution=merge-duplicates"), anyString()))

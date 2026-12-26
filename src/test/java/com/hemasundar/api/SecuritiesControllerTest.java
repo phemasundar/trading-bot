@@ -3,7 +3,8 @@ package com.hemasundar.api;
 import com.hemasundar.dto.ExpectedMoveExpiryDto;
 import com.hemasundar.dto.ExpectedMoveSnapshotDto;
 import com.hemasundar.dto.SecuritiesGroupDto;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.ExpectedMoveRepository;
+import com.hemasundar.services.supabase.SecurityIndicatorsRepository;
 import com.hemasundar.technical.SecuritiesFilterConfig;
 import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.SecuritiesResolver;
@@ -33,14 +34,18 @@ public class SecuritiesControllerTest {
     private SecuritiesResolver securitiesResolver;
 
     @Mock
-    private SupabaseService supabaseService;
+    private SecurityIndicatorsRepository securityIndicatorsRepository;
+
+    @Mock
+    private ExpectedMoveRepository expectedMoveRepository;
 
     private MockMvc mockMvc;
 
     @BeforeMethod
     public void setup() {
         MockitoAnnotations.openMocks(this);
-        SecuritiesController controller = new SecuritiesController(securitiesResolver, supabaseService);
+        SecuritiesController controller = new SecuritiesController(
+                securitiesResolver, securityIndicatorsRepository, expectedMoveRepository);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
                 .build();
@@ -112,8 +117,8 @@ public class SecuritiesControllerTest {
                 .ivPercentile(45.0)
                 .ivRank(35.5)
                 .build();
-        when(supabaseService.getSecurityIndicatorsForSymbols(any())).thenReturn(Map.of("NVDA", res));
-        when(supabaseService.getExpectedMoveUpdatedAtForSymbols(any()))
+        when(securityIndicatorsRepository.getSecurityIndicatorsForSymbols(any())).thenReturn(Map.of("NVDA", res));
+        when(expectedMoveRepository.getExpectedMoveUpdatedAtForSymbols(any()))
                 .thenReturn(Map.of("NVDA", "2026-10-27T19:45:00Z"));
 
         mockMvc.perform(post("/api/securities/data")
@@ -144,7 +149,7 @@ public class SecuritiesControllerTest {
                         .build()))
                 .updatedAt("2026-10-27T19:45:00Z")
                 .build();
-        when(supabaseService.getExpectedMoveSnapshot("NVDA")).thenReturn(Optional.of(snap));
+        when(expectedMoveRepository.getExpectedMoveSnapshot("NVDA")).thenReturn(Optional.of(snap));
 
         mockMvc.perform(get("/api/securities/nvda/expected-moves"))
                 .andExpect(status().isOk())
@@ -155,7 +160,7 @@ public class SecuritiesControllerTest {
 
     @Test
     public void testGetExpectedMoves_NotFound() throws Exception {
-        when(supabaseService.getExpectedMoveSnapshot("XYZ")).thenReturn(Optional.empty());
+        when(expectedMoveRepository.getExpectedMoveSnapshot("XYZ")).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/securities/XYZ/expected-moves"))
                 .andExpect(status().isNotFound())

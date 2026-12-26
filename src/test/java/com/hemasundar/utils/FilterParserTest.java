@@ -2,7 +2,7 @@ package com.hemasundar.utils;
 
 import com.hemasundar.options.models.BrokenWingButterflyFilter;
 import com.hemasundar.options.models.CreditSpreadFilter;
-import com.hemasundar.options.models.FilterType;
+import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.options.models.IronCondorFilter;
 import com.hemasundar.options.models.LongCallLeapFilter;
 import com.hemasundar.options.models.OptionsStrategyFilter;
@@ -207,7 +207,7 @@ public class FilterParserTest {
         filterMap.put("conditions", List.of("DTE >= 330", "MAX_LOSS <= 20000", "CAGR >= 18", "IV_PERCENTILE >= 30"));
         filterMap.put("shortLeg", Map.of("conditions", List.of("DELTA <= 0.2", "OPEN_INTEREST >= 1")));
 
-        OptionsStrategyFilter filter = FilterType.CREDIT_SPREAD.parseFilter(filterMap);
+        OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
         CreditSpreadFilter csFilter = (CreditSpreadFilter) filter;
 
         Assert.assertEquals(csFilter.getFilterExpressions().size(), 4);
@@ -224,7 +224,7 @@ public class FilterParserTest {
         filterMap.put("callShortLeg", Map.of("conditions", List.of("DELTA <= 0.15", "OPEN_INTEREST >= 100")));
         filterMap.put("earningsFilters", Map.of("conditions", List.of("DAYS_TO_NEXT_EARNINGS >= DTE")));
 
-        OptionsStrategyFilter filter = FilterType.IRON_CONDOR.parseFilter(filterMap);
+        OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.IRON_CONDOR, filterMap);
         IronCondorFilter icFilter = (IronCondorFilter) filter;
 
         Assert.assertEquals(icFilter.getFilterExpressions().size(), 4);

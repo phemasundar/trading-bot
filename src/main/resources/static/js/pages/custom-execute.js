@@ -26,7 +26,7 @@ import { buildResultCard } from '../components/strategy-cards.js';
  * @returns {Promise<void>}
  */
 async function initExecutePage() {
-    if (typeof renderTechnicalFiltersPanel === 'function') renderTechnicalFiltersPanel();
+    renderTechnicalFiltersPanel();
     const authed = await initAuth();
     if (!authed) return;
     const select = document.getElementById('strategy-type');
@@ -40,9 +40,7 @@ async function initExecutePage() {
         select.appendChild(opt);
     });
 
-    if (typeof loadStrategyColumnsConfig === 'function') {
-        await tradeTable.loadStrategyColumnsConfig();
-    }
+    await tradeTable.loadStrategyColumnsConfig();
     loadFilterDescriptions();
     syncEarningsPresetFromInput();
 
@@ -56,7 +54,7 @@ async function initExecutePage() {
     if (preselected) {
         const found = STRATEGY_TYPES.find(s =>
             s.value.toLowerCase() === preselected.toLowerCase() ||
-            s.value.replace(/_/g, '').toLowerCase() === preselected.replace(/_/g, '').replace('.md', '').toLowerCase()
+            s.value.replace(/_/g, '').toLowerCase() === preselected.replace(/_/g, '').toLowerCase()
         );
         if (found) {
             select.value = found.value;
@@ -70,15 +68,15 @@ async function initExecutePage() {
     fetchAndRenderMarketStatus();
 
     document.querySelectorAll('.condition-row .form-select').forEach(sel => {
-        if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(sel);
+        autoAdjustSelectWidth(sel);
         sel.addEventListener('change', () => {
-            if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(sel);
+            autoAdjustSelectWidth(sel);
         });
     });
 
     window.addEventListener('resize', () => {
         document.querySelectorAll('.condition-row .form-select').forEach(sel => {
-            if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(sel);
+            autoAdjustSelectWidth(sel);
         });
     });
 }

@@ -21,6 +21,7 @@ maven_output.txt
 tokens*/
 application-local.properties
 application-secret.properties
+*service-account*.json
 .env
 .env.*
 
@@ -31,6 +32,7 @@ scripts/
 
 # Node / npm & frontend build/test config
 node_modules/
+coverage/
 package.json
 package-lock.json
 jest.config.js

@@ -28,13 +28,8 @@ function buildResultCard(result, badgeText = 'Standard') {
     const actualStrategyId = result.strategyId || result.strategyName || '';
     CardStore.setStrategyId(cardId, actualStrategyId);
 
-    let strategyType = result.strategyType;
-    if (!strategyType && result.filterConfig) {
-        try {
-            const cfg = typeof result.filterConfig === 'string' ? JSON.parse(result.filterConfig) : result.filterConfig;
-            if (cfg && cfg.strategyType) strategyType = cfg.strategyType;
-        } catch (e) {}
-    }
+    const cfg = (result.filterConfig && typeof result.filterConfig === 'object') ? result.filterConfig : null;
+    const strategyType = result.strategyType || (cfg && cfg.strategyType) || null;
     CardStore.setStrategyType(cardId, strategyType);
 
     const arrow = `<span class="card-arrow" id="arrow-${cardId}">▶</span>`;
@@ -55,7 +50,7 @@ function buildResultCard(result, badgeText = 'Standard') {
         deleteAction: 'confirm-delete-custom-result',
         dataAttrs: {
             'data-result-id': result.strategyId,
-            'data-filter-config': typeof result.filterConfig === 'string' ? result.filterConfig : JSON.stringify(result.filterConfig),
+            'data-filter-config': cfg ? JSON.stringify(cfg) : '',
             'data-strategy-name': result.strategyName || ''
         }
     });
@@ -63,15 +58,10 @@ function buildResultCard(result, badgeText = 'Standard') {
     const executeBtn = actionButtons.executeBtn;
     const deleteBtn = actionButtons.deleteBtn;
 
-    const filterDetailsHtml = renderFilterDetailsSection(result.filterConfig, filterId);
+    const filterDetailsHtml = renderFilterDetailsSection(cfg, filterId);
 
     let displayName = result.strategyName || 'Unknown';
-    if (result.filterConfig) {
-        try {
-            const cfg = typeof result.filterConfig === 'string' ? JSON.parse(result.filterConfig) : result.filterConfig;
-            if (cfg && cfg.termType) displayName += ` - ${cfg.termType}`;
-        } catch (e) { /* ignore parse errors */ }
-    }
+    if (cfg && cfg.termType) displayName += ` - ${cfg.termType}`;
 
     card.innerHTML = `
         <div class="card-header" data-target="${cardId}">
@@ -80,7 +70,7 @@ function buildResultCard(result, badgeText = 'Standard') {
                 <span class="card-name">${displayName}</span>
                 ${renderDocInfoBtn(result.descriptionFile, displayName)}
                 <span class="card-badge">${badgeText}</span>
-                ${(() => { try { const cfg = typeof result.filterConfig === 'string' ? JSON.parse(result.filterConfig) : result.filterConfig; return renderGreeksPills(cfg && cfg.greeks); } catch (e) { return ''; } })()}
+                ${renderGreeksPills(cfg && cfg.greeks)}
                 ${loadFiltersBtn}
                 ${executeBtn}
                 ${deleteBtn}
@@ -145,46 +135,43 @@ function computeTermDteRange(termResults) {
     let hasDte = false;
 
     for (const r of termResults) {
-        if (!r || !r.filterConfig) continue;
-        try {
-            const cfg = typeof r.filterConfig === 'string' ? JSON.parse(r.filterConfig) : r.filterConfig;
-            if (!cfg) continue;
+        const cfg = (r && r.filterConfig && typeof r.filterConfig === 'object') ? r.filterConfig : null;
+        if (!cfg) continue;
 
-            let minDTE = null;
-            let maxDTE = null;
-            const targetDTE = (cfg.targetDTE !== undefined && cfg.targetDTE !== null && cfg.targetDTE !== '') ? Number(cfg.targetDTE) : null;
+        let minDTE = null;
+        let maxDTE = null;
+        const targetDTE = (cfg.targetDTE !== undefined && cfg.targetDTE !== null && cfg.targetDTE !== '') ? Number(cfg.targetDTE) : null;
 
-            if (Array.isArray(cfg.conditions)) {
-                for (const cond of cfg.conditions) {
-                    if (typeof cond !== 'string') continue;
-                    const m = cond.trim().match(/^DTE\s*(>=|>|<=|<|==|=)\s*(\d+(?:\.\d+)?)$/i);
-                    if (!m) continue;
-                    const op = m[1];
-                    const num = Number(m[2]);
-                    if (op === '>=' || op === '>') minDTE = minDTE !== null ? Math.max(minDTE, num) : num;
-                    else if (op === '<=' || op === '<') maxDTE = maxDTE !== null ? Math.min(maxDTE, num) : num;
-                    else if (op === '==' || op === '=') { minDTE = num; maxDTE = num; }
-                }
+        if (Array.isArray(cfg.conditions)) {
+            for (const cond of cfg.conditions) {
+                if (typeof cond !== 'string') continue;
+                const m = cond.trim().match(/^DTE\s*(>=|>|<=|<|==|=)\s*(\d+(?:\.\d+)?)$/i);
+                if (!m) continue;
+                const op = m[1];
+                const num = Number(m[2]);
+                if (op === '>=' || op === '>') minDTE = minDTE !== null ? Math.max(minDTE, num) : num;
+                else if (op === '<=' || op === '<') maxDTE = maxDTE !== null ? Math.min(maxDTE, num) : num;
+                else if (op === '==' || op === '=') { minDTE = num; maxDTE = num; }
             }
+        }
 
-            if (minDTE !== null && !isNaN(minDTE)) {
-                globalMin = Math.min(globalMin, minDTE);
-                hasDte = true;
-                if (maxDTE !== null && !isNaN(maxDTE)) {
-                    globalMax = Math.max(globalMax, maxDTE);
-                } else {
-                    hasUnboundedMax = true;
-                }
-            } else if (targetDTE !== null && !isNaN(targetDTE) && targetDTE > 0) {
-                globalMin = Math.min(globalMin, targetDTE);
-                globalMax = Math.max(globalMax, targetDTE);
-                hasDte = true;
-            } else if (maxDTE !== null && !isNaN(maxDTE)) {
-                globalMin = Math.min(globalMin, 0);
+        if (minDTE !== null && !isNaN(minDTE)) {
+            globalMin = Math.min(globalMin, minDTE);
+            hasDte = true;
+            if (maxDTE !== null && !isNaN(maxDTE)) {
                 globalMax = Math.max(globalMax, maxDTE);
-                hasDte = true;
+            } else {
+                hasUnboundedMax = true;
             }
-        } catch (_) { /* ignore */ }
+        } else if (targetDTE !== null && !isNaN(targetDTE) && targetDTE > 0) {
+            globalMin = Math.min(globalMin, targetDTE);
+            globalMax = Math.max(globalMax, targetDTE);
+            hasDte = true;
+        } else if (maxDTE !== null && !isNaN(maxDTE)) {
+            globalMin = Math.min(globalMin, 0);
+            globalMax = Math.max(globalMax, maxDTE);
+            hasDte = true;
+        }
     }
 
     if (!hasDte) return '';
@@ -207,13 +194,8 @@ function renderTermGroups(container, results, badgeText = 'Standard') {
     const groups = new Map();
 
     for (const r of results) {
-        let term = 'Other';
-        if (r.filterConfig) {
-            try {
-                const cfg = typeof r.filterConfig === 'string' ? JSON.parse(r.filterConfig) : r.filterConfig;
-                if (cfg && cfg.termType) term = cfg.termType;
-            } catch (_) { /* ignore */ }
-        }
+        const cfg = (r.filterConfig && typeof r.filterConfig === 'object') ? r.filterConfig : null;
+        const term = (cfg && cfg.termType) ? cfg.termType : 'Other';
         if (!groups.has(term)) groups.set(term, []);
         groups.get(term).push(r);
     }

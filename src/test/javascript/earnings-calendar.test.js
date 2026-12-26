@@ -13,7 +13,7 @@ const {
     deduplicateCalendarEvents,
     timeAgo,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 Element.prototype.scrollIntoView = jest.fn();
 

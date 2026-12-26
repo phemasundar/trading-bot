@@ -14,7 +14,7 @@ const {
     formatVolume,
     escapeHtml,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 describe('Securities Screen JS Tests', () => {
     beforeEach(() => {

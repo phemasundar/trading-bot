@@ -54,11 +54,6 @@ function renderEnabledPill(enabled) {
         : '<span class="pill pill-disabled">Disabled</span>';
 }
 
-/** Formats a camelCase property key into a Title Case label. */
-function formatCamelLabel(key) {
-    return key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase());
-}
-
 /** Renders all options strategies, securities lists, and technical screeners into `container`. */
 function renderConfig(config, container, securitiesMaps = {}) {
     if (config.optionsStrategies) {
@@ -136,50 +131,7 @@ function renderConfig(config, container, securitiesMaps = {}) {
     }
 }
 
-/** Renders a generic recursive filter property grid for arbitrary nested objects/arrays. */
-function renderInternalFilterGrid(filter) {
-    const entries = Object.entries(filter).filter(([k, v]) => v !== null && typeof v !== 'object');
-    if (entries.length === 0 && !Object.entries(filter).some(([k, v]) => v !== null && typeof v === 'object')) {
-        return '<span class="text-muted">No filters configured</span>';
-    }
-
-    let html = '';
-    if (entries.length > 0) {
-        html += '<div class="config-grid">';
-        for (const [key, value] of entries) {
-            const label = formatCamelLabel(key);
-            const displayVal = typeof value === 'boolean'
-                ? (value ? '✅ Yes' : '❌ No')
-                : value;
-            const infoBtn = renderFilterHelpBtn(key, label, 'font-size: 0.8rem; padding: 0');
-            html += `<div class="config-item">
-                <span class="config-item-label">${label} ${infoBtn}</span>
-                <span class="config-item-value">${displayVal}</span>
-            </div>`;
-        }
-        html += '</div>';
-    }
-
-    const nested = Object.entries(filter).filter(([k, v]) => v !== null && typeof v === 'object' && !Array.isArray(v));
-    for (const [key, value] of nested) {
-        const label = formatCamelLabel(key);
-        html += `<div class="nested-section"><h4 class="nested-heading">${label}</h4>${renderInternalFilterGrid(value)}</div>`;
-    }
-
-    const arrays = Object.entries(filter).filter(([k, v]) => Array.isArray(v));
-    for (const [key, value] of arrays) {
-        const label = formatCamelLabel(key);
-        const infoBtn = renderFilterHelpBtn(key, label, 'font-size: 0.8rem; padding: 0');
-        html += `<div class="mt-sm"><span class="config-item-label">${label} ${infoBtn}</span> `;
-        html += value.map(v => `<span class="card-badge" style="margin:2px">${v}</span>`).join('');
-        html += '</div>';
-    }
-
-    return html;
-}
-
 export {
     initConfigPage,
-    renderConfig,
-    renderInternalFilterGrid
+    renderConfig
 };

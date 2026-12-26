@@ -1,10 +1,8 @@
 const {
     initConfigPage,
     renderConfig,
-    renderInternalFilterGrid,
-    escapeAttr,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 describe('Config Page Tests', () => {
     beforeEach(() => {
@@ -66,40 +64,9 @@ describe('Config Page Tests', () => {
         expect(container.innerHTML).toContain('tech.txt');
         expect(container.innerHTML).toContain('AAPL, MSFT');
     });
-
-    test('renderInternalFilterGrid handles primitives, nested objects, and arrays', () => {
-        const filter = {
-            minDTE: 30,
-            shortLeg: { minDelta: 0.15 },
-            relaxationPriority: ['maxCAGRForBreakEven', 'maxOptionPricePercent']
-        };
-
-        const html = renderInternalFilterGrid(filter);
-        expect(html).toContain('Min D T E');
-        expect(html).toContain('Short Leg');
-        expect(html).toContain('Relaxation Priority');
-    });
 });
 
 describe('Config Viewer Functions', () => {
-    test('renderInternalFilterGrid should generate HTML grid for scalar and nested filter properties', () => {
-        const filter = {
-            targetDTE: 45,
-            ignoreEarnings: true,
-            legs: {
-                minDelta: 0.15
-            }
-        };
-
-        const html = renderInternalFilterGrid(filter);
-
-        expect(html).toContain('Target D T E');
-        expect(html).toContain('45');
-        expect(html).toContain('Yes');
-        expect(html).toContain('Legs');
-        expect(html).toContain('Min Delta');
-    });
-
     test('renderConfig should render strategy cards and securities cards into container', () => {
         const container = document.createElement('div');
         const config = {
@@ -149,25 +116,6 @@ describe('Config Renderer', () => {
         expect(container.innerHTML).toContain('Securities');
         expect(container.innerHTML).toContain('default.txt');
     });
-});
-
-describe('Internal Filter Grid Extra', () => {
-    test('renderInternalFilterGrid should render config items and nested objects', () => {
-        const filter = {
-            maxLoss: 500,
-            allowEarnings: true,
-            shortLeg: { minDelta: 0.2 },
-            sortPriority: ['ror', 'delta']
-        };
-
-        const html = renderInternalFilterGrid(filter);
-
-        expect(html).toContain('Max Loss');
-        expect(html).toContain('Short Leg');
-        expect(html).toContain('Min Delta');
-        expect(html).toContain('Sort Priority');
-    });
-
 });
 
 describe('Config Viewer Page Initialization', () => {

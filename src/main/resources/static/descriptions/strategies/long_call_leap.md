@@ -99,7 +99,6 @@ LEAPs span multiple quarters of earnings; event filters protect against short-te
   termType: "Extra Long Term"
   strategyType: "LONG_CALL_LEAP"
   descriptionFile: "strategies/long_call_leap.md"
-  filterType: "LongCallLeapFilter"
   securitiesFile: "portfolio, tracking, 2026"
   filter:
     conditions:

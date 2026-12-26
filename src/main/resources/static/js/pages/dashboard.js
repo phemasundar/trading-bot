@@ -75,9 +75,7 @@ async function loadOptionsResults() {
         optionsContainer.innerHTML = `<div class="empty-state text-danger">Failed to load results: ${e.message}</div>`;
         resultsFilterBar.hideDashboardFilterBar('options');
         updateToggleAllTermsButtonState(optionsContainer);
-        if (typeof checkExecutionStatus === 'function') {
-            checkExecutionStatus();
-        }
+        checkExecutionStatus();
     }
 }
 

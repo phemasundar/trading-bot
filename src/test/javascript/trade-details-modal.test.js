@@ -22,7 +22,6 @@ const {
     injectTodayPerformance,
     fetchAndInjectTodayPerformance,
     renderOptionDataTable,
-    formatExpectedMoveDetail,
     initTradeRowClicks,
     showTradeHistoryModal,
     formatTechFilterValue,
@@ -58,7 +57,7 @@ const {
     appState,
     CardStore,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 Element.prototype.scrollIntoView = jest.fn();
 window.scrollTo = jest.fn();
@@ -123,29 +122,7 @@ describe('Trade Details & History Modal Tests', () => {
 
 
 
-        test('formatExpectedMoveDetail and row click Trade Details display Expected Move without duplication', () => {
-            expect(formatExpectedMoveDetail(null)).toBe('');
-            expect(formatExpectedMoveDetail({
-                expectedMoveLowerPrice: 475,
-                expectedMoveUpperPrice: 525,
-                expectedMoveUpsideDollars: 25,
-                expectedMoveDownsideDollars: 25,
-                expectedMoveUpsidePct: 5,
-                expectedMoveDownsidePct: 5,
-                expectedMoveTier: 'Tier 1'
-            })).toBe('EM (1σ, Tier 1): $475.00 – $525.00 (±$25.00 / ±5.00%)');
-
-            expect(formatExpectedMoveDetail({
-                expectedMoveLowerPrice: 410,
-                expectedMoveUpperPrice: 610,
-                expectedMoveUpsideDollars: 110,
-                expectedMoveDownsideDollars: 90,
-                expectedMoveUpsidePct: 22,
-                expectedMoveDownsidePct: 18,
-                expectedMoveTier: 'LEAPS',
-                expectedMoveReason: 'LEAPS geometric lognormal model (DTE > 365)'
-            })).toBe('EM (1σ, LEAPS): $410.00 – $610.00 (-$90.00 / +$110.00, -18.00% / +22.00%)\nEM tier selection notes: LEAPS geometric lognormal model (DTE > 365)');
-
+        test('row click Trade Details displays backend-formatted Expected Move details', () => {
             document.body.innerHTML = '<div id="results-container"></div>';
             API.get = jest.fn().mockResolvedValue({
                 currentIV: 20.0,
@@ -160,7 +137,7 @@ describe('Trade Details & History Modal Tests', () => {
             const card = buildResultCard({
                 strategyId: 'ic-em-1',
                 strategyName: 'Iron Condor',
-                tradesFound: 1,
+                tradesFound: 2,
                 trades: [{
                     symbol: 'SPY',
                     underlyingPrice: 500,
@@ -181,7 +158,7 @@ describe('Trade Details & History Modal Tests', () => {
                     expectedMoveDownsidePct: 5,
                     expectedMoveTier: 'Tier 1',
                     expectedMoveReason: 'Tier 1 5-strike blend (60/30/10)',
-                    tradeDetails: 'SELL 473 PUT\nBE: $471.00 | Upper BE: $529.00',
+                    tradeDetails: 'SELL 473 PUT\nBE: $471.00 | Upper BE: $529.00\nEM (1σ, Tier 1): $475.00 – $525.00 (±$25.00 / ±5.00%)\nEM tier selection notes: Tier 1 5-strike blend (60/30/10)',
                     legs: []
                 }, {
                     symbol: 'QQQ',
@@ -201,7 +178,7 @@ describe('Trade Details & History Modal Tests', () => {
                     expectedMoveDownsidePct: 5,
                     expectedMoveTier: 'Tier 2',
                     expectedMoveReason: 'Tier 1 skipped: earnings within 10 days; Fallback to Tier 2 (0.85x ATM straddle)',
-                    tradeDetails: 'SELL 380 PUT\nEM (1σ, Tier 2): $380.00 – $420.00 (±$20.00 / ±5.00%)',
+                    tradeDetails: 'SELL 380 PUT\nEM (1σ, Tier 2): $380.00 – $420.00 (±$20.00 / ±5.00%)\nEM tier selection notes: Tier 1 skipped: earnings within 10 days; Fallback to Tier 2 (0.85x ATM straddle)',
                     legs: []
                 }]
             });

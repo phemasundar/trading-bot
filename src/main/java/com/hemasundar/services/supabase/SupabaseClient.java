@@ -173,27 +173,6 @@ public class SupabaseClient {
     }
 
     /**
-     * Tests connectivity to Supabase by executing a lightweight {@code GET} query.
-     *
-     * @return {@code true} if Supabase responds with HTTP 200
-     * @throws IOException if the transport request fails
-     */
-    public boolean testConnection() throws IOException {
-        try {
-            SupabaseResponse response = get("/rest/v1/iv_data?select=id&limit=1");
-            if (response.statusCode() == 200) {
-                log.info("Supabase connection test successful");
-                return true;
-            }
-            log.error("Supabase connection test failed: HTTP {} - {}", response.statusCode(), response.body());
-            return false;
-        } catch (Exception e) {
-            log.error("Supabase connection test failed with exception: {}", e.getMessage());
-            throw new IOException("Failed to connect to Supabase: " + e.getMessage(), e);
-        }
-    }
-
-    /**
      * Queries a PostgREST collection endpoint and maps every returned JSON element via {@code rowMapper}.
      *
      * @param client      active {@link SupabaseClient}

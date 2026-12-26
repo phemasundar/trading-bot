@@ -2,17 +2,15 @@ package com.hemasundar.config;
 
 import com.hemasundar.config.StrategiesConfig.ScreenerEntry;
 import com.hemasundar.config.StrategiesConfig.StrategyEntry;
-import com.hemasundar.options.models.FilterType;
+import com.hemasundar.utils.FilterParser;
 import com.hemasundar.options.models.OptionsConfig;
 import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.strategies.AbstractTradingStrategy;
 import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.technical.FundamentalFilterConditions;
-import com.hemasundar.technical.MathExpression;
 import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.technical.SecuritiesFilterConfig;
 import com.hemasundar.technical.TechnicalFilterChain;
-import com.hemasundar.technical.TechnicalIndicators;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SecuritiesResolver;
@@ -71,32 +69,6 @@ public class StrategiesConfigLoader {
         this.wikipediaFetcher = wikipediaFetcher;
         this.securitiesResolver = securitiesResolver != null ? securitiesResolver : new SecuritiesResolver(wikipediaFetcher);
         this.filterChainParser = filterChainParser != null ? filterChainParser : new TechnicalFilterChainParser(this.securitiesResolver);
-    }
-
-    /**
-     * Convenience constructor accepting three dependencies with a default {@link TechnicalFilterChainParser}.
-     *
-     * @param availableStrategies Spring-registered options strategy beans
-     * @param wikipediaFetcher    dynamic index constituent fetcher
-     * @param securitiesResolver  static and dynamic symbol resolver
-     */
-    public StrategiesConfigLoader(
-            List<AbstractTradingStrategy> availableStrategies,
-            WikipediaSecuritiesFetcher wikipediaFetcher,
-            SecuritiesResolver securitiesResolver) {
-        this(availableStrategies, wikipediaFetcher, securitiesResolver, new TechnicalFilterChainParser(securitiesResolver));
-    }
-
-    /**
-     * Convenience constructor retained for unit tests constructing the loader without Spring.
-     *
-     * @param availableStrategies list of strategy implementations
-     * @param wikipediaFetcher    fetcher for SPY/QQQ dynamic constituents
-     */
-    public StrategiesConfigLoader(
-            List<AbstractTradingStrategy> availableStrategies,
-            WikipediaSecuritiesFetcher wikipediaFetcher) {
-        this(availableStrategies, wikipediaFetcher, new SecuritiesResolver(wikipediaFetcher));
     }
 
     /**
@@ -274,94 +246,6 @@ public class StrategiesConfigLoader {
         return configs;
     }
 
-    /**
-     * Parses a raw {@code technicalFilters} map into a {@link TechnicalFilterChain}.
-     *
-     * @param filtersMap technical filter map
-     * @return populated {@link TechnicalFilterChain}
-     */
-    public TechnicalFilterChain parseTechnicalFilters(Map<String, Object> filtersMap) {
-        return filterChainParser.parseTechnicalFilters(filtersMap);
-    }
-
-    /**
-     * Parses a raw {@code fundamentalFilters} map into {@link FundamentalFilterConditions}.
-     *
-     * @param filtersMap fundamental filter map
-     * @return populated {@link FundamentalFilterConditions}
-     */
-    public FundamentalFilterConditions parseFundamentalFilters(Map<String, Object> filtersMap) {
-        return filterChainParser.parseFundamentalFilters(filtersMap);
-    }
-
-    /**
-     * Validates a {@link MathExpression} against the indicator whitelist.
-     *
-     * @param expr expression to validate
-     * @param cfg  whitelist configuration
-     */
-    public void validateExpression(MathExpression expr, SecuritiesFilterConfig cfg) {
-        filterChainParser.validateExpression(expr, cfg);
-    }
-
-    /**
-     * Parses, validates, and appends volume rules.
-     *
-     * @param rules             expression strings
-     * @param filterExpressions target list receiving parsed expressions
-     */
-    public void applyVolumeRules(List<String> rules, List<MathExpression> filterExpressions) {
-        filterChainParser.applyRulesAndValidate(rules, filterExpressions);
-    }
-
-    /**
-     * Parses, validates, and appends moving-average filter rules.
-     *
-     * @param rawEntry          raw SMA config entry
-     * @param indicators        indicators builder
-     * @param filterExpressions target expression list
-     */
-    public void applyMovingAverageFilters(
-            Object rawEntry,
-            TechnicalIndicators.TechnicalIndicatorsBuilder indicators,
-            List<MathExpression> filterExpressions) {
-        filterChainParser.applyMovingAverageFilters(rawEntry, indicators, filterExpressions);
-    }
-
-    /**
-     * Parses, validates, and appends exponential moving-average filter rules.
-     *
-     * @param rawEntry          raw EMA config entry
-     * @param indicators        indicators builder
-     * @param filterExpressions target expression list
-     */
-    public void applyExponentialMovingAverageFilters(
-            Object rawEntry,
-            TechnicalIndicators.TechnicalIndicatorsBuilder indicators,
-            List<MathExpression> filterExpressions) {
-        filterChainParser.applyExponentialMovingAverageFilters(rawEntry, indicators, filterExpressions);
-    }
-
-    /**
-     * Parses, validates, and appends price-drop rules.
-     *
-     * @param rules             expression strings
-     * @param filterExpressions target expression list
-     */
-    public void applyPriceDropRules(List<String> rules, List<MathExpression> filterExpressions) {
-        filterChainParser.applyRulesAndValidate(rules, filterExpressions);
-    }
-
-    /**
-     * Parses, validates, and appends historical-volatility rules.
-     *
-     * @param rules             expression strings
-     * @param filterExpressions target expression list
-     */
-    public void applyHistoricalVolatilityRules(List<String> rules, List<MathExpression> filterExpressions) {
-        filterChainParser.applyRulesAndValidate(rules, filterExpressions);
-    }
-
     private ScreenerConfig convertToScreenerConfig(
             ScreenerEntry entry,
             Map<String, List<String>> securitiesMap,
@@ -415,8 +299,7 @@ public class StrategiesConfigLoader {
         AbstractTradingStrategy strategy = strategyMap.get(entry.getStrategyType());
         Validate.notNull(strategy, "Strategy not found for type: %s", entry.getStrategyType());
 
-        FilterType filterType = FilterType.fromJsonName(entry.getFilterType());
-        OptionsStrategyFilter filter = filterType.parseFilter(entry.getFilter());
+        OptionsStrategyFilter filter = FilterParser.buildFilter(entry.getStrategyType(), entry.getFilter());
         Map<String, String> greeks = getGreeks(entry.getStrategyType());
         if (filter != null) {
             filter.setStrategyType(entry.getStrategyType().name());

@@ -549,10 +549,6 @@
         justify-content: center;
     }
 
-    .strategy-detail-card {
-        padding: 16px 16px !important;
-    }
-
     .strategy-detail-container .markdown-body h1 {
         font-size: 1.4rem;
     }

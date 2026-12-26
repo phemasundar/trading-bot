@@ -61,7 +61,6 @@ optionsStrategies:
     termType: "Short Term"
     strategyType: "PUT_CREDIT_SPREAD"
     descriptionFile: "strategies/put_credit_spread.md"
-    filterType: "CreditSpreadFilter"
     filter:
       conditions:
         - "DTE >= 25"
@@ -89,7 +88,6 @@ optionsStrategies:
     termType: "Medium Term"
     strategyType: "PUT_CREDIT_SPREAD"
     descriptionFile: "strategies/put_credit_spread.md"
-    filterType: "CreditSpreadFilter"
     filter:
       conditions:
         - "DTE >= 55"
@@ -113,7 +111,6 @@ optionsStrategies:
     termType: "Short Term"
     strategyType: "PUT_CREDIT_SPREAD"
     descriptionFile: "strategies/put_credit_spread.md"
-    filterType: "CreditSpreadFilter"
     filter:
       targetDTE: 30
       conditions:
@@ -134,7 +131,6 @@ optionsStrategies:
     termType: "Short Term"
     strategyType: "CALL_CREDIT_SPREAD"
     descriptionFile: "strategies/call_credit_spread.md"
-    filterType: "CreditSpreadFilter"
     filter:
       targetDTE: 30
       conditions:
@@ -160,7 +156,6 @@ optionsStrategies:
     termType: "Short Term"
     strategyType: "CALL_CREDIT_SPREAD"
     descriptionFile: "strategies/call_credit_spread.md"
-    filterType: "CreditSpreadFilter"
     filter:
       targetDTE: 30
       conditions:
@@ -181,7 +176,6 @@ optionsStrategies:
     termType: "Daily"
     strategyType: "IRON_CONDOR"
     descriptionFile: "strategies/iron_condor.md"
-    filterType: "IronCondorFilter"
     filter:
       conditions:
         - "DTE >= 0"
@@ -213,7 +207,6 @@ optionsStrategies:
     termType: "Medium Term"
     strategyType: "IRON_CONDOR"
     descriptionFile: "strategies/iron_condor.md"
-    filterType: "IronCondorFilter"
     filter:
       conditions:
         - "DTE >= 40"
@@ -245,7 +238,6 @@ optionsStrategies:
     termType: "Medium Term 2"
     strategyType: "IRON_CONDOR"
     descriptionFile: "strategies/iron_condor.md"
-    filterType: "IronCondorFilter"
     filter:
       conditions:
         - "DTE >= 55"
@@ -274,7 +266,6 @@ optionsStrategies:
     termType: "Extra Long Term"
     strategyType: "LONG_CALL_LEAP"
     descriptionFile: "strategies/long_call_leap.md"
-    filterType: "LongCallLeapFilter"
     securitiesFile: "portfolio, tracking, 2026"
     filter:
       marginInterestRate: 6
@@ -295,7 +286,6 @@ optionsStrategies:
     termType: "Extra Long Term"
     strategyType: "LONG_CALL_LEAP"
     descriptionFile: "strategies/long_call_leap.md"
-    filterType: "LongCallLeapFilter"
     securitiesFile: "portfolio, tracking, bullish, 2026, top100, SPY, QQQ"
     filter:
       marginInterestRate: 6
@@ -330,7 +320,6 @@ optionsStrategies:
     termType: "Extra Long Term"
     strategyType: "LONG_CALL_LEAP"
     descriptionFile: "strategies/long_call_leap.md"
-    filterType: "LongCallLeapFilter"
     securitiesFile: "top100, SPY, QQQ"
     filter:
       marginInterestRate: 6
@@ -351,7 +340,6 @@ optionsStrategies:
     termType: "Extra Long Term"
     strategyType: "LONG_CALL_LEAP"
     descriptionFile: "strategies/long_call_leap.md"
-    filterType: "LongCallLeapFilter"
     securitiesFile: "bullish"
     filter:
       topTradesCount: 5
@@ -382,7 +370,6 @@ optionsStrategies:
     termType: "Short Term"
     strategyType: "BULLISH_BROKEN_WING_BUTTERFLY"
     descriptionFile: "strategies/bullish_broken_wing_butterfly.md"
-    filterType: "BrokenWingButterflyFilter"
     filter:
       targetDTE: 30
       conditions:
@@ -407,7 +394,6 @@ optionsStrategies:
     maxTradesToSend: 10
     strategyType: "BULLISH_BROKEN_WING_BUTTERFLY"
     descriptionFile: "strategies/bullish_broken_wing_butterfly.md"
-    filterType: "BrokenWingButterflyFilter"
     filter:
       conditions:
         - "DTE >= 25"
@@ -432,7 +418,6 @@ optionsStrategies:
     termType: "Short Term"
     strategyType: "BULLISH_ZEBRA"
     descriptionFile: "strategies/bullish_zebra.md"
-    filterType: "ZebraFilter"
     filter:
       conditions:
         - "DTE >= 30"
@@ -457,7 +442,6 @@ optionsStrategies:
     termType: "Short Term"
     strategyType: "SHORT_PUT"
     descriptionFile: "strategies/short_put.md"
-    filterType: "CreditSpreadFilter"
     filter:
       conditions:
         - "DTE >= 25"
@@ -480,7 +464,6 @@ optionsStrategies:
     termType: "Medium Term"
     strategyType: "SHORT_PUT"
     descriptionFile: "strategies/short_put.md"
-    filterType: "CreditSpreadFilter"
     filter:
       conditions:
         - "DTE >= 55"
@@ -499,7 +482,6 @@ optionsStrategies:
     termType: "Extra Long Term"
     strategyType: "SHORT_PUT"
     descriptionFile: "strategies/short_put.md"
-    filterType: "CreditSpreadFilter"
     filter:
       conditions:
         - "DTE >= 330"
@@ -517,7 +499,6 @@ optionsStrategies:
     termType: "Up To Medium Term"
     strategyType: "SHORT_STRANGLE"
     descriptionFile: "strategies/short_strangle.md"
-    filterType: "ShortStrangleFilter"
     filter:
       conditions:
         - "DTE >= 0"

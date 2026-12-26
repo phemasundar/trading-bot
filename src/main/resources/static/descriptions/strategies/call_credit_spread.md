@@ -104,7 +104,6 @@ Configured under `technicalFilters` against the universal indicator whitelist in
   termType: "Short Term"
   strategyType: "CALL_CREDIT_SPREAD"
   descriptionFile: "strategies/call_credit_spread.md"
-  filterType: "CreditSpreadFilter"
   securitiesFile: "portfolio, tracking, bearish"
   filter:
     conditions:

@@ -7,7 +7,7 @@ import com.hemasundar.dto.ScreenerExecutionResult;
 import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.ScreenerExecutionService;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.CustomScreenerRepository;
 import com.hemasundar.technical.ScreenerConfig;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +43,7 @@ public class ScreenerController {
     private final ScreenerExecutionService screenerExecutionService;
     private final ExecutionStateTracker stateTracker;
     private final FilterLogStore filterLogStore;
-    private final SupabaseService supabaseService;
+    private final CustomScreenerRepository customScreenerRepository;
     private final ExecutionRequestMapper executionRequestMapper;
     private final TaskExecutor applicationTaskExecutor;
 
@@ -102,7 +102,7 @@ public class ScreenerController {
     public ResponseEntity<List<ScreenerExecutionResult>> getRecentCustomScreenerResults(
             @RequestParam(defaultValue = "10") int limit) throws IOException {
         try {
-            List<ScreenerExecutionResult> results = supabaseService.getRecentCustomScreenerExecutions(limit);
+            List<ScreenerExecutionResult> results = customScreenerRepository.getRecentCustomScreenerExecutions(limit);
             return ResponseEntity.ok()
                     .header("Cache-Control", "no-cache, no-store, must-revalidate")
                     .body(results);
@@ -162,7 +162,7 @@ public class ScreenerController {
         List<CustomScreenerRequest> executionRequests = CollectionUtils.isNotEmpty(requests)
                 ? requests
                 : executionRequestMapper.loadStoredScreenerBatchRequests(
-                        supabaseService.getRecentCustomScreenerExecutions(100));
+                        customScreenerRepository.getRecentCustomScreenerExecutions(100));
 
         if (CollectionUtils.isEmpty(executionRequests)) {
             throw new IllegalArgumentException("No valid custom screeners found to execute");
@@ -206,7 +206,7 @@ public class ScreenerController {
      */
     @DeleteMapping("/results/custom/screeners/{id}")
     public ResponseEntity<Map<String, Object>> deleteCustomScreenerResult(@PathVariable String id) throws IOException {
-        supabaseService.deleteCustomScreenerExecution(id);
+        customScreenerRepository.deleteCustomScreenerExecution(id);
         return ResponseEntity.ok(Map.of("deleted", true, "id", id));
     }
 

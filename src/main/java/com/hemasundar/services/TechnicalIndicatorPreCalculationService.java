@@ -4,6 +4,7 @@ import com.hemasundar.cache.TechnicalIndicatorCache;
 import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.options.models.OptionsConfig;
+import com.hemasundar.services.supabase.SecurityIndicatorsRepository;
 import com.hemasundar.technical.*;
 import com.hemasundar.technical.ScreeningResult;
 import com.hemasundar.utils.FilePaths;
@@ -29,7 +30,7 @@ public class TechnicalIndicatorPreCalculationService {
     private final TechnicalScreener technicalScreener;
     private final StrategiesConfigLoader strategiesConfigLoader;
     private final SecuritiesResolver securitiesResolver;
-    private final Optional<SupabaseService> supabaseService;
+    private final Optional<SecurityIndicatorsRepository> securityIndicatorsRepository;
     @Getter
     private final TechnicalIndicatorCache technicalIndicatorCache;
 
@@ -41,12 +42,12 @@ public class TechnicalIndicatorPreCalculationService {
             TechnicalScreener technicalScreener,
             StrategiesConfigLoader strategiesConfigLoader,
             SecuritiesResolver securitiesResolver,
-            Optional<SupabaseService> supabaseService,
+            Optional<SecurityIndicatorsRepository> securityIndicatorsRepository,
             TechnicalIndicatorCache technicalIndicatorCache) {
         this.technicalScreener = technicalScreener;
         this.strategiesConfigLoader = strategiesConfigLoader;
         this.securitiesResolver = securitiesResolver;
-        this.supabaseService = supabaseService;
+        this.securityIndicatorsRepository = securityIndicatorsRepository;
         this.technicalIndicatorCache = technicalIndicatorCache != null ? technicalIndicatorCache : new TechnicalIndicatorCache();
     }
 
@@ -57,8 +58,8 @@ public class TechnicalIndicatorPreCalculationService {
             TechnicalScreener technicalScreener,
             StrategiesConfigLoader strategiesConfigLoader,
             SecuritiesResolver securitiesResolver,
-            Optional<SupabaseService> supabaseService) {
-        this(technicalScreener, strategiesConfigLoader, securitiesResolver, supabaseService, new TechnicalIndicatorCache());
+            Optional<SecurityIndicatorsRepository> securityIndicatorsRepository) {
+        this(technicalScreener, strategiesConfigLoader, securitiesResolver, securityIndicatorsRepository, new TechnicalIndicatorCache());
     }
 
     /**
@@ -282,7 +283,7 @@ public class TechnicalIndicatorPreCalculationService {
      * tech screener and options strategy filters.
      */
     private void enrichCacheWithIVData(List<String> symbols) {
-        if (supabaseService.isEmpty() || symbols == null || symbols.isEmpty()) {
+        if (securityIndicatorsRepository == null || securityIndicatorsRepository.isEmpty() || symbols == null || symbols.isEmpty()) {
             return;
         }
         try {
@@ -292,7 +293,7 @@ public class TechnicalIndicatorPreCalculationService {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());
             if (!cached.isEmpty()) {
-                supabaseService.get().enrichWithIVData(cached);
+                securityIndicatorsRepository.get().enrichWithIVData(cached);
                 log.debug("[TechnicalIndicatorPreCalculationService] Enriched {} cached results with IV data", cached.size());
             }
         } catch (Exception e) {
@@ -301,7 +302,7 @@ public class TechnicalIndicatorPreCalculationService {
     }
 
     private void saveAllToSupabase(List<String> symbols) {
-        if (supabaseService == null || supabaseService.isEmpty() || symbols == null || symbols.isEmpty()) {
+        if (securityIndicatorsRepository == null || securityIndicatorsRepository.isEmpty() || symbols == null || symbols.isEmpty()) {
             return;
         }
         List<ScreeningResult> resultsToSave = symbols.stream()
@@ -312,7 +313,7 @@ public class TechnicalIndicatorPreCalculationService {
 
         if (!resultsToSave.isEmpty()) {
             try {
-                supabaseService.get().saveSecurityIndicators(resultsToSave);
+                securityIndicatorsRepository.get().saveSecurityIndicators(resultsToSave);
                 log.debug("[TechnicalIndicatorPreCalculationService] Persisted {} security indicators to Supabase", resultsToSave.size());
             } catch (Exception e) {
                 log.error("[TechnicalIndicatorPreCalculationService] Failed to persist security indicators to Supabase: {}", e.getMessage(), e);

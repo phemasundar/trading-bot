@@ -108,7 +108,7 @@ const {
     fetchAndInjectTodayPerformance,
     checkCustomScreenerExecutionStatus,
     logout
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 Element.prototype.scrollIntoView = jest.fn();
 
@@ -146,7 +146,7 @@ describe('Execute Screener Configuration', () => {
             }
         };
 
-        loadScreenerTemplateParams(escapeAttr(JSON.stringify(screener)));
+        loadScreenerTemplateParams(screener);
 
         expect(document.getElementById('screener-alias-input').value).toContain('RSI Oversold (Custom)');
         expect(document.getElementById('screener-securities-input').value).toBe('AAPL');
@@ -213,8 +213,7 @@ describe('Screener Templates & Parameters Loading', () => {
             }
         };
 
-        const jsonStr = escapeAttr(JSON.stringify(screener));
-        loadScreenerTemplateParams(jsonStr);
+        loadScreenerTemplateParams(screener);
 
         expect(document.getElementById('screener-alias-input').value).toContain('RSI Oversold Template');
         expect(document.getElementById('screener-securities-input').value).toBe('AAPL, SPY');
@@ -238,10 +237,7 @@ describe('Screener Filters & Execution', () => {
             securities: 'AAPL, NVDA'
         };
 
-        const jsonStr = escapeAttr(JSON.stringify(params));
-        const mockEvent = { stopPropagation: jest.fn() };
-
-        loadScreenerFiltersFromResult(jsonStr, mockEvent);
+        loadScreenerFiltersFromResult(params, false);
 
         expect(document.getElementById('screener-alias-input').value).toBe('Saved Screener Alias');
         expect(document.getElementById('screener-securities-input').value).toBe('AAPL, NVDA');

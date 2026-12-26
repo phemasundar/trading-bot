@@ -15,6 +15,9 @@ import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.options.strategies.AbstractTradingStrategy;
 import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.pojos.Securities;
+import com.hemasundar.services.supabase.CustomExecutionRepository;
+import com.hemasundar.services.supabase.IVDataRepository;
+import com.hemasundar.services.supabase.StrategyResultRepository;
 import com.hemasundar.technical.TechnicalScreener;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.JavaUtils;
@@ -43,7 +46,13 @@ import static org.testng.Assert.*;
 public class StrategyExecutionServiceTest {
 
     @Mock
-    private SupabaseService supabaseService;
+    private IVDataRepository ivDataRepository;
+
+    @Mock
+    private StrategyResultRepository strategyResultRepository;
+
+    @Mock
+    private CustomExecutionRepository customExecutionRepository;
 
     @Mock
     private SecuritiesResolver securitiesResolver;
@@ -86,20 +95,24 @@ public class StrategyExecutionServiceTest {
     public void setUp() {
         MockitoAnnotations.openMocks(this);
         executionStateTracker = new ExecutionStateTracker();
-        when(supabaseService.getMinIVRecords()).thenReturn(20);
-        // Explicit initialization to ensure all mocks are correctly injected into final fields
+        when(ivDataRepository.getMinIVRecords()).thenReturn(20);
+        com.hemasundar.cache.QuotesCache quotesCache = new com.hemasundar.cache.QuotesCache();
+        StrategyResultFinalizer finalizer = new StrategyResultFinalizer(
+                strategyResultRepository, customExecutionRepository, telegramUtils, eventPublisher, executionStateTracker, quotesCache);
         strategyExecutionService = new StrategyExecutionService(
-                supabaseService,
+                ivDataRepository,
                 securitiesResolver,
                 ThinkOrSwimAPIs,
                 finnHubAPIs,
-                telegramUtils,
                 technicalScreener,
                 strategiesConfigLoader,
                 schwabApiExecutor,
                 technicalIndicatorPreCalculationService,
-                eventPublisher,
-                executionStateTracker
+                executionStateTracker,
+                new com.hemasundar.utils.AuthErrorUtils(),
+                quotesCache,
+                finalizer,
+                null
         );
         when(schwabApiExecutor.executeParallel(anyList(), any(), any())).thenAnswer(inv -> {
             List<String> symbols = inv.getArgument(0);
@@ -174,7 +187,7 @@ public class StrategyExecutionServiceTest {
 
         assertNotNull(result);
         assertEquals(result.getResults().size(), 1);
-        verify(supabaseService).clearIVStatsCache();
+        verify(ivDataRepository).clearIVStatsCache();
         verify(finnHubAPIs).pullEarningsForSymbols(eq(List.of("AAPL")), eq(false), eq(executionStateTracker));
     }
 
@@ -256,7 +269,7 @@ public class StrategyExecutionServiceTest {
 
         assertNotNull(result);
         assertEquals(result.getResults().size(), 1);
-        verify(supabaseService).saveCustomExecutionResult(any(), anyList());
+        verify(customExecutionRepository).saveCustomExecutionResult(any());
     }
 
     @Test
@@ -281,7 +294,7 @@ public class StrategyExecutionServiceTest {
 
         assertNotNull(result);
         assertEquals(result.getResults().size(), 1);
-        verify(supabaseService).updateCustomExecutionResult(eq(77L), any(), anyList());
+        verify(customExecutionRepository).updateCustomExecutionResult(eq(77L), any());
     }
 
     @Test
@@ -311,8 +324,8 @@ public class StrategyExecutionServiceTest {
 
         assertNotNull(result);
         assertEquals(result.getResults().size(), 2);
-        verify(supabaseService).updateCustomExecutionResult(eq(101L), any(), anyList());
-        verify(supabaseService).updateCustomExecutionResult(eq(102L), any(), anyList());
+        verify(customExecutionRepository).updateCustomExecutionResult(eq(101L), any());
+        verify(customExecutionRepository).updateCustomExecutionResult(eq(102L), any());
         assertFalse(executionStateTracker.isExecutionRunning());
     }
 
@@ -341,8 +354,8 @@ public class StrategyExecutionServiceTest {
 
         assertNotNull(result);
         assertEquals(result.getResults().size(), 1);
-        verify(supabaseService).updateCustomExecutionResult(eq(101L), any(), anyList());
-        verify(supabaseService, never()).updateCustomExecutionResult(eq(102L), any(), anyList());
+        verify(customExecutionRepository).updateCustomExecutionResult(eq(101L), any());
+        verify(customExecutionRepository, never()).updateCustomExecutionResult(eq(102L), any());
         assertFalse(executionStateTracker.isExecutionRunning());
     }
 
@@ -450,7 +463,7 @@ public class StrategyExecutionServiceTest {
 
         when(strategiesConfigLoader.load(anyString(), anyMap())).thenReturn(List.of(config));
         doThrow(new RuntimeException("tg err")).when(telegramUtils).sendTradeAlerts(any());
-        doThrow(new IOException("supabase err")).when(supabaseService).saveStrategyResult(any());
+        doThrow(new IOException("supabase err")).when(strategyResultRepository).saveStrategyResult(any());
         doThrow(new RuntimeException("event err")).when(eventPublisher).publishEvent(any(StrategyExecutionCompletedEvent.class));
 
         executionStateTracker.startGlobalExecution("Faulty Run");
@@ -474,8 +487,8 @@ public class StrategyExecutionServiceTest {
         when(strategy.getStrategyType()).thenReturn(StrategyType.PUT_CREDIT_SPREAD);
         when(strategy.findTrades(any(), any())).thenReturn(Collections.emptyList());
 
-        doThrow(new IOException("update err")).when(supabaseService)
-                .updateCustomExecutionResult(eq(77L), any(), anyList());
+        doThrow(new IOException("update err")).when(customExecutionRepository)
+                .updateCustomExecutionResult(eq(77L), any());
 
         ExecutionResult res = strategyExecutionService.executeCustomStrategy(config, 77L);
         assertNotNull(res);
@@ -485,10 +498,14 @@ public class StrategyExecutionServiceTest {
     @Test
     public void testExecuteStrategies_CapturesExpectedMoveSnapshotsPerMicroBatch() throws IOException {
         ExpectedMoveSnapshotService snapshotService = mock(ExpectedMoveSnapshotService.class);
+        com.hemasundar.cache.QuotesCache quotesCache = new com.hemasundar.cache.QuotesCache();
+        StrategyResultFinalizer finalizer = new StrategyResultFinalizer(
+                strategyResultRepository, customExecutionRepository, telegramUtils, eventPublisher, executionStateTracker, quotesCache);
         StrategyExecutionService serviceWithSnapshots = new StrategyExecutionService(
-                supabaseService, securitiesResolver, ThinkOrSwimAPIs, finnHubAPIs,
-                telegramUtils, technicalScreener, strategiesConfigLoader, schwabApiExecutor,
-                technicalIndicatorPreCalculationService, eventPublisher, executionStateTracker,
+                ivDataRepository, securitiesResolver, ThinkOrSwimAPIs, finnHubAPIs,
+                technicalScreener, strategiesConfigLoader, schwabApiExecutor,
+                technicalIndicatorPreCalculationService, executionStateTracker,
+                new com.hemasundar.utils.AuthErrorUtils(), quotesCache, finalizer,
                 snapshotService);
 
         OptionsConfig config = mock(OptionsConfig.class);

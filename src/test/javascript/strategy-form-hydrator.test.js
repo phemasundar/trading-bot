@@ -34,7 +34,7 @@ const {
     API,
     appState,
     escapeAttr
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 const executionStream = require('../../main/resources/static/js/core/execution-stream');
 const modalsHelp = require('../../main/resources/static/js/components/modals-help');
 
@@ -153,7 +153,7 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
         dummyBtn.dataset.strategyName = 'Put Credit Spread';
 
         loadFiltersFromResult(dummyBtn);
-        expect(document.getElementById('alias-input').value).toContain('Put Credit Spread (Reload)');
+        expect(document.getElementById('alias-input').value).toBe('Put Credit Spread');
         expect(document.querySelector('[data-filter="minDTE"]').value).toBe('20');
     });
 

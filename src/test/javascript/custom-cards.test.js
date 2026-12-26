@@ -98,6 +98,7 @@ const {
     confirmDeleteCustomScreenerResult,
     deleteCustomResult,
     deleteCustomScreenerResult,
+    renderTemplateAccordionList,
     appState,
     CardStore,
     renderOptionDataTable,
@@ -112,7 +113,7 @@ const {
     fetchAndInjectTodayPerformance,
     checkCustomScreenerExecutionStatus,
     logout
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 Element.prototype.scrollIntoView = jest.fn();
 
@@ -386,5 +387,29 @@ describe('Result Card Filter Details Toggle', () => {
         handleTableSort('drop-sort-test', 'ticker');
         expect(document.querySelector('#content-screener-sort-test table')).not.toBeNull();
         expect(document.querySelector('#content-drop-sort-test table')).not.toBeNull();
+    });
+
+    test('renderTemplateAccordionList fetches /api/config via authApi.API when appState.appConfig is null', async () => {
+        document.body.innerHTML = '<div id="template-list"></div>';
+        appState.appConfig = null;
+        const mockConfig = {
+            optionsStrategies: [
+                { strategyType: 'PUT_CREDIT_SPREAD', alias: 'Weekly PCS', enabled: true }
+            ]
+        };
+        const getSpy = jest.spyOn(API, 'get').mockResolvedValueOnce(mockConfig);
+
+        await renderTemplateAccordionList({
+            containerId: 'template-list',
+            configKey: 'optionsStrategies',
+            filterFn: item => item.strategyType === 'PUT_CREDIT_SPREAD',
+            buildHeaderContentFn: (item, pill) => `<strong>${item.alias}</strong> ${pill}`,
+            buildBodyContentFn: () => '<p>Details</p>'
+        });
+
+        expect(getSpy).toHaveBeenCalledWith('/api/config');
+        expect(appState.appConfig).toEqual(mockConfig);
+        expect(document.querySelectorAll('#template-list .config-card')).toHaveLength(1);
+        expect(document.getElementById('template-list').innerHTML).toContain('Weekly PCS');
     });
 });

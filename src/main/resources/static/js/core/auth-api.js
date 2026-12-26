@@ -119,8 +119,10 @@ async function initAuth() {
 function injectUserInfo(user) {
     const sidebar = document.querySelector('.sidebar');
     if (!sidebar || sidebar.querySelector('.user-info')) return;
-    if (sidebar.hasAttribute('data-sidebar') && !sidebar.querySelector('.sidebar-brand') && typeof renderAppSidebar === 'function') {
-        renderAppSidebar(sidebar);
+    if (sidebar.hasAttribute('data-sidebar') && !sidebar.querySelector('.sidebar-brand')
+        && typeof window !== 'undefined' && window.TradingBotTheme
+        && typeof window.TradingBotTheme.renderAppSidebar === 'function') {
+        window.TradingBotTheme.renderAppSidebar(sidebar);
     }
 
     const email = user?.email || '';

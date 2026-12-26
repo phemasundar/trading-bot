@@ -48,16 +48,6 @@ public class ExponentialMovingAverageFilter implements TechnicalFilter {
         return getCurrentPrice(series) < getCurrentEMA(series);
     }
 
-    /**
-     * Checks if current price is above the moving average.
-     *
-     * @param series The price data series
-     * @return true if price > EMA
-     */
-    public boolean isPriceAboveEMA(BarSeries series) {
-        return getCurrentPrice(series) > getCurrentEMA(series);
-    }
-
     @Override
     public boolean evaluate(BarSeries series) {
         // Default evaluation: returns true if price is below EMA (bearish signal)

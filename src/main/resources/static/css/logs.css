@@ -144,14 +144,6 @@
     font-weight: 500;
 }
 
-.log-reduction {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    background: rgba(239, 68, 68, 0.1);
-    border-radius: 12px;
-    padding: 1px 7px;
-}
-
 .log-symbol-body {
     display: none;
     border-top: 1px solid var(--border);

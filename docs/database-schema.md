@@ -1,5 +1,16 @@
 # Database Schema & Supabase Configuration
 
+## Feature: Schema Cleanup, Compacted `historical_trades.trade_data` & Direct Repositories (2026-12-25)
+
+Completed repository-level cleanup and storage compaction with **zero rows deleted** from `public.historical_trades`:
+
+- **In-Place `historical_trades.trade_data` Compaction**: Compacted all `17,993` existing rows in place (average JSON text reduced from `3,573 B` to `2,888 B`), stripping null values, redundant top-level `symbol`/`expiryDate`/`tradeDetails`, and redundant `legs[*].optionData` keys (`quoteTimeInLong`, `absDelta`, `expirationType`, `putCall`, `strikePrice`, `expirationDate`, `daysToExpiration`, `timeValue`, `intrinsicValue`). [`TradeHistoryRepository.java`](file:///c:/Projects/trading-bot/src/main/java/com/hemasundar/services/supabase/TradeHistoryRepository.java) writes compacted JSONB and queries `select=symbol,expiry_date,trade_data,created_at`, losslessly restoring `symbol`, `expiryDate`, and `tradeDetails` (via `Trade.buildSummaryDetails()`) on read.
+- **Unified Object `filter_config` & Direct Repository Injection**: Retired `SupabaseService` in favor of injecting dedicated repositories directly (`IVDataRepository`, `SecurityIndicatorsRepository`, `TradeHistoryRepository`, `StrategyResultRepository`, `CustomExecutionRepository`, `ScreenerResultRepository`, `CustomScreenerRepository`, `ExpectedMoveRepository`, `EarningsRepository`). Unified `StrategyResult.filterConfig` to `Map<String, Object>` end-to-end.
+- **Backfilled `historical_trades` `strategyType` & Unified `FilterParser` (`1.2`, `1.4`)**: Backfilled `trade_data.strategyType` across all `5,779` legacy rows (`0 / 17,993` missing, `0` rows deleted), retired `FilterType` and all 19 `filterType:` lines in `strategies-config.yml` (routing YAML parsing through `FilterParser.buildFilter(StrategyType, Map)`), and removed legacy UI guessing/patching fallbacks in `trade-table.js`, `strategy-form-hydrator.js`, `screener-form-hydrator.js`, and `trade-details-modal.js`.
+- **Manual SQL Migration ([`20261225_schema_cleanup_and_compaction.sql`](file:///c:/Projects/trading-bot/docs/migrations/20261225_schema_cleanup_and_compaction.sql))**: Idempotent SQL script for the Supabase Dashboard SQL Editor to drop unused `securities` columns on `custom_execution_results` / `custom_screener_results`, drop the legacy 1-arg `get_iv_stats_bulk(text[])` overload (retaining `get_iv_stats_bulk(p_symbols text[], p_min_records integer DEFAULT 20)`), promote `historical_trades.trade_hash` to `PRIMARY KEY` and drop unused UUID `id`, and run `VACUUM FULL ANALYZE public.historical_trades;` to reclaim ~61 MB of TOAST dead tuples.
+
+---
+
 ## Feature: Pre-Calculated Expected Move Snapshots (`latest_expected_moves`) (2026-12-09)
 
 Added dedicated persistence for pre-calculated multi-expiry Expected Move snapshots populated during option strategy executions (`StrategyExecutionService` micro-batches via `ExpectedMoveSnapshotService` and `ExpectedMoveRepository`) with zero extra Schwab API calls and zero on-demand UI calculation:

@@ -152,7 +152,6 @@ Clean, modular, and directly reflects the domain model hierarchy. Leg-level metr
     enabled: true
     termType: "Short Term"
     strategyType: "PUT_CREDIT_SPREAD"
-    filterType: "CreditSpreadFilter"
     filter:
       conditions:
         - "DTE >= 25"
@@ -171,7 +170,6 @@ Clean, modular, and directly reflects the domain model hierarchy. Leg-level metr
     enabled: true
     termType: "Medium Term"
     strategyType: "IRON_CONDOR"
-    filterType: "IronCondorFilter"
     filter:
       conditions:
         - "DTE >= 40"
@@ -196,7 +194,6 @@ Clean, modular, and directly reflects the domain model hierarchy. Leg-level metr
     enabled: true
     termType: "Up To Medium Term"
     strategyType: "SHORT_STRANGLE"
-    filterType: "ShortStrangleFilter"
     filter:
       conditions:
         - "DTE >= 0"
@@ -223,7 +220,6 @@ Convenient for quick inline configurations, flat interfaces, or cross-leg expres
     enabled: true
     termType: "Short Term"
     strategyType: "PUT_CREDIT_SPREAD"
-    filterType: "CreditSpreadFilter"
     filter:
       conditions:
         - "DTE >= 25"

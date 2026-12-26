@@ -14,7 +14,7 @@ const {
     prepareActiveExpirations,
     selectDefaultExpiry,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 
 function makeFutureDate(daysAhead) {
     const d = new Date(Date.now() + daysAhead * 86400000);

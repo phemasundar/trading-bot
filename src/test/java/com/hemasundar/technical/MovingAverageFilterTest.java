@@ -34,14 +34,12 @@ public class MovingAverageFilterTest {
         assertEquals(ma5.getCurrentSMA(series), 100.0);
         assertEquals(ma5.getCurrentPrice(series), 100.0);
         assertFalse(ma5.isPriceBelowSMA(series));
-        assertFalse(ma5.isPriceAboveSMA(series));
 
         // Add a bar at 110
         series.addBar(now.plusDays(6), 110, 110, 110, 110, 1000);
         // New MA(5) = (100+100+100+100+110)/5 = 102
         assertEquals(ma5.getCurrentSMA(series), 102.0);
         assertEquals(ma5.getCurrentPrice(series), 110.0);
-        assertTrue(ma5.isPriceAboveSMA(series));
         assertFalse(ma5.isPriceBelowSMA(series));
 
         // Add a bar at 80
@@ -50,7 +48,6 @@ public class MovingAverageFilterTest {
         assertEquals(ma5.getCurrentSMA(series), 98.0);
         assertEquals(ma5.getCurrentPrice(series), 80.0);
         assertTrue(ma5.isPriceBelowSMA(series));
-        assertFalse(ma5.isPriceAboveSMA(series));
 
         // evaluate returns isPriceBelowSMA
         assertTrue(ma5.evaluate(series));

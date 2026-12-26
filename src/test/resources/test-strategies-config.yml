@@ -4,7 +4,6 @@ optionsStrategies:
   alias: "Bullish Puts"
   enabled: true
   securities: "AAPL, MSFT"
-  filterType: "CreditSpreadFilter"
   filter:
     targetDTE: 30
     conditions:

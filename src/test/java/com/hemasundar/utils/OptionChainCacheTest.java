@@ -139,22 +139,6 @@ public class OptionChainCacheTest {
     }
 
     @Test
-    public void testGetAll() {
-        cache.clear();
-        String symbol1 = "AAPL";
-        String symbol2 = "MSFT";
-        OptionChainResponse resp1 = new OptionChainResponse();
-
-        when(ThinkOrSwimAPIs.getOptionChain(symbol1)).thenReturn(resp1);
-        when(ThinkOrSwimAPIs.getOptionChain(symbol2)).thenThrow(new RuntimeException("API error"));
-
-        List<OptionChainResponse> results = cache.getAll(List.of(symbol1, symbol2));
-
-        assertEquals(results.size(), 1);
-        assertSame(results.get(0), resp1);
-    }
-
-    @Test
     public void testPrintStats() {
         cache.printStats();
     }

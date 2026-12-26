@@ -1,6 +1,7 @@
 package com.hemasundar.api;
 
 import com.hemasundar.config.StrategiesConfigLoader;
+import com.hemasundar.config.TechnicalFilterChainParser;
 import com.hemasundar.dto.CustomExecuteRequest;
 import com.hemasundar.dto.CustomScreenerRequest;
 import com.hemasundar.dto.ScreenerExecutionResult;
@@ -40,13 +41,15 @@ public class ExecutionRequestMapperTest {
     private SecuritiesResolver securitiesResolver;
     @Mock
     private WikipediaSecuritiesFetcher wikipediaFetcher;
+    @Mock
+    private TechnicalFilterChainParser technicalFilterChainParser;
 
     private ExecutionRequestMapper mapper;
 
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-        mapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher);
+        mapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher, technicalFilterChainParser);
     }
 
     @Test
@@ -55,7 +58,7 @@ public class ExecutionRequestMapperTest {
         TechnicalFilterChain chain = TechnicalFilterChain.of(
                 TechnicalIndicators.builder().build(), TechFilterConditions.builder().build());
         when(strategiesConfigLoader.getStrategy(StrategyType.PUT_CREDIT_SPREAD)).thenReturn(strategy);
-        when(strategiesConfigLoader.parseTechnicalFilters(anyMap())).thenReturn(chain);
+        when(technicalFilterChainParser.parseTechnicalFilters(anyMap())).thenReturn(chain);
 
         CustomExecuteRequest req = CustomExecuteRequest.builder()
                 .strategyType("PUT_CREDIT_SPREAD")
@@ -95,19 +98,22 @@ public class ExecutionRequestMapperTest {
         StrategyResult valid = StrategyResult.builder()
                 .strategyId("42")
                 .strategyName("Saved PCS")
-                .filterConfig("{\"strategyType\":\"PUT_CREDIT_SPREAD\",\"securities\":\"AAPL\",\"technicalFilters\":{\"rsi\":{\"period\":14}}}")
+                .filterConfig(Map.of(
+                        "strategyType", "PUT_CREDIT_SPREAD",
+                        "securities", "AAPL",
+                        "technicalFilters", Map.of("rsi", Map.of("period", 14))))
                 .build();
-        StrategyResult nonNumericIdInvalidJson = StrategyResult.builder()
+        StrategyResult invalidStrategy = StrategyResult.builder()
                 .strategyId("abc")
-                .filterConfig("{bad-json")
+                .filterConfig(Collections.emptyMap())
                 .build();
-        StrategyResult blankConfig = StrategyResult.builder()
+        StrategyResult nullConfig = StrategyResult.builder()
                 .strategyId("99")
-                .filterConfig("")
+                .filterConfig(null)
                 .build();
 
         List<CustomExecuteRequest> requests = mapper.loadStoredCustomStrategyBatchRequests(
-                List.of(valid, nonNumericIdInvalidJson, blankConfig));
+                List.of(valid, invalidStrategy, nullConfig));
         assertEquals(requests.size(), 1);
         assertEquals(requests.get(0).getCustomResultId(), Long.valueOf(42L));
         assertEquals(requests.get(0).getStrategyType(), "PUT_CREDIT_SPREAD");
@@ -124,7 +130,7 @@ public class ExecutionRequestMapperTest {
     public void testBuildScreenerConfigAndParams() throws IOException {
         TechnicalFilterChain chain = TechnicalFilterChain.of(
                 TechnicalIndicators.builder().build(), TechFilterConditions.builder().build());
-        when(strategiesConfigLoader.parseTechnicalFilters(anyMap())).thenReturn(chain);
+        when(technicalFilterChainParser.parseTechnicalFilters(anyMap())).thenReturn(chain);
         when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Map.of("top100", List.of("NVDA")));
 
         CustomScreenerRequest req = new CustomScreenerRequest();

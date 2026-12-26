@@ -1,4 +1,5 @@
-const { toggleTheme, updateThemeIcon, applyEarlyRbac, renderAppSidebar, renderMobileBottomNav } = require('../../main/resources/static/theme');
+require('../../main/resources/static/theme');
+const { toggleTheme, updateThemeIcon, applyEarlyRbac, renderAppSidebar, renderMobileBottomNav } = window.TradingBotTheme;
 
 describe('Theme Manager', () => {
     beforeEach(() => {

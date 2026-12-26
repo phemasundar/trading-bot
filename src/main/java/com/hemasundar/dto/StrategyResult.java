@@ -61,11 +61,10 @@ public class StrategyResult {
     private Instant updatedAt;
 
     /**
-     * JSON string of the filter configuration used during this execution.
-     * Stored as raw JSON so it can be persisted to Supabase and displayed in the
-     * UI.
+     * Filter configuration map used during this execution, persisted directly as JSONB
+     * in Supabase and returned as structured JSON to the UI.
      */
-    private String filterConfig;
+    private Map<String, Object> filterConfig;
 
     /**
      * The filename of the markdown description for this strategy.
@@ -128,13 +127,13 @@ public class StrategyResult {
             }
         }
 
-        // Serialize filter to JSON string for persistence
-        String filterJson = null;
+        // Convert filter to a structured map for persistence
+        Map<String, Object> filterMap = null;
         if (filter != null) {
             try {
-                filterJson = JavaUtils.toJson(filter);
+                filterMap = JavaUtils.convertObjectToMap(filter);
             } catch (Exception e) {
-                log.warn("Failed to serialize filter config: {}", e.getMessage());
+                log.warn("Failed to convert filter config to map: {}", e.getMessage());
             }
         }
 
@@ -145,7 +144,7 @@ public class StrategyResult {
                 .executionTimeMs(executionTimeMs)
                 .tradesFound(tradeDTOs.size())
                 .trades(tradeDTOs)
-                .filterConfig(filterJson)
+                .filterConfig(filterMap)
                 .descriptionFile(descriptionFile)
                 .build();
     }

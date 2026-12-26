@@ -1,6 +1,7 @@
 package com.hemasundar.api;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.catalina.connector.ClientAbortException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -146,6 +147,17 @@ public class GlobalApiExceptionHandler {
         log.error("Service unavailable: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Map.of("error", "Failed to load securities: " + StringUtils.defaultString(e.getMessage())));
+    }
+
+    /**
+     * Suppresses noisy stack traces when a browser closes the socket mid-response
+     * (e.g., navigating away or refreshing on mobile while JSON is streaming).
+     *
+     * @param e the raised {@link ClientAbortException}
+     */
+    @ExceptionHandler(ClientAbortException.class)
+    public void handleClientAbort(ClientAbortException e) {
+        log.debug("Client disconnected before response completed: {}", e.getMessage());
     }
 
     /**

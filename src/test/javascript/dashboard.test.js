@@ -22,7 +22,6 @@ const {
     injectTodayPerformance,
     fetchAndInjectTodayPerformance,
     renderOptionDataTable,
-    formatExpectedMoveDetail,
     initTradeRowClicks,
     showTradeHistoryModal,
     formatTechFilterValue,
@@ -58,7 +57,7 @@ const {
     appState,
     CardStore,
     API
-} = require('../../main/resources/static/app');
+} = require('./helpers/test-barrel');
 const domActions = require('../../main/resources/static/js/core/dom-actions');
 const executionStream = require('../../main/resources/static/js/core/execution-stream');
 

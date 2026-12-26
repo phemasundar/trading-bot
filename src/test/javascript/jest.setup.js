@@ -1,6 +1,6 @@
 afterEach(() => {
     try {
-        const app = require('../../main/resources/static/app');
+        const app = require('./helpers/test-barrel');
         if (typeof app.resetPollingAndStreams === 'function') app.resetPollingAndStreams();
         if (typeof app.stopLogPolling === 'function') app.stopLogPolling();
         if (typeof app.stopEarningsRefreshPolling === 'function') app.stopEarningsRefreshPolling();

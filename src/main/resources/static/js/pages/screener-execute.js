@@ -1,36 +1,24 @@
 /**
  * @fileoverview Custom Technical Screener Execution Page (`execute-screener.html`).
- * Manages screener type presets, template loading, custom condition serialization, and batch runs.
+ * Coordinates screener execution submission, custom result cards, batch runs, and live status polling.
  */
 
-import { decodeAttr, escapeHtml } from '../core/formatters.js';
 import { registerActions, showToast, autoAdjustSelectWidth } from '../core/dom-actions.js';
 import { initAuth, API } from '../core/auth-api.js';
 import * as executionStream from '../core/execution-stream.js';
 import { appState } from '../core/state.js';
-import { renderFilterHelpBtn, renderDocInfoBtn, loadFilterDescriptions } from '../components/modals-help.js';
-import { MA_VARIABLES, PRICE_DROP_VARIABLES } from '../components/filter-schemas.js';
-import { renderTechFiltersGrid } from '../components/filter-panel.js';
-import { loadCustomCardsList, reexecuteSingleCustomCard, renderTemplateAccordionList, executeAllCustomCards } from '../components/custom-cards.js';
-import { addConditionRow } from '../components/condition-builder.js';
-import { fillTechFiltersForm, getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from '../components/tech-filters-form.js';
+import { loadFilterDescriptions } from '../components/modals-help.js';
+import { loadCustomCardsList, reexecuteSingleCustomCard, executeAllCustomCards } from '../components/custom-cards.js';
+import { getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from '../components/tech-filters-form.js';
 import { buildScreenerCard } from '../components/screener-table.js';
+import {
+    SCREENER_TYPE_META,
+    onScreenerTypeChange,
+    renderScreenerTemplates,
+    loadScreenerTemplateParams,
+    loadScreenerFiltersFromResult
+} from '../components/screener-form-hydrator.js';
 import '../components/trade-details-modal.js';
-
-/** Default RSI/Bollinger/Drop form presets keyed by screener type enum. */
-const SCREENER_TYPE_META = {
-    RSI_BB_BULLISH_CROSSOVER: { rsi: 'BULLISH_CROSSOVER', bollinger: 'LOWER_BAND', hasDrop: false },
-    RSI_BB_BEARISH_CROSSOVER: { rsi: 'BEARISH_CROSSOVER', bollinger: 'UPPER_BAND', hasDrop: false },
-    RSI_OVERSOLD:             { rsi: 'OVERSOLD',          bollinger: '',            hasDrop: false },
-    BB_LOWER:                 { rsi: '',                  bollinger: 'LOWER_BAND',  hasDrop: false },
-    BELOW_200_DAY_SMA:        { rsi: '',                  bollinger: '',            hasDrop: false },
-    PRICE_DROP:               { rsi: '',                  bollinger: '',            hasDrop: true,  hasLookback: true  },
-    HIGH_52W_DROP:            { rsi: '',                  bollinger: '',            hasDrop: true,  hasLookback: false },
-    VOLATILITY:               { rsi: '',                  bollinger: '',            hasDrop: false },
-};
-
-
-// ── Custom Screener Execution Page (execute-screener.html) ──
 
 /**
  * Initializes `execute-screener.html`: mounts technical filters, loads custom cards, and syncs live status.
@@ -38,243 +26,33 @@ const SCREENER_TYPE_META = {
  * @returns {Promise<void>}
  */
 async function initExecuteScreenerPage() {
-    if (typeof renderTechnicalFiltersPanel === 'function') renderTechnicalFiltersPanel();
+    renderTechnicalFiltersPanel();
     const authed = await initAuth();
     if (!authed) return;
-    if (typeof loadFilterDescriptions === 'function') {
-        await loadFilterDescriptions();
-    }
+    await loadFilterDescriptions();
     await loadCustomScreenerResults();
     await checkCustomScreenerExecutionStatus();
-    
+
     const select = document.getElementById('screener-type');
     if (select && select.value) {
         onScreenerTypeChange();
     }
 
     document.querySelectorAll('.condition-row .form-select').forEach(sel => {
-        if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(sel);
+        autoAdjustSelectWidth(sel);
         sel.addEventListener('change', () => {
-            if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(sel);
+            autoAdjustSelectWidth(sel);
         });
     });
 
     window.addEventListener('resize', () => {
         document.querySelectorAll('.condition-row .form-select').forEach(sel => {
-            if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(sel);
+            autoAdjustSelectWidth(sel);
         });
     });
 }
 
-
-/**
- * Updates form visibility and seeds default RSI/Bollinger/MA/Drop conditions when screener type changes.
- */
-function onScreenerTypeChange() {
-    const type = document.getElementById('screener-type').value;
-    const meta = SCREENER_TYPE_META[type];
-
-    const infoBtn = document.getElementById('screener-type-info-btn');
-    if (infoBtn) {
-        const sel = document.getElementById('screener-type');
-        const label = type && sel.selectedOptions[0] ? sel.selectedOptions[0].text : 'Screener Type';
-        infoBtn.title = (appState.filterDescriptions && appState.filterDescriptions[type])
-            ? appState.filterDescriptions[type]
-            : `${label} details`;
-        if (typeof autoAdjustSelectWidth === 'function') autoAdjustSelectWidth(sel);
-    }
-
-    const dropGroup = document.getElementById('sc-priceDropRules-group');
-    const lookbackGroup = document.getElementById('sc-lookbackDays-group');
-    if (dropGroup) dropGroup.style.display = (meta && meta.hasDrop) ? '' : 'none';
-    if (lookbackGroup) lookbackGroup.style.display = (meta && meta.hasLookback) ? '' : 'none';
-
-    // Clear condition containers when switching screener types
-    const maContainer = document.getElementById('ma-conditions');
-    const dropContainer = document.getElementById('priceDrop-conditions');
-    if (maContainer) maContainer.replaceChildren();
-    if (dropContainer) dropContainer.replaceChildren();
-
-    if (!meta) {
-        renderScreenerTemplates('');
-        return;
-    }
-
-    const rsiSel = document.getElementById('execute-rsiCondition');
-    const bbSel  = document.getElementById('execute-bollingerCondition') || document.querySelector('[data-tech-filter="BOLLINGER_BAND"][data-tech-field="condition"]');
-    if (rsiSel && meta.rsi !== undefined) {
-        rsiSel.value = meta.rsi;
-        if (typeof rsiSel.onchange === 'function') rsiSel.onchange();
-    }
-    if (bbSel  && meta.bollinger !== undefined) bbSel.value = meta.bollinger;
-
-    // Pre-seed default conditions based on selected screener type
-    if (type === 'BELOW_200_DAY_SMA') {
-        if (maContainer) addConditionRow('ma-conditions', MA_VARIABLES, 'PRICE < SMA200');
-    } else if (type === 'PRICE_DROP') {
-        if (dropContainer) addConditionRow('priceDrop-conditions', PRICE_DROP_VARIABLES, 'DROP_PCT >= 3.0');
-        const lookbackInput = document.getElementById('sc-lookbackDays');
-        if (lookbackInput) lookbackInput.value = '0';
-    } else if (type === 'HIGH_52W_DROP') {
-        if (dropContainer) addConditionRow('priceDrop-conditions', PRICE_DROP_VARIABLES, 'DROP_PCT >= 20.0');
-    }
-
-    renderScreenerTemplates(type);
-}
-
-const _screenerTemplates = [];
-
-/**
- * Renders configured predefined technical screener templates matching `screenerType`.
- *
- * @param {string} screenerType - Screener enum name
- * @returns {Promise<void>}
- */
-async function renderScreenerTemplates(screenerType) {
-    _screenerTemplates.length = 0;
-    const result = await renderTemplateAccordionList({
-        containerId: 'screener-templates',
-        configKey: 'technicalScreeners',
-        filterFn: s => s.screenerType === screenerType,
-        buildHeaderContentFn: (screener, enabledPill) => {
-            const idx = _screenerTemplates.push(screener) - 1;
-            const loadBtn = `<button type="button" class="btn btn-primary" style="padding: 2px 8px; font-size: 0.75rem; margin-left: auto;" data-template-idx="${idx}">Load Filters</button>`;
-            const infoBtn = renderDocInfoBtn(screener.descriptionFile, screener.alias || screener.screenerType);
-            return `
-                <span class="card-arrow">▶</span>
-                <strong>${screener.alias || screener.screenerType}</strong>
-                ${infoBtn}
-                <span class="card-badge">${screener.screenerType} ${renderFilterHelpBtn('screenerType', 'Screener Type', 'font-size: 0.7rem; padding: 0; color: inherit')}</span>
-                <span class="card-badge">${screener.securitiesFile || 'Custom'}</span>
-                ${enabledPill}
-                ${loadBtn}`;
-        },
-        buildBodyContentFn: (screener) => `
-            ${renderTechFiltersGrid(screener.technicalFilters)}
-            ${screener.securities ? `<div class="mt-sm"><span class="config-item-label">Securities (Inline)</span> <span class="config-item-value">${screener.securities}</span></div>` : ''}`
-    });
-    const container = document.getElementById('screener-templates');
-    if (container && !container.dataset.templateDelegated) {
-        container.dataset.templateDelegated = '1';
-        container.addEventListener('click', (e) => {
-            const btn = e.target && e.target.closest ? e.target.closest('[data-template-idx]') : null;
-            if (!btn) return;
-            e.stopPropagation();
-            const tpl = _screenerTemplates[Number(btn.dataset.templateIdx)];
-            if (tpl) loadScreenerTemplateParams(tpl);
-        });
-    }
-    return result;
-}
-
-/**
- * Loads a predefined screener template's parameters into the Custom Screener form.
- *
- * @param {Object|string} screenerOrJson - Screener template config or encoded JSON string
- */
-function loadScreenerTemplateParams(screenerOrJson) {
-    try {
-        const screener = typeof screenerOrJson === 'string' ? JSON.parse(decodeAttr(screenerOrJson)) : screenerOrJson;
-
-        const aliasEl = document.getElementById('screener-alias-input');
-        if (aliasEl) aliasEl.value = (screener.alias || '') + ' (Custom)';
-
-        const secInput = document.getElementById('screener-securities-input');
-        if (secInput) secInput.value = screener.securities || '';
-
-        const secFileInput = document.getElementById('screener-securities-file-input');
-        if (secFileInput) secFileInput.value = screener.securitiesFile || '';
-
-        const techFilters = screener.technicalFilters || {};
-        fillTechFiltersForm(techFilters);
-
-        showToast('Template filters loaded!');
-    } catch (e) {
-        console.error('Error loading screener template:', e);
-        showToast('Error loading template', 'error');
-    }
-}
-
-/**
- * Populates Custom Screener form fields from a saved result card's `filterConfig`.
- *
- * @param {HTMLElement|Object|string} paramOrBtn - Card button or stored params object/string
- * @param {boolean|Event} [eventOrReexecute=false] - True when preparing in-place re-execution
- */
-function loadScreenerFiltersFromResult(paramOrBtn, eventOrReexecute = false) {
-    let params;
-    let isReexecute = false;
-    let screenerName = '';
-
-    if (paramOrBtn && (paramOrBtn.dataset || paramOrBtn.nodeType)) {
-        const btn = paramOrBtn;
-        isReexecute = eventOrReexecute === true;
-        const rawParams = decodeAttr(btn.dataset.filterConfig || '');
-        screenerName = decodeAttr(btn.dataset.screenerName || btn.dataset.strategyName || '');
-        try {
-            params = typeof rawParams === 'string' ? JSON.parse(rawParams) : rawParams;
-        } catch (e) {
-            params = null;
-        }
-    } else if (typeof paramOrBtn === 'string') {
-        if (eventOrReexecute && eventOrReexecute.stopPropagation) eventOrReexecute.stopPropagation();
-        isReexecute = false;
-        try {
-            params = JSON.parse(decodeAttr(paramOrBtn));
-        } catch (e) {
-            params = null;
-        }
-    } else if (paramOrBtn && typeof paramOrBtn === 'object') {
-        if (eventOrReexecute && eventOrReexecute.stopPropagation) eventOrReexecute.stopPropagation();
-        isReexecute = eventOrReexecute === true;
-        params = paramOrBtn;
-    }
-
-    try {
-        if (!params) throw new Error('No screener parameters found');
-
-        const typeEl = document.getElementById('screener-type');
-        if (typeEl && params.screenerType) {
-            typeEl.value = params.screenerType;
-            onScreenerTypeChange();
-        }
-
-        const aliasEl = document.getElementById('screener-alias-input');
-        if (aliasEl) {
-            const rawName = params.alias !== undefined ? params.alias : (screenerName || '');
-            if (isReexecute) {
-                aliasEl.value = rawName ? rawName.replace(/\s*\(Reload\)$/, '') : '';
-            } else {
-                aliasEl.value = rawName || '';
-            }
-        }
-
-        const secFileEl = document.getElementById('screener-securities-file-input');
-        if (secFileEl && params.securitiesFile !== undefined) secFileEl.value = params.securitiesFile || '';
-
-        const secEl = document.getElementById('screener-securities-input');
-        if (secEl && params.securities !== undefined) secEl.value = params.securities || '';
-
-        fillTechFiltersForm(params.technicalFilters);
-
-        if (!isReexecute) {
-            const firstCard = document.querySelector('.main-content .card');
-            if (firstCard) firstCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            showToast('Filters loaded from previous execution. Verify inputs before running.');
-        }
-    } catch (e) {
-        console.error('loadScreenerFiltersFromResult error:', e);
-        showToast('Failed to load filters', 'error');
-    }
-}
-
-/**
- * Re-executes a saved custom screener card in place using its stored parameters.
- *
- * @param {HTMLElement} btn - Execute card button
- * @param {string|number} screenerId - Custom screener result ID
- * @returns {Promise<void>}
- */
+/** Re-executes a saved custom screener card in place using its stored parameters. */
 async function reexecuteCustomScreener(btn, screenerId) {
     return reexecuteSingleCustomCard({
         btn,
@@ -289,19 +67,14 @@ async function reexecuteCustomScreener(btn, screenerId) {
     });
 }
 
-/**
- * Collects screener form values into a `/api/execute/custom-screener` request payload.
- *
- * @param {string|number|null} [customResultId=null] - Existing ID for in-place PATCH updates
- * @returns {Object|null} request payload or null when invalid
- */
+/** Collects screener form values into a `/api/execute/custom-screener` request payload. */
 function getCustomScreenerPayload(customResultId = null) {
     const type = document.getElementById('screener-type')?.value;
     if (!type) return null;
 
-    const alias            = document.getElementById('screener-alias-input')?.value.trim() || null;
-    const securitiesFile   = document.getElementById('screener-securities-file-input')?.value.trim() || null;
-    const securities       = document.getElementById('screener-securities-input')?.value.trim() || null;
+    const alias = document.getElementById('screener-alias-input')?.value.trim() || null;
+    const securitiesFile = document.getElementById('screener-securities-file-input')?.value.trim() || null;
+    const securities = document.getElementById('screener-securities-input')?.value.trim() || null;
 
     if (!securitiesFile && !securities) return null;
 
@@ -332,19 +105,13 @@ function getCustomScreenerPayload(customResultId = null) {
     return payload;
 }
 
-/**
- * Submits a custom technical screener run and initiates progress tracking.
- *
- * @param {string|number|null} [customResultId=null] - Existing ID for in-place PATCH updates
- * @param {boolean} [isBatch=false] - True when invoked sequentially inside batch mode
- * @returns {Promise<boolean>} true if started successfully
- */
+/** Submits a custom technical screener run and initiates progress tracking. */
 async function executeCustomScreener(customResultId = null, isBatch = false) {
     const type = document.getElementById('screener-type')?.value;
     if (!type) { showToast('Select a screener type', 'error'); return false; }
 
     const securitiesFile = document.getElementById('screener-securities-file-input')?.value.trim() || null;
-    const securities     = document.getElementById('screener-securities-input')?.value.trim() || null;
+    const securities = document.getElementById('screener-securities-input')?.value.trim() || null;
 
     if (!securitiesFile && !securities) {
         showToast('Provide a securities file or tickers', 'error');
@@ -381,13 +148,7 @@ async function executeCustomScreener(customResultId = null, isBatch = false) {
     }
 }
 
-
-/**
- * Loads saved custom screener cards into `#screener-custom-results`.
- *
- * @param {string|number|null} [updatedResultId=null] - Recently updated ID to auto-expand
- * @returns {Promise<void>}
- */
+/** Loads saved custom screener cards into `#screener-custom-results`. */
 async function loadCustomScreenerResults(updatedResultId = null) {
     return loadCustomCardsList({
         containerId: 'screener-custom-results',
@@ -403,11 +164,7 @@ async function loadCustomScreenerResults(updatedResultId = null) {
     });
 }
 
-/**
- * Launches sequential batch execution of all saved custom screener cards via `/api/execute/custom-screener/batch`.
- *
- * @returns {Promise<void>}
- */
+/** Launches sequential batch execution of all saved custom screener cards via `/api/execute/custom-screener/batch`. */
 function reexecuteAllCustomScreeners() {
     return executeAllCustomCards({
         containerId: 'screener-custom-results',
@@ -429,11 +186,7 @@ function reexecuteAllCustomScreeners() {
     });
 }
 
-/**
- * Checks `/api/status` on page load and attaches polling when a custom screener run is active.
- *
- * @returns {Promise<void>}
- */
+/** Checks `/api/status` on page load and attaches polling when a custom screener run is active. */
 async function checkCustomScreenerExecutionStatus() {
     try {
         const status = await API.get('/api/status');
@@ -464,11 +217,7 @@ async function checkCustomScreenerExecutionStatus() {
     } catch (e) { /* ignore */ }
 }
 
-/**
- * Toggles the visibility of `#screener-custom-progress`.
- *
- * @param {boolean} busy - True to display active progress indicator
- */
+/** Toggles the visibility of `#screener-custom-progress`. */
 function setCustomScreenerBusy(busy) {
     const progress = document.getElementById('screener-custom-progress');
     if (progress) progress.style.display = busy ? 'block' : 'none';

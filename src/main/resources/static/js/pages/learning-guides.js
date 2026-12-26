@@ -26,7 +26,7 @@ async function initVolatilityPage() {
             document.title = `${firstLine.substring(2).trim()} — Learning Center`;
         }
 
-        renderMarkdownIntoElement(contentEl, markdownText);
+        await renderMarkdownIntoElement(contentEl, markdownText);
     } catch (err) {
         console.error('Failed to load volatility guide:', err);
         renderGuideErrorState(
@@ -57,7 +57,7 @@ async function initExpectedMovePage() {
             document.title = `${firstLine.substring(2).trim()} — Learning Center`;
         }
 
-        renderMarkdownIntoElement(contentEl, markdownText);
+        await renderMarkdownIntoElement(contentEl, markdownText);
         await renderMermaidDiagrams(contentEl);
     } catch (err) {
         console.error('Failed to load expected move guide:', err);

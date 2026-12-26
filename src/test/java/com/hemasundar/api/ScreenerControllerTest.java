@@ -4,12 +4,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hemasundar.config.ApplicationConfigValidator;
 import com.hemasundar.config.ConfigValidationInterceptor;
 import com.hemasundar.config.StrategiesConfigLoader;
+import com.hemasundar.config.TechnicalFilterChainParser;
 import com.hemasundar.dto.CustomScreenerRequest;
 import com.hemasundar.dto.ScreenerExecutionResult;
 import com.hemasundar.services.ExecutionStateTracker;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.ScreenerExecutionService;
-import com.hemasundar.services.SupabaseService;
+import com.hemasundar.services.supabase.CustomScreenerRepository;
 import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.technical.ScreenerType;
 import com.hemasundar.utils.SecuritiesResolver;
@@ -53,11 +54,13 @@ public class ScreenerControllerTest {
     @Mock
     private FilterLogStore filterLogStore;
     @Mock
-    private SupabaseService supabaseService;
+    private CustomScreenerRepository customScreenerRepository;
     @Mock
     private SecuritiesResolver securitiesResolver;
     @Mock
     private StrategiesConfigLoader strategiesConfigLoader;
+    @Mock
+    private TechnicalFilterChainParser technicalFilterChainParser;
     @Mock
     private WikipediaSecuritiesFetcher wikipediaFetcher;
     @Mock
@@ -75,9 +78,10 @@ public class ScreenerControllerTest {
 
         SimpleAsyncTaskExecutor taskExecutor = new SimpleAsyncTaskExecutor("test-screener-");
         taskExecutor.setVirtualThreads(true);
-        ExecutionRequestMapper mapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher);
+        ExecutionRequestMapper mapper = new ExecutionRequestMapper(
+                strategiesConfigLoader, securitiesResolver, wikipediaFetcher, technicalFilterChainParser);
         ScreenerController controller = new ScreenerController(
-                screenerExecutionService, stateTracker, filterLogStore, supabaseService, mapper, taskExecutor);
+                screenerExecutionService, stateTracker, filterLogStore, customScreenerRepository, mapper, taskExecutor);
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalApiExceptionHandler())
@@ -108,10 +112,10 @@ public class ScreenerControllerTest {
         when(screenerExecutionService.getLatestScreenerResults()).thenThrow(new RuntimeException("DB error"));
         mockMvc.perform(get("/api/results/screeners")).andExpect(status().isInternalServerError());
 
-        when(supabaseService.getRecentCustomScreenerExecutions(10)).thenReturn(Collections.emptyList());
+        when(customScreenerRepository.getRecentCustomScreenerExecutions(10)).thenReturn(Collections.emptyList());
         mockMvc.perform(get("/api/results/custom/screeners?limit=10")).andExpect(status().isOk());
 
-        when(supabaseService.getRecentCustomScreenerExecutions(10)).thenThrow(new IOException("DB error"));
+        when(customScreenerRepository.getRecentCustomScreenerExecutions(10)).thenThrow(new IOException("DB error"));
         mockMvc.perform(get("/api/results/custom/screeners?limit=10")).andExpect(status().isInternalServerError());
     }
 
@@ -178,7 +182,7 @@ public class ScreenerControllerTest {
                 .andExpect(jsonPath("$.error").value("An execution is already running"));
 
         when(stateTracker.isExecutionRunning()).thenReturn(false);
-        when(supabaseService.getRecentCustomScreenerExecutions(100)).thenReturn(Collections.emptyList());
+        when(customScreenerRepository.getRecentCustomScreenerExecutions(100)).thenReturn(Collections.emptyList());
         mockMvc.perform(post("/api/execute/custom-screener/batch")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("[]"))
@@ -190,7 +194,7 @@ public class ScreenerControllerTest {
                 .screenerName("RSI Oversold")
                 .filterConfig(Map.of("screenerType", "RSI_OVERSOLD", "securities", "AAPL"))
                 .build();
-        when(supabaseService.getRecentCustomScreenerExecutions(100)).thenReturn(List.of(mockResult));
+        when(customScreenerRepository.getRecentCustomScreenerExecutions(100)).thenReturn(List.of(mockResult));
         mockMvc.perform(post("/api/execute/custom-screener/batch")
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -223,9 +227,9 @@ public class ScreenerControllerTest {
         mockMvc.perform(delete("/api/results/custom/screeners/123"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deleted").value(true));
-        verify(supabaseService).deleteCustomScreenerExecution("123");
+        verify(customScreenerRepository).deleteCustomScreenerExecution("123");
 
-        doThrow(new IOException("DB error")).when(supabaseService).deleteCustomScreenerExecution("123");
+        doThrow(new IOException("DB error")).when(customScreenerRepository).deleteCustomScreenerExecution("123");
         mockMvc.perform(delete("/api/results/custom/screeners/123"))
                 .andExpect(status().isInternalServerError());
     }

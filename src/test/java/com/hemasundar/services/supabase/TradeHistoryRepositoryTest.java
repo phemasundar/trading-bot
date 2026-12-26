@@ -88,6 +88,77 @@ public class TradeHistoryRepositoryTest {
         assertTrue(payload.contains("\"underlyingPrice\":155.0"));
         assertTrue(payload.contains("\"returnOnRisk\":12.5"));
         assertTrue(payload.contains("\"created_at\""));
+        assertTrue(payload.contains("\"symbol\":\"AAPL\""));
+        org.testng.Assert.assertFalse(payload.contains("\"tradeDetails\""));
+        org.testng.Assert.assertFalse(payload.contains("\"expiryDate\""));
+    }
+
+    @Test
+    public void testSaveAndReadCompactedHistoricalTradeData() throws Exception {
+        when(supabaseClient.post(anyString(), eq("resolution=merge-duplicates"), anyString()))
+                .thenReturn(new SupabaseResponse(201, ""));
+
+        com.hemasundar.options.models.OptionChainResponse.OptionData opt =
+                new com.hemasundar.options.models.OptionChainResponse.OptionData();
+        opt.setSymbol("AAPL 260918P00145000");
+        opt.setPutCall("PUT");
+        opt.setStrikePrice(145.0);
+        opt.setExpirationDate("2026-09-18");
+        opt.setDaysToExpiration(30);
+        opt.setExpirationType("S");
+        opt.setQuoteTimeInLong(123456L);
+        opt.setTimeValue(1.5);
+        opt.setIntrinsicValue(0.0);
+        opt.setExtrinsicValue(1.5);
+        opt.setDelta(-0.2);
+
+        com.hemasundar.dto.TradeLegDTO leg = com.hemasundar.dto.TradeLegDTO.builder()
+                .action("SELL")
+                .optionType("PUT")
+                .strike(145.0)
+                .delta(-0.2)
+                .premium(1.5)
+                .quantity(1)
+                .optionData(opt)
+                .build();
+
+        Trade trade = Trade.builder()
+                .symbol("AAPL")
+                .expiryDate("2026-09-18")
+                .dte(30)
+                .netCredit(150.0)
+                .maxLoss(350.0)
+                .returnOnRisk(42.86)
+                .breakEvenPrice(143.5)
+                .breakEvenPercent(-4.33)
+                .tradeDetails("should be omitted on write")
+                .legs(List.of(leg))
+                .build();
+
+        ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
+        repository.saveHistoricalTrades(List.of(trade), "put_credit_spread", "Put Credit Spread", 100L);
+        verify(supabaseClient).post(
+                eq("/rest/v1/historical_trades?on_conflict=trade_hash"),
+                eq("resolution=merge-duplicates"),
+                bodyCaptor.capture());
+
+        String payload = bodyCaptor.getValue();
+        org.testng.Assert.assertFalse(payload.contains("\"quoteTimeInLong\""));
+        org.testng.Assert.assertFalse(payload.contains("\"absDelta\""));
+        org.testng.Assert.assertFalse(payload.contains("\"expirationType\""));
+        org.testng.Assert.assertFalse(payload.contains("\"timeValue\""));
+        org.testng.Assert.assertFalse(payload.contains("\"intrinsicValue\""));
+        org.testng.Assert.assertFalse(payload.contains("\"tradeDetails\""));
+        assertTrue(payload.contains("\"extrinsicValue\":1.5"));
+
+        String compactedRow = "[{\"symbol\":\"AAPL\",\"expiry_date\":\"2026-09-18\",\"trade_data\":{\"underlyingPrice\":150.0,\"dte\":30,\"netCredit\":150.0,\"maxLoss\":350.0,\"returnOnRisk\":42.86,\"breakEvenPrice\":143.5,\"breakEvenPercent\":-4.33,\"legs\":[{\"action\":\"SELL\",\"optionType\":\"PUT\",\"strike\":145.0,\"delta\":-0.2,\"premium\":1.5,\"quantity\":1}]}}]";
+        when(supabaseClient.get(anyString())).thenReturn(new SupabaseResponse(200, compactedRow));
+        List<Trade> hydrated = repository.findHistoricalTradesBySymbolAndStrategy("AAPL", "put_credit_spread", 10);
+        assertEquals(hydrated.size(), 1);
+        assertEquals(hydrated.get(0).getSymbol(), "AAPL");
+        assertEquals(hydrated.get(0).getExpiryDate(), "2026-09-18");
+        assertTrue(hydrated.get(0).getTradeDetails().contains("SELL 145 PUT"));
+        assertTrue(hydrated.get(0).getTradeDetails().contains("Credit: $150"));
     }
 
     @Test(expectedExceptions = IOException.class)

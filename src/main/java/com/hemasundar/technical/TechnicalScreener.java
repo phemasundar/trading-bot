@@ -15,24 +15,13 @@ import com.hemasundar.options.strategies.FilterStage;
 import com.hemasundar.services.FilterLogStore;
 import lombok.Getter;
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.collections4.MapUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.ta4j.core.indicators.SMAIndicator;
-import org.ta4j.core.indicators.helpers.HighestValueIndicator;
-import org.ta4j.core.indicators.helpers.VolumeIndicator;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.function.BiConsumer;
-
-import org.ta4j.core.indicators.helpers.HighPriceIndicator;
 
 /**
  * Technical stock screener that filters stocks based on technical criteria
@@ -221,65 +210,21 @@ public class TechnicalScreener {
      * Analyzes a single stock and calculates all technical values.
      */
     public ScreeningResult analyzeStock(String symbol, TechnicalIndicators indicators, TechFilterConditions conditions) {
-        // If a fully populated result is already in cache, use it immediately
         ScreeningResult cachedResult = technicalIndicatorCache.get(symbol);
         if (cachedResult != null) {
-            ScreeningResult.ScreeningResultBuilder builder = cachedResult.toBuilder();
-            builder.allTechnicalIndicatorsSummary(cachedResult.getFormattedSummary());
-            
-            // Filter RSI
-            if (indicators.getRsiFilter() == null) {
-                builder.rsi(0.0).previousRsi(0.0).rsiOversold(false).rsiOverbought(false)
-                       .rsiBullishCrossover(false).rsiBearishCrossover(false);
-            }
-            
-            // Filter Bollinger
-            if (indicators.getBollingerFilter() == null) {
-                builder.bollingerLower(0.0).bollingerMiddle(0.0).bollingerUpper(0.0)
-                       .priceTouchingLowerBand(false).priceTouchingUpperBand(false);
-            }
-            
-            // Filter MAs
-            if (indicators.getMaFilters() != null) {
-                Map<Integer, Double> filteredMa = new HashMap<>();
-                for (Integer p : indicators.getMaFilters().keySet()) {
-                    if (cachedResult.getMaValues() != null && cachedResult.getMaValues().containsKey(p)) {
-                        filteredMa.put(p, cachedResult.getMaValues().get(p));
-                    }
-                }
-                builder.maValues(filteredMa.isEmpty() ? null : filteredMa);
-            } else {
-                builder.maValues(null);
-            }
-            
-            // Filter EMAs
-            if (indicators.getEmaFilters() != null) {
-                Map<Integer, Double> filteredEma = new HashMap<>();
-                for (Integer p : indicators.getEmaFilters().keySet()) {
-                    if (cachedResult.getEmaValues() != null && cachedResult.getEmaValues().containsKey(p)) {
-                        filteredEma.put(p, cachedResult.getEmaValues().get(p));
-                    }
-                }
-                builder.emaValues(filteredEma.isEmpty() ? null : filteredEma);
-            } else {
-                builder.emaValues(null);
-            }
-            
-            return builder.build();
+            return StockIndicatorCalculator.projectCachedResult(cachedResult, indicators);
         }
 
         Integer hvPeriod = conditions != null ? conditions.getHvPeriod() : 20;
         PriceHistoryCache.HistoricalData cachedData = priceHistoryCache.getHistoricalData(symbol, thinkOrSwimAPIs);
         PriceHistoryResponse priceHistory = cachedData != null ? cachedData.getPriceHistory() : null;
-        
         if (priceHistory == null) {
             return null;
         }
 
-        Double hvRank = null;
-        if (hvPeriod != null && hvPeriod > 0) {
-            hvRank = volatilityCalculator.calculateHvRank(priceHistory, hvPeriod);
-        }
+        Double hvRank = (hvPeriod != null && hvPeriod > 0)
+                ? volatilityCalculator.calculateHvRank(priceHistory, hvPeriod)
+                : null;
 
         BarSeries series = TechnicalIndicatorUtils.buildBarSeries(symbol, priceHistory);
         if (series.getBarCount() == 0) {
@@ -287,114 +232,6 @@ public class TechnicalScreener {
             return null;
         }
 
-        double currentPrice = series.getBar(series.getEndIndex()).getClosePrice().doubleValue();
-
-        ScreeningResult.ScreeningResultBuilder builder = ScreeningResult.builder()
-                .symbol(symbol)
-                .currentPrice(currentPrice)
-                .historicalVolatilityRank(hvRank);
-
-        // RSI
-        if (indicators.getRsiFilter() != null) {
-            RSIFilter rsi = indicators.getRsiFilter();
-            builder.rsi(rsi.getCurrentRSI(series))
-                    .previousRsi(rsi.getPreviousRSI(series))
-                    .rsiOversold(rsi.isOversold(series))
-                    .rsiOverbought(rsi.isOverbought(series))
-                    .rsiBullishCrossover(rsi.isBullishCrossover(series))
-                    .rsiBearishCrossover(rsi.isBearishCrossover(series));
-        }
-
-        // Bollinger Bands
-        if (indicators.getBollingerFilter() != null) {
-            BollingerBandsFilter bb = indicators.getBollingerFilter();
-            builder.bollingerLower(bb.getLowerBand(series))
-                    .bollingerMiddle(bb.getMiddleBand(series))
-                    .bollingerUpper(bb.getUpperBand(series))
-                    .priceTouchingLowerBand(bb.isPriceTouchingLowerBand(series))
-                    .priceTouchingUpperBand(bb.isPriceTouchingUpperBand(series));
-        }
-
-        // ATR
-        if (indicators.getAtrFilter() != null) {
-            builder.atr(indicators.getAtrFilter().getCurrentATR(series));
-        }
-
-        // Moving Averages
-        if (indicators.getMaFilters() != null) {
-            Map<Integer, Double> maValues = new HashMap<>();
-            for (Map.Entry<Integer, MovingAverageFilter> entry : indicators.getMaFilters().entrySet()) {
-                maValues.put(entry.getKey(), entry.getValue().getCurrentSMA(series));
-            }
-            builder.maValues(maValues);
-        }
-
-        // Exponential Moving Averages
-        if (indicators.getEmaFilters() != null) {
-            Map<Integer, Double> emaValues = new HashMap<>();
-            for (Map.Entry<Integer, ExponentialMovingAverageFilter> entry : indicators.getEmaFilters().entrySet()) {
-                emaValues.put(entry.getKey(), entry.getValue().getCurrentEMA(series));
-            }
-            builder.emaValues(emaValues);
-        }
-
-        // Volume
-        builder.volume(series.getBar(series.getEndIndex()).getVolume().longValue());
-
-        // Volume SMA calculation when any VOLUME_SMA<N> expression is configured
-        if (conditions != null && conditions.getFilterExpressions() != null) {
-            Set<Integer> volumeSmaPeriods = new LinkedHashSet<>();
-            for (MathExpression expr : conditions.getFilterExpressions()) {
-                Integer p = extractVolumeSmaPeriod(expr.getLeftVariable());
-                if (p != null) {
-                    volumeSmaPeriods.add(p);
-                }
-                p = extractVolumeSmaPeriod(expr.getRightVariable());
-                if (p != null) {
-                    volumeSmaPeriods.add(p);
-                }
-            }
-            if (!volumeSmaPeriods.isEmpty()) {
-                VolumeIndicator volumeInd = new VolumeIndicator(series);
-                Map<Integer, Double> volumeMaValues = new HashMap<>();
-                for (Integer period : volumeSmaPeriods) {
-                    SMAIndicator sma = new SMAIndicator(volumeInd, period);
-                    double value = sma.getValue(series.getEndIndex()).doubleValue();
-                    volumeMaValues.put(period, value);
-                    if (period <= 20) {
-                        builder.volumeSmaShort(value);
-                    }
-                    if (period >= 50) {
-                        builder.volumeSmaLong(value);
-                    }
-                }
-                builder.volumeMaValues(volumeMaValues);
-            }
-
-            Set<Integer> highPeriods = new LinkedHashSet<>();
-            for (MathExpression expr : conditions.getFilterExpressions()) {
-                Integer p = TechnicalIndicatorUtils.extractHighPeriod(expr.getLeftVariable());
-                if (p != null) {
-                    highPeriods.add(p);
-                }
-                p = TechnicalIndicatorUtils.extractHighPeriod(expr.getRightVariable());
-                if (p != null) {
-                    highPeriods.add(p);
-                }
-            }
-            if (!highPeriods.isEmpty()) {
-                HighPriceIndicator highPrice = new HighPriceIndicator(series);
-                Map<Integer, Double> highValuesMap = new HashMap<>();
-                for (Integer period : highPeriods) {
-                    HighestValueIndicator highest = new HighestValueIndicator(highPrice, period);
-                    double value = highest.getValue(series.getEndIndex()).doubleValue();
-                    highValuesMap.put(period, value);
-                }
-                builder.highValues(highValuesMap);
-            }
-        }
-
-        // Market Cap
         QuotesResponse.QuoteData quoteData = quotesCache.get(symbol);
         if (quoteData == null && thinkOrSwimAPIs != null) {
             try {
@@ -408,37 +245,7 @@ public class TechnicalScreener {
             }
         }
 
-        if (quoteData != null) {
-            Double mcap = quoteData.getMarketCapB();
-            if (mcap != null) {
-                builder.marketCapB(mcap);
-                log.debug("Symbol {}: Calculated Market Cap B: {}", symbol, mcap);
-            } else {
-                log.debug("Symbol {}: Market Cap data missing in quote", symbol);
-            }
-            if (quoteData.getReference() != null) {
-                builder.companyName(quoteData.getReference().getDescription());
-            }
-        } else {
-            log.debug("Symbol {}: quoteData is null", symbol);
-        }
-
-        return builder.build();
-    }
-
-    private static Integer extractVolumeSmaPeriod(String variable) {
-        if (variable == null) {
-            return null;
-        }
-        String key = variable.trim().toUpperCase();
-        if (key.startsWith("VOLUME_SMA")) {
-            try {
-                return Integer.parseInt(key.substring(10));
-            } catch (NumberFormatException e) {
-                return null;
-            }
-        }
-        return null;
+        return StockIndicatorCalculator.calculateIndicators(symbol, series, hvRank, indicators, conditions, quoteData);
     }
 
     private String formatIndicatorExpressionDetails(MathExpression expr, ScreeningResult result) {

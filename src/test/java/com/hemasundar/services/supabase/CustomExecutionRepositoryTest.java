@@ -13,6 +13,7 @@ import org.testng.annotations.Test;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -45,13 +46,13 @@ public class CustomExecutionRepositoryTest {
                 .trades(Collections.emptyList())
                 .tradesFound(0)
                 .executionTimeMs(50)
-                .filterConfig("{\"key\":\"val\"}")
+                .filterConfig(Map.of("key", "val"))
                 .build();
 
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(201, ""));
 
-        repository.saveCustomExecutionResult(result, List.of("AAPL"));
+        repository.saveCustomExecutionResult(result);
 
         verify(client).post(contains("custom_execution_results"), eq("return=minimal"), anyString());
     }
@@ -68,7 +69,7 @@ public class CustomExecutionRepositoryTest {
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(500, "error"));
 
-        repository.saveCustomExecutionResult(result, List.of("AAPL"));
+        repository.saveCustomExecutionResult(result);
     }
 
     @Test
@@ -83,7 +84,7 @@ public class CustomExecutionRepositoryTest {
         when(client.patch(anyString(), eq("return=representation"), anyString()))
                 .thenReturn(new SupabaseResponse(204, ""));
 
-        repository.updateCustomExecutionResult(123L, result, List.of("AAPL"));
+        repository.updateCustomExecutionResult(123L, result);
 
         verify(client).patch(contains("custom_execution_results?id=eq.123"), eq("return=representation"), anyString());
     }
@@ -102,7 +103,7 @@ public class CustomExecutionRepositoryTest {
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(201, ""));
 
-        repository.updateCustomExecutionResult(123L, result, List.of("AAPL"));
+        repository.updateCustomExecutionResult(123L, result);
 
         verify(client).post(contains("custom_execution_results"), eq("return=minimal"), anyString());
     }
@@ -119,7 +120,7 @@ public class CustomExecutionRepositoryTest {
         when(client.patch(anyString(), eq("return=representation"), anyString()))
                 .thenReturn(new SupabaseResponse(404, "not found"));
 
-        repository.updateCustomExecutionResult(123L, result, List.of("AAPL"));
+        repository.updateCustomExecutionResult(123L, result);
     }
 
     @Test
@@ -131,8 +132,7 @@ public class CustomExecutionRepositoryTest {
                 "\"trades\":[]," +
                 "\"trades_found\":0," +
                 "\"execution_time_ms\":50," +
-                "\"securities\":[\"AAPL\"]," +
-                "\"filter_config\":\"{}\"" +
+                "\"filter_config\":{\"strategyType\":\"PUT_CREDIT_SPREAD\"}" +
                 "}]";
 
         when(client.get(anyString())).thenReturn(new SupabaseResponse(200, jsonResponse));
@@ -141,6 +141,8 @@ public class CustomExecutionRepositoryTest {
 
         Assert.assertEquals(results.size(), 1);
         Assert.assertEquals(results.get(0).getStrategyName(), "custom-strat");
+        Assert.assertEquals(results.get(0).getStrategyType(), "PUT_CREDIT_SPREAD");
+        Assert.assertEquals(results.get(0).getFilterConfig().get("strategyType"), "PUT_CREDIT_SPREAD");
     }
 
     @Test
@@ -164,7 +166,7 @@ public class CustomExecutionRepositoryTest {
         when(client.post(anyString(), eq("return=minimal"), anyString()))
                 .thenReturn(new SupabaseResponse(201, ""));
 
-        repository.saveCustomExecutionResult(result, null);
+        repository.saveCustomExecutionResult(result);
 
         verify(client).post(anyString(), eq("return=minimal"), anyString());
     }

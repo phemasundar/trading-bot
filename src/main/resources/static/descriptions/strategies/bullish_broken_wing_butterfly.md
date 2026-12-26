@@ -103,7 +103,6 @@ Guards against binary earnings events disrupting the tent:
   maxTradesToSend: 10
   strategyType: "BULLISH_BROKEN_WING_BUTTERFLY"
   descriptionFile: "strategies/bullish_broken_wing_butterfly.md"
-  filterType: "BrokenWingButterflyFilter"
   securitiesFile: "portfolio, tracking, 2026, top100, SPY, QQQ"
   filter:
     conditions:

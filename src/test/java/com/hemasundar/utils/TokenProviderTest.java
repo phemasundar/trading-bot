@@ -80,22 +80,6 @@ public class TokenProviderTest {
     }
 
     @Test
-    public void testClearToken() {
-        mockServer.expect(requestTo("https://api.schwabapi.com/v1/oauth/token"))
-                .andExpect(method(HttpMethod.POST))
-                .andRespond(withSuccess("{\"access_token\": \"token-1\", \"expires_in\": 3600}", MediaType.APPLICATION_JSON));
-        mockServer.expect(requestTo("https://api.schwabapi.com/v1/oauth/token"))
-                .andExpect(method(HttpMethod.POST))
-                .andRespond(withSuccess("{\"access_token\": \"token-2\", \"expires_in\": 3600}", MediaType.APPLICATION_JSON));
-
-        assertEquals(tokenProvider.getAccessToken(), "token-1");
-        tokenProvider.clearToken();
-        assertEquals(tokenProvider.getAccessToken(), "token-2");
-
-        mockServer.verify();
-    }
-
-    @Test
     public void testTokenDataRecord() {
         Instant now = Instant.now();
         TokenProvider.TokenData data1 = new TokenProvider.TokenData("token", now);

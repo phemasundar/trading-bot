@@ -240,6 +240,24 @@ public class BearerTokenFilterTest {
     }
 
     @Test
+    public void testReadOnlyUser_earningsRefresh_blockedWith403() throws Exception {
+        when(mockSecurityConfig.getAllowedEmails()).thenReturn("viewer@gmail.com");
+        when(mockSecurityConfig.getReadonlyEmails()).thenReturn("viewer@gmail.com");
+
+        MockHttpServletRequest postReq = apiRequest("POST", "/api/earnings-calendar/refresh");
+        postReq.addHeader("Authorization", "Bearer " + validToken("viewer@gmail.com"));
+        MockHttpServletResponse postRes = new MockHttpServletResponse();
+        filter.doFilter(postReq, postRes, new MockFilterChain());
+        assertEquals(postRes.getStatus(), HttpServletResponse.SC_FORBIDDEN);
+
+        MockHttpServletRequest getReq = apiRequest("GET", "/api/earnings-calendar");
+        getReq.addHeader("Authorization", "Bearer " + validToken("viewer@gmail.com"));
+        MockHttpServletResponse getRes = new MockHttpServletResponse();
+        filter.doFilter(getReq, getRes, new MockFilterChain());
+        assertEquals(getRes.getStatus(), HttpServletResponse.SC_OK);
+    }
+
+    @Test
     public void testAdminUser_writeEndpoint_allowed() throws Exception {
         when(mockSecurityConfig.getAllowedEmails()).thenReturn("admin@gmail.com");
         when(mockSecurityConfig.getReadonlyEmails()).thenReturn("viewer@gmail.com");
