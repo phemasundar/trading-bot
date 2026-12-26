@@ -27,6 +27,7 @@ public class FilePaths {
     // filesystem)
     public static final String strategiesConfig = "strategies-config.yml";
     public static final String strategyGreeksConfig = "strategy-greeks.yml";
+    public static final String optionGreeksConfig = "option-greeks.yml";
     public static final String strategyColumnsConfig = "strategy-columns.yml";
     public static final String securitiesFiltersConfig = "securities-filters.yml";
     public static final String rolesConfig = "roles-config.yml";

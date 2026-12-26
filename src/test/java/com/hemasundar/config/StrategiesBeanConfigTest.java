@@ -2,7 +2,10 @@ package com.hemasundar.config;
 
 import com.hemasundar.apis.FinnHubAPIs;
 import com.hemasundar.apis.ThinkOrSwimAPIs;
+import com.hemasundar.cache.QuotesCache;
+import com.hemasundar.cache.TechnicalIndicatorCache;
 import com.hemasundar.options.strategies.*;
+import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.supabase.IVDataRepository;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -27,7 +30,7 @@ public class StrategiesBeanConfigTest {
     @BeforeMethod
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-        beanConfig = new StrategiesBeanConfig();
+        beanConfig = new StrategiesBeanConfig(new QuotesCache(), new TechnicalIndicatorCache(), new FilterLogStore());
     }
 
     @Test

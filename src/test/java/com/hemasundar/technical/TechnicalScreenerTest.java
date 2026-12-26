@@ -42,7 +42,12 @@ public class TechnicalScreenerTest {
             }
             return res;
         });
-        technicalScreener = new TechnicalScreener(ThinkOrSwimAPIs, schwabApiExecutor, new VolatilityCalculator());
+        technicalScreener = new TechnicalScreener(
+                ThinkOrSwimAPIs, schwabApiExecutor, new VolatilityCalculator(),
+                new com.hemasundar.cache.PriceHistoryCache(),
+                new com.hemasundar.cache.QuotesCache(),
+                new com.hemasundar.cache.TechnicalIndicatorCache(),
+                new com.hemasundar.services.FilterLogStore());
         technicalScreener.getPriceHistoryCache().clear();
         technicalScreener.getQuotesCache().clear();
         technicalScreener.getTechnicalIndicatorCache().clear();

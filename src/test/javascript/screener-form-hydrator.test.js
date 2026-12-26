@@ -4,6 +4,7 @@ const {
     loadScreenerTemplateParams,
     loadScreenerFiltersFromResult,
     appState,
+    CardStore,
     API
 } = require('./helpers/test-barrel');
 
@@ -114,14 +115,16 @@ describe('Screener Form Hydrator & Templates', () => {
         }, false);
         expect(document.getElementById('screener-alias-input').value).toBe('Drop Test');
 
-        const btn = document.createElement('button');
-        btn.dataset.filterConfig = JSON.stringify({
+        CardStore.setFilterConfig('scr-201', {
             screenerType: 'PRICE_DROP',
             alias: 'Drop Re-run',
             securitiesFile: 'sp500.txt',
             securities: 'GOOGL'
         });
-        btn.dataset.screenerName = 'Drop Re-run';
+        CardStore.setCardName('scr-201', 'Drop Re-run');
+        const btn = document.createElement('button');
+        btn.dataset.cardId = 'scr-201';
+        btn.dataset.resultId = '201';
         loadScreenerFiltersFromResult(btn, true);
         expect(document.getElementById('screener-alias-input').value).toBe('Drop Re-run');
         expect(document.getElementById('screener-securities-input').value).toBe('GOOGL');

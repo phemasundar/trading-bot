@@ -3,7 +3,7 @@
  * Manages custom strategy/leg filter inputs, template loading, single/batch re-execution, and custom cards.
  */
 
-import { registerActions, showToast, autoAdjustSelectWidth } from '../core/dom-actions.js';
+import { registerActions, showToast, initConditionSelectAutoResize } from '../core/dom-actions.js';
 import { initAuth, fetchAndRenderMarketStatus, API } from '../core/auth-api.js';
 import * as executionStream from '../core/execution-stream.js';
 import { appState, uiHooks } from '../core/state.js';
@@ -40,14 +40,14 @@ async function initExecutePage() {
         select.appendChild(opt);
     });
 
-    await tradeTable.loadStrategyColumnsConfig();
-    loadFilterDescriptions();
-    syncEarningsPresetFromInput();
-
     select.addEventListener('change', () => {
         renderSpecificFilters(select.value);
         renderStrategyTemplates(select.value);
     });
+
+    await tradeTable.loadStrategyColumnsConfig();
+    loadFilterDescriptions();
+    syncEarningsPresetFromInput();
 
     const urlParams = new URLSearchParams(window.location.search);
     const preselected = urlParams.get('strategy');
@@ -66,19 +66,7 @@ async function initExecutePage() {
     loadCustomResults();
     checkCustomExecutionStatus();
     fetchAndRenderMarketStatus();
-
-    document.querySelectorAll('.condition-row .form-select').forEach(sel => {
-        autoAdjustSelectWidth(sel);
-        sel.addEventListener('change', () => {
-            autoAdjustSelectWidth(sel);
-        });
-    });
-
-    window.addEventListener('resize', () => {
-        document.querySelectorAll('.condition-row .form-select').forEach(sel => {
-            autoAdjustSelectWidth(sel);
-        });
-    });
+    initConditionSelectAutoResize();
 }
 
 
@@ -88,46 +76,33 @@ async function initExecutePage() {
  * @returns {Promise<void>}
  */
 async function checkCustomExecutionStatus() {
-    try {
-        const progress = document.getElementById('custom-progress');
-        if (!progress) return;
+    const progress = document.getElementById('custom-progress');
+    const execAllBtn = document.getElementById('execute-all-custom-btn');
+    const btnSel = 'button[data-action="reexecute-custom-strategy"]';
 
-        const status = await API.get('/api/status');
-        if (status.running) {
-            appState.currentExecutionTaskName = status.currentTask || "";
+    return executionStream.syncActiveExecutionStatus({
+        beforeCheckFn: () => !!progress,
+        onRunning: () => {
             progress.className = 'progress-container active';
-            executionStream.startTimer(status.startTimeMs);
-            const execAllBtn = document.getElementById('execute-all-custom-btn');
             if (execAllBtn) {
                 execAllBtn.disabled = true;
                 execAllBtn.innerHTML = '⏳ Executing...';
             }
-            const btnSel = 'button[data-action="reexecute-custom-strategy"]';
             document.querySelectorAll(btnSel).forEach(b => b.disabled = true);
-            executionStream.startPolling(() => {
-                progress.className = 'progress-container';
-                executionStream.stopTimer();
-                if (execAllBtn) {
-                    execAllBtn.disabled = false;
-                    execAllBtn.innerHTML = '▶ Execute All';
-                }
-                document.querySelectorAll(btnSel).forEach(b => b.disabled = false);
-                loadCustomResults();
-                showToast('Strategy execution completed!');
-            });
-        } else if (status.alerts && status.alerts.length > 0) {
-            executionStream.showErrorPanel(status.alerts);
-        }
-    } catch (e) { /* ignore */ }
+        },
+        onComplete: () => {
+            progress.className = 'progress-container';
+            if (execAllBtn) {
+                execAllBtn.disabled = false;
+                execAllBtn.innerHTML = '▶ Execute All';
+            }
+            document.querySelectorAll(btnSel).forEach(b => b.disabled = false);
+            loadCustomResults();
+        },
+        completeToast: 'Strategy execution completed!'
+    });
 }
 
-/**
- * Recursively flattens a nested filter object into dot-notation keys excluding root `conditions`.
- *
- * @param {Object} ob - Nested filter object
- * @param {string} [prefix=''] - Current key path prefix
- * @returns {Object} flat dot-keyed map
- */
 /**
  * Triggers single-card in-place re-execution for a saved custom strategy card.
  *

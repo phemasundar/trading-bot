@@ -346,23 +346,27 @@ describe('Technical Filters Form Filling', () => {
     test('addConditionRow dynamically switches right-hand element when variable changes', () => {
         document.body.innerHTML = '<div id="trade-conditions"></div>';
 
-        // Add row prefilled with BOLLINGER_BAND == LOWER_BAND
-        const row = addConditionRow('trade-conditions', TRADE_VARIABLES, 'BOLLINGER_BAND == LOWER_BAND');
+        const row = addConditionRow('trade-conditions', TRADE_VARIABLES, 'LOWER_BREAKEVEN_PRICE <= LOWER_EXPECTED_MOVE_PRICE');
         expect(row).not.toBeNull();
 
         const varSel = row.querySelector('.condition-var-select');
         const opSel = row.querySelector('.condition-op-select');
         let valElem = row.querySelector('.condition-val-input');
 
-        expect(varSel.value).toBe('BOLLINGER_BAND');
-        expect(opSel.value).toBe('==');
-        expect(valElem.tagName).toBe('SELECT');
-        expect(valElem.value).toBe('LOWER_BAND');
+        expect(varSel.value).toBe('LOWER_BREAKEVEN_PRICE');
+        expect(opSel.value).toBe('<=');
+        expect(valElem.tagName).toBe('INPUT');
+        expect(valElem.value).toBe('LOWER_EXPECTED_MOVE_PRICE');
 
         let conds = getConditionsFromContainer('trade-conditions');
-        expect(conds).toEqual(['BOLLINGER_BAND == LOWER_BAND']);
+        expect(conds).toEqual(['LOWER_BREAKEVEN_PRICE <= LOWER_EXPECTED_MOVE_PRICE']);
 
-        // Switch from BOLLINGER_BAND to a numeric variable (DTE)
+        // Switch to a variable with predefinedValues in MA_VARIABLES
+        const bbRow = addConditionRow('trade-conditions', [{ value: 'MODE', label: 'Mode', operators: ['=='], allowCustom: false, predefinedValues: ['A', 'B'] }], 'MODE == A');
+        expect(bbRow.querySelector('.condition-val-input').tagName).toBe('SELECT');
+        bbRow.remove();
+
+        // Switch variable to numeric DTE
         varSel.value = 'DTE';
         varSel.dispatchEvent(new Event('change'));
 
@@ -372,17 +376,6 @@ describe('Technical Filters Form Filling', () => {
 
         conds = getConditionsFromContainer('trade-conditions');
         expect(conds).toEqual(['DTE >= 35']);
-
-        // Switch back to BOLLINGER_BAND
-        varSel.value = 'BOLLINGER_BAND';
-        varSel.dispatchEvent(new Event('change'));
-
-        valElem = row.querySelector('.condition-val-input');
-        expect(valElem.tagName).toBe('SELECT');
-        valElem.value = 'UPPER_BAND';
-
-        conds = getConditionsFromContainer('trade-conditions');
-        expect(conds).toEqual(['BOLLINGER_BAND == UPPER_BAND']);
     });
 
 

@@ -137,6 +137,22 @@ function registerActions(handlers) {
 }
 
 let _delegatedEventsDoc = null;
+/**
+ * Sizes existing `.condition-row .form-select` inputs and keeps them synced on change and viewport resize.
+ */
+function initConditionSelectAutoResize() {
+    const syncAll = () => {
+        document.querySelectorAll('.condition-row .form-select').forEach(sel => {
+            autoAdjustSelectWidth(sel);
+        });
+    };
+    document.querySelectorAll('.condition-row .form-select').forEach(sel => {
+        autoAdjustSelectWidth(sel);
+        sel.addEventListener('change', () => autoAdjustSelectWidth(sel));
+    });
+    window.addEventListener('resize', syncAll);
+}
+
 /** Binds document-level delegated listeners for CSP-safe `[data-*action]` elements. */
 function initDelegatedEvents() {
     if (typeof document === 'undefined' || _delegatedEventsDoc === document) return;
@@ -178,5 +194,5 @@ initDelegatedEvents();
 
 export {
     registerActions, initDelegatedEvents, showToast, toggleSidebar, toggleCard, toggleSection,
-    selectAll, selectAllScreeners, setDashboardBusy, autoAdjustSelectWidth, updateToggleAllTermsButtonState
+    selectAll, selectAllScreeners, setDashboardBusy, autoAdjustSelectWidth, initConditionSelectAutoResize, updateToggleAllTermsButtonState
 };

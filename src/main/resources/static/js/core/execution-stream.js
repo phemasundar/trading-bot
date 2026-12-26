@@ -148,13 +148,6 @@ function dismissSingleAlert(btn) {
 }
 
 /**
- * Alias that dismisses the entire execution alert panel.
- */
-function dismissAllAlerts() {
-    dismissErrorPanel();
-}
-
-/**
  * Parses buffered SSE text frames and dispatches complete events.
  * Returns any incomplete trailing frame remainder for subsequent stream reads.
  *
@@ -361,6 +354,36 @@ function pollUntilComplete(delayMs = 300) {
 }
 
 /**
+ * Checks `/api/status` on page load, displays any alerts, and attaches timer/polling when a job is active.
+ *
+ * @param {Object} opts - Status sync callbacks
+ * @param {Function} [opts.beforeCheckFn] - Optional guard returning false to skip checking
+ * @param {Function} [opts.onRunning] - Invoked with the status payload when an execution is running
+ * @param {Function} opts.onComplete - Invoked after polling completes and the timer stops
+ * @param {string} [opts.completeToast] - Optional toast message displayed upon completion
+ * @returns {Promise<void>}
+ */
+async function syncActiveExecutionStatus({ beforeCheckFn = null, onRunning = null, onComplete, completeToast = '' } = {}) {
+    try {
+        if (beforeCheckFn && !beforeCheckFn()) return;
+        const status = await API.get('/api/status');
+        if (status.alerts && status.alerts.length > 0) {
+            showErrorPanel(status.alerts);
+        }
+        if (status.running) {
+            appState.currentExecutionTaskName = status.currentTask || '';
+            if (onRunning) onRunning(status);
+            startTimer(status.startTimeMs);
+            startPolling(() => {
+                stopTimer();
+                if (onComplete) onComplete();
+                if (completeToast) showToast(completeToast);
+            });
+        }
+    } catch (e) { /* ignore */ }
+}
+
+/**
  * Stops both active execution polling/SSE streams and elapsed timers (test cleanup hook).
  */
 function resetPollingAndStreams() {
@@ -376,6 +399,6 @@ registerActions({
 
 export {
     startTimer, stopTimer, cancelExecution, showErrorPanel, dismissErrorPanel, dismissSingleAlert,
-    dismissAllAlerts, parseSseFrames, openEventStream, stopPolling, startPolling, pollUntilComplete,
-    resetPollingAndStreams
+    parseSseFrames, openEventStream, stopPolling, startPolling, pollUntilComplete,
+    syncActiveExecutionStatus, resetPollingAndStreams
 };

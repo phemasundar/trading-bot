@@ -6,7 +6,7 @@
 import { escapeAttr, timeAgo, formatDuration, formatLargeNumber, formatMarketCap, formatCompanyName, rsiValue } from '../core/formatters.js';
 import { registerActions, toggleCard } from '../core/dom-actions.js';
 import { renderFilterDetailsSection, attachFilterDetailsToggle } from './filter-panel.js';
-import { createSortableHeaderFn } from './trade-table.js';
+import { createSortableHeaderFn } from './table-sorter.js';
 import './trade-details-modal.js';
 import { renderCardActionButtons, confirmDeleteCustomScreenerResult } from './custom-cards.js';
 import { appState, CardStore, uiHooks } from '../core/state.js';
@@ -31,16 +31,18 @@ function buildScreenerCard(result, isCustom = false) {
 
     const isExecuteScreenerPage = !!document.getElementById('screener-type');
     const filterConfig = result.filterConfig;
-    const params = filterConfig;
-    const hasConfig = !!params;
+    const hasConfig = !!filterConfig && typeof filterConfig === 'object';
     const hasId = !!(result.screenerId && !isNaN(result.screenerId));
 
     const hasLoadBtn = isCustom && isExecuteScreenerPage && hasConfig;
     const hasExecuteBtn = isCustom && isExecuteScreenerPage && hasConfig && hasId;
     const hasDeleteBtn = isCustom && (hasId || !!result.screenerId);
 
-    const paramsStr = typeof params === 'string' ? params : JSON.stringify(params);
     const screenerNameStr = result.screenerName || '';
+    if (hasConfig) {
+        CardStore.setFilterConfig(cardId, filterConfig);
+    }
+    CardStore.setCardName(cardId, screenerNameStr);
 
     const actionButtons = renderCardActionButtons({
         hasLoad: hasLoadBtn,
@@ -50,11 +52,8 @@ function buildScreenerCard(result, isCustom = false) {
         hasDelete: hasDeleteBtn,
         deleteAction: 'confirm-delete-custom-screener',
         dataAttrs: {
-            'data-result-id': result.screenerId || '',
-            'data-filter-config': paramsStr,
-            'data-filter-config': paramsStr,
-            'data-screener-name': screenerNameStr,
-            'data-strategy-name': screenerNameStr
+            'data-card-id': cardId,
+            'data-result-id': result.screenerId || ''
         }
     });
     const loadFiltersBtn = actionButtons.loadBtn;

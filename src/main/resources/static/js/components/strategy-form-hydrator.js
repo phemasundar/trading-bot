@@ -5,6 +5,7 @@
 
 import { decodeAttr, escapeHtml } from '../core/formatters.js';
 import { showToast } from '../core/dom-actions.js';
+import { CardStore } from '../core/state.js';
 import { renderFilterHelpBtn } from './modals-help.js';
 import { STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS, EARNINGS_PRESETS } from './filter-schemas.js';
 import { renderFilterGrid, renderTechFiltersGrid } from './filter-panel.js';
@@ -179,12 +180,22 @@ function loadTemplateParams(strategyOrJson) {
     }
 }
 
-/** Populates the Custom Execute form from a saved result card's `filterConfig` dataset attribute. */
-function loadFiltersFromResult(btn, isReexecute = false) {
+/** Populates the Custom Execute form from a saved card button (via `CardStore`) or a direct `filterConfig` object. */
+function loadFiltersFromResult(btnOrConfig, isReexecute = false) {
     try {
-        const filterConfigStr = decodeAttr(btn.dataset.filterConfig);
-        const strategyName = decodeAttr(btn.dataset.strategyName || '');
-        const filterConfig = JSON.parse(filterConfigStr);
+        let filterConfig = null;
+        let strategyName = '';
+        if (btnOrConfig && (btnOrConfig.dataset || btnOrConfig.nodeType)) {
+            const cardId = btnOrConfig.dataset.cardId || String(btnOrConfig.dataset.resultId || '');
+            filterConfig = CardStore.getFilterConfig(cardId);
+            strategyName = CardStore.getCardName(cardId);
+        } else if (btnOrConfig && typeof btnOrConfig === 'object') {
+            filterConfig = btnOrConfig;
+            strategyName = btnOrConfig.strategyName || '';
+        }
+        if (!filterConfig) {
+            throw new Error('No filter config found');
+        }
 
         const typeSelect = document.getElementById('strategy-type');
         const selectedStratType = filterConfig.strategyType || null;

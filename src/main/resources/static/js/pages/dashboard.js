@@ -81,22 +81,14 @@ async function loadOptionsResults() {
 
 /** Polls `/api/status` on page load to restore progress indicators, alerts, or active SSE monitoring. */
 async function checkExecutionStatus() {
-    try {
-        const status = await API.get('/api/status');
-        if (status.alerts && status.alerts.length > 0) {
-            executionStream.showErrorPanel(status.alerts);
-        }
-        if (status.running) {
-            appState.currentExecutionTaskName = status.currentTask || '';
-            setDashboardBusy(true);
-            executionStream.startTimer(status.startTimeMs);
-            executionStream.startPolling(() => {
-                setDashboardBusy(false);
-                loadOptionsResults();
-                showToast('Execution completed!');
-            });
-        }
-    } catch (e) { /* ignore */ }
+    return executionStream.syncActiveExecutionStatus({
+        onRunning: () => setDashboardBusy(true),
+        onComplete: () => {
+            setDashboardBusy(false);
+            loadOptionsResults();
+        },
+        completeToast: 'Execution completed!'
+    });
 }
 
 /** Dispatches `/api/execute` for all checked strategy checkboxes. */

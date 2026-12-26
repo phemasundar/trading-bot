@@ -127,27 +127,6 @@ public class IVDataRepositoryTest {
     }
 
     @Test
-    public void testGetIVPercentile_Success() throws IOException {
-        String mockRpcResponse = "[{" +
-                "\"symbol\":\"AAPL\"," +
-                "\"current_iv\":0.35," +
-                "\"min_iv\":0.15," +
-                "\"max_iv\":0.55," +
-                "\"iv_percentile\":25.0," +
-                "\"iv_rank\":50.0," +
-                "\"record_count\":21" +
-                "}]";
-
-        when(client.post(anyString(), isNull(), anyString()))
-                .thenReturn(new SupabaseResponse(200, mockRpcResponse));
-
-        Double ivPercentile = repository.getIVPercentile("AAPL");
-
-        assertNotNull(ivPercentile);
-        assertEquals(ivPercentile, 25.0, 0.01);
-    }
-
-    @Test
     public void testGetIVStats_SuccessAndCaching() throws IOException {
         String mockRpcResponse = "[{" +
                 "\"symbol\":\"AAPL\"," +

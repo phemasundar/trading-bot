@@ -33,6 +33,7 @@ const {
     deleteCustomResult,
     API,
     appState,
+    CardStore,
     escapeAttr
 } = require('./helpers/test-barrel');
 const executionStream = require('../../main/resources/static/js/core/execution-stream');
@@ -148,9 +149,10 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
             securities: 'AAPL'
         };
 
+        CardStore.setFilterConfig('pcs-1', filterObj);
+        CardStore.setCardName('pcs-1', 'Put Credit Spread');
         const dummyBtn = document.createElement('button');
-        dummyBtn.dataset.filterConfig = escapeAttr(JSON.stringify(filterObj));
-        dummyBtn.dataset.strategyName = 'Put Credit Spread';
+        dummyBtn.dataset.cardId = 'pcs-1';
 
         loadFiltersFromResult(dummyBtn);
         expect(document.getElementById('alias-input').value).toBe('Put Credit Spread');
@@ -221,9 +223,11 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
             strategyType: 'PUT_CREDIT_SPREAD',
             securities: 'MSFT'
         };
+        CardStore.setFilterConfig('card-pcs-test', filterObj);
+        CardStore.setCardName('card-pcs-test', 'Put Credit Spread');
         const dummyBtn = document.createElement('button');
-        dummyBtn.dataset.filterConfig = escapeAttr(JSON.stringify(filterObj));
-        dummyBtn.dataset.strategyName = 'Put Credit Spread';
+        dummyBtn.dataset.cardId = 'card-pcs-test';
+        dummyBtn.dataset.resultId = 'pcs-test';
 
         loadFiltersFromResult(dummyBtn, true);
         expect(document.getElementById('alias-input').value).toBe('Put Credit Spread');
@@ -301,9 +305,10 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
             }
         };
 
+        CardStore.setFilterConfig('pcs-modern', modernResult);
+        CardStore.setCardName('pcs-modern', 'PCS Modern Run');
         const btnA = document.createElement('button');
-        btnA.dataset.filterConfig = escapeAttr(JSON.stringify(modernResult));
-        btnA.dataset.strategyName = 'PCS Modern Run';
+        btnA.dataset.cardId = 'pcs-modern';
 
         loadFiltersFromResult(btnA);
         expect(getConditionsFromContainer('trade-conditions')).toEqual(['DTE >= 20', 'MAX_LOSS <= 800']);

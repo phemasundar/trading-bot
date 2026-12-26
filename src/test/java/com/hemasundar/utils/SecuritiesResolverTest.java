@@ -34,7 +34,7 @@ public class SecuritiesResolverTest {
 
     @BeforeMethod
     public void setUp() {
-        resolver = new SecuritiesResolver();          // no Wikipedia dependency
+        resolver = new SecuritiesResolver(null);          // no Wikipedia dependency
         mockedFilePaths = mockStatic(FilePaths.class);
         mockedJavaUtils = mockStatic(JavaUtils.class);
     }
@@ -141,7 +141,7 @@ public class SecuritiesResolverTest {
         SecuritiesResolver withWiki = new SecuritiesResolver(mockWiki);
 
         List<String> resolved = withWiki.resolveTargetSymbols(
-                "PORTFOLIO, emptygroup, SPY, QQQ, unknownKey, ", " tsla , aapl , ", staticMap, null);
+                "PORTFOLIO, emptygroup, SPY, QQQ, unknownKey, ", " tsla , aapl , ", staticMap);
 
         assertEquals(resolved, List.of("GOOG", "AAPL", "MSFT", "NVDA", "TSLA"));
         verify(mockWiki).fetch("SPY");
@@ -175,7 +175,7 @@ public class SecuritiesResolverTest {
         Map<String, List<String>> staticMap = Map.of("top100", List.of("BRK/B", "BF.B"));
         SecuritiesResolver withWiki = new SecuritiesResolver(mockWiki);
 
-        List<String> resolved = withWiki.resolveTargetSymbols("top100, SPY", " brk/b , bf/b ", staticMap, null);
+        List<String> resolved = withWiki.resolveTargetSymbols("top100, SPY", " brk/b , bf/b ", staticMap);
         assertEquals(resolved, List.of("BRK.B", "BF.B", "AAPL"));
     }
 

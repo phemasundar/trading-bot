@@ -37,7 +37,7 @@ public class StrategiesConfigLoaderTest {
         when(callStrategy.getStrategyType()).thenReturn(StrategyType.CALL_CREDIT_SPREAD);
 
         com.hemasundar.utils.SecuritiesResolver resolver = new com.hemasundar.utils.SecuritiesResolver(wikipediaFetcher);
-        filterChainParser = new TechnicalFilterChainParser(resolver);
+        filterChainParser = new TechnicalFilterChainParser(new IndicatorPeriodValidator(resolver));
         configLoader = new StrategiesConfigLoader(Arrays.asList(putStrategy, callStrategy), wikipediaFetcher, resolver, filterChainParser);
         configLoader.init(); // Initialize strategyMap
     }
@@ -179,7 +179,7 @@ public class StrategiesConfigLoaderTest {
 
         com.hemasundar.utils.SecuritiesResolver fullResolver = new com.hemasundar.utils.SecuritiesResolver(wikipediaFetcher);
         StrategiesConfigLoader fullLoader = new StrategiesConfigLoader(
-                allStrategies, wikipediaFetcher, fullResolver, new TechnicalFilterChainParser(fullResolver));
+                allStrategies, wikipediaFetcher, fullResolver, new TechnicalFilterChainParser(new IndicatorPeriodValidator(fullResolver)));
         fullLoader.init();
 
         Map<String, List<String>> securitiesMap = Map.of(

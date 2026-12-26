@@ -1,11 +1,16 @@
 package com.hemasundar.services;
 
+import com.hemasundar.config.IndicatorPeriodValidator;
+import com.hemasundar.config.StrategiesConfigLoader;
+import com.hemasundar.config.TechnicalFilterChainParser;
 import com.hemasundar.dto.OptionGreekDto;
 import com.hemasundar.dto.StrategyDescriptionDto;
+import com.hemasundar.utils.SecuritiesResolver;
 import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,7 +20,10 @@ public class LearningCenterServiceTest {
 
     @BeforeMethod
     public void setup() {
-        service = new LearningCenterService();
+        SecuritiesResolver resolver = new SecuritiesResolver(null);
+        StrategiesConfigLoader loader = new StrategiesConfigLoader(
+                Collections.emptyList(), null, resolver, new TechnicalFilterChainParser(new IndicatorPeriodValidator(resolver)));
+        service = new LearningCenterService(loader);
     }
 
     @Test
@@ -66,10 +74,8 @@ public class LearningCenterServiceTest {
         Assert.assertEquals(pcs.getBias(), "Bullish");
         Assert.assertEquals(pcs.getGreeks().get("Delta"), "Positive");
 
-        // Also test with .md extension
-        Optional<StrategyDescriptionDto> withExt = service.getStrategyById("put_credit_spread.md");
-        Assert.assertTrue(withExt.isPresent());
-        Assert.assertEquals(withExt.get().getId(), "put_credit_spread");
+        // .md suffix is no longer stripped
+        Assert.assertTrue(service.getStrategyById("put_credit_spread.md").isEmpty());
     }
 
     @Test
@@ -150,14 +156,9 @@ public class LearningCenterServiceTest {
         Assert.assertEquals(deltaOpt.get().getName(), "Delta");
         Assert.assertEquals(deltaOpt.get().getOrder(), "First-Order");
 
-        // Test with .md suffix and greeks/ prefix
-        Optional<OptionGreekDto> withSuffix = service.getGreekById("gamma.md");
-        Assert.assertTrue(withSuffix.isPresent());
-        Assert.assertEquals(withSuffix.get().getId(), "gamma");
-
-        Optional<OptionGreekDto> withPrefix = service.getGreekById("greeks/vanna.md");
-        Assert.assertTrue(withPrefix.isPresent());
-        Assert.assertEquals(withPrefix.get().getId(), "vanna");
+        // .md suffix and greeks/ prefix are no longer stripped
+        Assert.assertTrue(service.getGreekById("gamma.md").isEmpty());
+        Assert.assertTrue(service.getGreekById("greeks/vanna.md").isEmpty());
     }
 
     @Test

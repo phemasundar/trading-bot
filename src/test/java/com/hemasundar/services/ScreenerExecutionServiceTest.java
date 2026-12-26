@@ -76,7 +76,9 @@ public class ScreenerExecutionServiceTest {
                 priceDropScreener,
                 strategiesConfigLoader,
                 schwabApiExecutor,
-                technicalIndicatorPreCalculationService
+                technicalIndicatorPreCalculationService,
+                new com.hemasundar.cache.PriceHistoryCache(),
+                new com.hemasundar.cache.QuotesCache()
         );
 
         when(schwabApiExecutor.executeParallel(anyList(), any(), any())).thenAnswer(inv -> {
@@ -218,7 +220,7 @@ public class ScreenerExecutionServiceTest {
                 .filterChain(TechnicalFilterChain.of(TechnicalIndicators.builder().build(), TechFilterConditions.builder().build()))
                 .build();
 
-        when(executionStateTracker.isCancellationRequested()).thenReturn(false, true);
+        when(executionStateTracker.isStopping()).thenReturn(false, true);
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), anyInt(), any(), any()))
                 .thenReturn(List.of(ScreeningResult.builder().symbol("AAPL").build()));
 
@@ -301,7 +303,7 @@ public class ScreenerExecutionServiceTest {
         verify(executionStateTracker, times(1))
                 .addAlert(eq(ExecutionAlert.Severity.ERROR), anyString(), anyString());
 
-        when(executionStateTracker.isCancellationRequested()).thenReturn(true);
+        when(executionStateTracker.isStopping()).thenReturn(true);
         screenerExecutionService.executeScreeners(Set.of(0), List.of(customDropConfig));
         verify(priceDropScreener, times(1)).screenPriceDrop(anyList(), anyList(), eq(5), any(), any());
     }

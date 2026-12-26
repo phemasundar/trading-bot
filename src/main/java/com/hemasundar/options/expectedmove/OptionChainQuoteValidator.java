@@ -153,20 +153,6 @@ public class OptionChainQuoteValidator {
     }
 
     /**
-     * Validates an individual option contract against two-sided market, penny-tick bid floor,
-     * relative bid-ask spread cap, and intrinsic value parity guardrails.
-     */
-    public boolean isValidContract(
-            OptionData contract,
-            double spotPrice,
-            boolean isCall,
-            double minBid,
-            double maxSpreadPct) {
-
-        return validateContract(contract, spotPrice, isCall, minBid, maxSpreadPct) == null;
-    }
-
-    /**
      * Validates an individual option contract and returns a concise diagnostic description of the
      * failed guardrail (or {@code null} if all checks pass).
      */

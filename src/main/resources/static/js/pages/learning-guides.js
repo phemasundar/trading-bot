@@ -5,7 +5,7 @@
 
 import {
     renderGuideLoadingState, renderGuideErrorState, renderMarkdownIntoElement,
-    fetchFirstAvailableMarkdown, renderMermaidDiagrams
+    fetchMarkdownText, renderMermaidDiagrams
 } from '../components/learning-core.js';
 
 /** Initializes the Volatility Learning Center page. */
@@ -16,8 +16,8 @@ async function initVolatilityPage() {
     try {
         renderGuideLoadingState(contentEl, 'Loading Volatility guide...');
 
-        const markdownText = await fetchFirstAvailableMarkdown(
-            ['/descriptions/Volatility.md'],
+        const markdownText = await fetchMarkdownText(
+            '/descriptions/Volatility.md',
             (status) => `Volatility guide not found (HTTP ${status})`
         );
 
@@ -47,8 +47,8 @@ async function initExpectedMovePage() {
     try {
         renderGuideLoadingState(contentEl, 'Loading Expected Move guide...');
 
-        const markdownText = await fetchFirstAvailableMarkdown(
-            ['/descriptions/expected-move.md'],
+        const markdownText = await fetchMarkdownText(
+            '/descriptions/expected-move.md',
             (status) => `Expected Move guide not found (HTTP ${status})`
         );
 

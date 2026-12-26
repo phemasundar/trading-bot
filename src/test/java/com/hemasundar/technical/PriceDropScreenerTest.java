@@ -42,7 +42,12 @@ public class PriceDropScreenerTest {
             }
             return res;
         });
-        priceDropScreener = new PriceDropScreener(ThinkOrSwimAPIs, schwabApiExecutor);
+        priceDropScreener = new PriceDropScreener(
+                ThinkOrSwimAPIs, schwabApiExecutor,
+                new com.hemasundar.cache.PriceHistoryCache(),
+                new com.hemasundar.cache.QuotesCache(),
+                new com.hemasundar.cache.TechnicalIndicatorCache(),
+                new com.hemasundar.services.FilterLogStore());
         priceDropScreener.getPriceHistoryCache().clear();
     }
 
@@ -63,7 +68,7 @@ public class PriceDropScreenerTest {
         Mockito.when(ThinkOrSwimAPIs.getQuotes(anyList())).thenReturn(quotes);
         
         List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
-                List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null);
+                List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null, null);
         
         assertEquals(results.size(), 1);
         assertEquals(results.get(0).getSymbol(), "AAPL");
@@ -87,7 +92,7 @@ public class PriceDropScreenerTest {
         Mockito.when(ThinkOrSwimAPIs.getQuotes(anyList())).thenReturn(quotes);
         
         List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
-                List.of("MSFT"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null);
+                List.of("MSFT"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null, null);
         
         assertEquals(results.size(), 0);
     }
@@ -108,7 +113,7 @@ public class PriceDropScreenerTest {
         Mockito.when(ThinkOrSwimAPIs.getQuotes(anyList())).thenReturn(quotes);
         
         List<ScreeningResult> results = priceDropScreener.screen52WeekHighDrop(
-                List.of("TSLA"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("15.0").build()), null);
+                List.of("TSLA"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("15.0").build()), null, null);
         
         assertEquals(results.size(), 1);
         assertEquals(results.get(0).getDropPercent(), 20.0, 0.01);
@@ -140,7 +145,7 @@ public class PriceDropScreenerTest {
                 .thenReturn(history);
         
         List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
-                List.of("NVDA"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("5.0").build()), 5, null);
+                List.of("NVDA"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("5.0").build()), 5, null, null);
         
         assertEquals(results.size(), 1);
         assertEquals(results.get(0).getDropPercent(), 10.0, 0.01);
@@ -152,7 +157,7 @@ public class PriceDropScreenerTest {
         Mockito.when(ThinkOrSwimAPIs.getQuotes(anyList())).thenThrow(new RuntimeException("API Down"));
         
         List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
-                List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null);
+                List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("3.0").build()), 0, null, null);
         
         assertEquals(results.size(), 0);
     }
@@ -182,7 +187,7 @@ public class PriceDropScreenerTest {
                 .thenReturn(history);
         
         List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
-                List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("10.0").build()), 21, null);
+                List.of("AAPL"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("10.0").build()), 21, null, null);
         
         assertEquals(results.size(), 1);
         assertEquals(results.get(0).getDropPercent(), 12.0, 0.01);
@@ -214,7 +219,7 @@ public class PriceDropScreenerTest {
                 .thenReturn(history);
         
         List<ScreeningResult> results = priceDropScreener.screenPriceDrop(
-                List.of("MSFT"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("15.0").build()), 63, null);
+                List.of("MSFT"), List.of(MathExpression.builder().leftVariable("DROP_PCT").operator(RelationalOperator.GREATER_THAN_OR_EQUAL).rightVariable("15.0").build()), 63, null, null);
         
         assertEquals(results.size(), 1);
         assertEquals(results.get(0).getDropPercent(), 20.0, 0.01);

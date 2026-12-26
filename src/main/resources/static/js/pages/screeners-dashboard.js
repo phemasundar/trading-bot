@@ -98,22 +98,14 @@ async function loadScreenerResults() {
  * @returns {Promise<void>}
  */
 async function checkScreenerExecutionStatus() {
-    try {
-        const status = await API.get('/api/status');
-        if (status.alerts && status.alerts.length > 0) {
-            executionStream.showErrorPanel(status.alerts);
-        }
-        if (status.running) {
-            appState.currentExecutionTaskName = status.currentTask || '';
-            setDashboardBusy(true);
-            executionStream.startTimer(status.startTimeMs);
-            executionStream.startPolling(() => {
-                setDashboardBusy(false);
-                loadScreenerResults();
-                showToast('Execution completed!');
-            });
-        }
-    } catch (e) { /* ignore */ }
+    return executionStream.syncActiveExecutionStatus({
+        onRunning: () => setDashboardBusy(true),
+        onComplete: () => {
+            setDashboardBusy(false);
+            loadScreenerResults();
+        },
+        completeToast: 'Execution completed!'
+    });
 }
 
 /**

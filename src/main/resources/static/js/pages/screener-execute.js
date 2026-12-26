@@ -3,7 +3,7 @@
  * Coordinates screener execution submission, custom result cards, batch runs, and live status polling.
  */
 
-import { registerActions, showToast, autoAdjustSelectWidth } from '../core/dom-actions.js';
+import { registerActions, showToast, initConditionSelectAutoResize } from '../core/dom-actions.js';
 import { initAuth, API } from '../core/auth-api.js';
 import * as executionStream from '../core/execution-stream.js';
 import { appState } from '../core/state.js';
@@ -12,10 +12,7 @@ import { loadCustomCardsList, reexecuteSingleCustomCard, executeAllCustomCards }
 import { getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from '../components/tech-filters-form.js';
 import { buildScreenerCard } from '../components/screener-table.js';
 import {
-    SCREENER_TYPE_META,
     onScreenerTypeChange,
-    renderScreenerTemplates,
-    loadScreenerTemplateParams,
     loadScreenerFiltersFromResult
 } from '../components/screener-form-hydrator.js';
 import '../components/trade-details-modal.js';
@@ -38,18 +35,7 @@ async function initExecuteScreenerPage() {
         onScreenerTypeChange();
     }
 
-    document.querySelectorAll('.condition-row .form-select').forEach(sel => {
-        autoAdjustSelectWidth(sel);
-        sel.addEventListener('change', () => {
-            autoAdjustSelectWidth(sel);
-        });
-    });
-
-    window.addEventListener('resize', () => {
-        document.querySelectorAll('.condition-row .form-select').forEach(sel => {
-            autoAdjustSelectWidth(sel);
-        });
-    });
+    initConditionSelectAutoResize();
 }
 
 /** Re-executes a saved custom screener card in place using its stored parameters. */
@@ -188,33 +174,29 @@ function reexecuteAllCustomScreeners() {
 
 /** Checks `/api/status` on page load and attaches polling when a custom screener run is active. */
 async function checkCustomScreenerExecutionStatus() {
-    try {
-        const status = await API.get('/api/status');
-        if (status.alerts && status.alerts.length > 0) executionStream.showErrorPanel(status.alerts);
-        if (status.running) {
-            appState.currentExecutionTaskName = status.currentTask || '';
+    const execAllBtn = document.getElementById('execute-all-screener-btn');
+    const btnSel = 'button[data-action="reexecute-custom-screener"]';
+
+    return executionStream.syncActiveExecutionStatus({
+        onRunning: () => {
             setCustomScreenerBusy(true);
-            const execAllBtn = document.getElementById('execute-all-screener-btn');
             if (execAllBtn) {
                 execAllBtn.disabled = true;
                 execAllBtn.innerHTML = '⏳ Executing...';
             }
-            const btnSel = 'button[data-action="reexecute-custom-screener"]';
             document.querySelectorAll(btnSel).forEach(b => b.disabled = true);
-            executionStream.startTimer(status.startTimeMs);
-            executionStream.startPolling(() => {
-                setCustomScreenerBusy(false);
-                executionStream.stopTimer();
-                if (execAllBtn) {
-                    execAllBtn.disabled = false;
-                    execAllBtn.innerHTML = '▶ Execute All';
-                }
-                document.querySelectorAll(btnSel).forEach(b => b.disabled = false);
-                loadCustomScreenerResults();
-                showToast('Screener execution completed!');
-            });
-        }
-    } catch (e) { /* ignore */ }
+        },
+        onComplete: () => {
+            setCustomScreenerBusy(false);
+            if (execAllBtn) {
+                execAllBtn.disabled = false;
+                execAllBtn.innerHTML = '▶ Execute All';
+            }
+            document.querySelectorAll(btnSel).forEach(b => b.disabled = false);
+            loadCustomScreenerResults();
+        },
+        completeToast: 'Screener execution completed!'
+    });
 }
 
 /** Toggles the visibility of `#screener-custom-progress`. */
@@ -232,12 +214,7 @@ registerActions({
 });
 
 export {
-    SCREENER_TYPE_META,
     initExecuteScreenerPage,
-    onScreenerTypeChange,
-    renderScreenerTemplates,
-    loadScreenerTemplateParams,
-    loadScreenerFiltersFromResult,
     reexecuteCustomScreener,
     reexecuteAllCustomScreeners,
     getCustomScreenerPayload,

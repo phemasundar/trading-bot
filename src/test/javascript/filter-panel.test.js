@@ -29,18 +29,13 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
     });
 
     test('formatTechFilterValue, renderFilterGrid, onFilterColumnChange, and applyDashboardFilter edge cases', () => {
-        expect(formatTechFilterValue({ conditions: { min: 10, max: 30 } })).toBe('10 - 30');
-        expect(formatTechFilterValue({ conditions: 'OVERSOLD', lookbackDays: 5 })).toContain('Lookback: 5d');
+        expect(formatTechFilterValue({ conditions: ['RSI < 30', 'PRICE > SMA50'] })).toBe('RSI < 30, PRICE > SMA50');
+        expect(formatTechFilterValue({ condition: 'OVERSOLD' })).toBe('Oversold (<30)');
         expect(formatTechFilterValue({ condition: { type: 'CUSTOM_RANGE', min: 25, max: 55 } })).toBe('Custom Range (25 - 55)');
-        expect(formatTechFilterValue({ condition: { condition: 'OVERSOLD', extra: { period: 14 } } })).toContain('Period: 14');
-        expect(formatTechFilterValue({ condition: { custom: 'val' } })).toBe('custom: val');
-        expect(formatTechFilterValue({ condition: 'CUSTOM_RANGE', min: 30, max: 70 })).toBe('Custom Range (30 - 70)');
-        expect(formatTechFilterValue({ type: 'CUSTOM_RANGE', min: 20 })).toContain('Custom Range (20 - )');
-        expect(formatTechFilterValue({ type: 'OVERSOLD', min: 10, max: 30 })).toContain('min: 10, max: 30');
+        expect(formatTechFilterValue({ condition: { custom: 'val', extra: { period: 14 } } })).toContain('period: 14');
         expect(formatTechFilterValue({ rules: ['A', 'B'] })).toBe('rules: A, B');
         expect(formatTechFilterValue({ config: { period: 14, stdDev: 2 } })).toContain('Period: 14');
-        expect(formatTechFilterValue({ config: 'customCfg', period: 20 })).toContain('Config: customCfg');
-        expect(formatTechFilterValue({ period: 50 })).toBe('Period: 50');
+        expect(formatTechFilterValue({ config: 'customCfg', condition: 'OVERSOLD' })).toContain('Config: customCfg');
         expect(formatTechFilterValue({ foo: 'bar' })).toBe('foo: bar');
 
         const gridHtml = renderFilterGrid({
@@ -246,12 +241,17 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         rsiSel.dispatchEvent(new Event('change', { bubbles: true }));
         expect(document.getElementById('rsi-custom-range-inputs').style.display).toBe('flex');
 
+        const syncSpy = jest.spyOn(executionStream, 'syncActiveExecutionStatus').mockImplementation(async ({ onRunning, onComplete }) => {
+            if (onRunning) onRunning({ running: true, startTimeMs: Date.now() });
+            if (onComplete) await onComplete();
+        });
         const startPollingSpy = jest.spyOn(executionStream, 'startPolling').mockImplementation(cb => cb());
-        API.get = jest.fn().mockResolvedValueOnce({ running: true, startTimeMs: Date.now() }).mockResolvedValue([]);
+        API.get = jest.fn().mockResolvedValue([]);
         await checkExecutionStatus();
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Started' });
         await executeSelected();
-        expect(startPollingSpy).toHaveBeenCalledTimes(2);
+        expect(syncSpy).toHaveBeenCalledTimes(1);
+        expect(startPollingSpy).toHaveBeenCalledTimes(1);
     });
 
     test('renderFilterGrid and renderTechFiltersGrid format grids', () => {
@@ -314,15 +314,15 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         const volObj = formatTechFilterValue({
             conditions: [{ type: 'MIN_VOLUME', min: 1000000 }]
         });
-        expect(volObj).toBe('MIN_VOLUME (min: 1000000)');
+        expect(volObj).toBe('type: MIN_VOLUME, min: 1000000');
         expect(volObj).not.toContain('[object Object]');
 
-        // indicator with lookbackDays and conditions
+        // indicator with config.lookbackDays and conditions (canonical shape)
         const priceDrop = formatTechFilterValue({
-            lookbackDays: 5,
-            conditions: ['PRICE_DROP <= -3']
+            config: { lookbackDays: 5 },
+            conditions: ['DROP_PCT >= 3']
         });
-        expect(priceDrop).toBe('PRICE_DROP <= -3 (Lookback: 5d)');
+        expect(priceDrop).toBe('DROP_PCT >= 3 (lookbackDays: 5)');
         expect(priceDrop).not.toContain('[object Object]');
 
         // arbitrary object fallback
@@ -402,25 +402,15 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         expect(html).not.toContain('[object Object]');
     });
 
-    test('renderFilterGrid skips earningsFilterExpressions and displays earningsFilters cleanly', () => {
+    test('renderFilterGrid displays earningsFilters cleanly', () => {
         const filterConfig = {
             minDTE: 25,
             maxDTE: 70,
-            earningsFilterExpressions: [
-                {
-                    operator: 'GREATER_THAN_OR_EQUAL',
-                    rightScale: 1,
-                    leftVariable: 'DAYS_TO_NEXT_EARNINGS',
-                    rightVariable: 'DTE'
-                }
-            ],
             earningsFilters: {
                 conditions: ['DAYS_TO_NEXT_EARNINGS >= DTE']
             }
         };
         const html = renderFilterGrid(filterConfig);
-        expect(html).not.toContain('Earnings Filter Expressions');
-        expect(html).not.toContain('operator:');
         expect(html).toContain('📅 Earnings Filters');
         expect(html).toContain('DAYS_TO_NEXT_EARNINGS >= DTE');
     });

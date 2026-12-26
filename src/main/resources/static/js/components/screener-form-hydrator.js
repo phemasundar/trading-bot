@@ -3,9 +3,8 @@
  * Manages screener type presets, template accordion rendering, and form hydration from saved results.
  */
 
-import { decodeAttr } from '../core/formatters.js';
 import { showToast, autoAdjustSelectWidth } from '../core/dom-actions.js';
-import { appState } from '../core/state.js';
+import { appState, CardStore } from '../core/state.js';
 import { renderFilterHelpBtn, renderDocInfoBtn } from './modals-help.js';
 import { MA_VARIABLES, PRICE_DROP_VARIABLES } from './filter-schemas.js';
 import { renderTechFiltersGrid } from './filter-panel.js';
@@ -152,9 +151,9 @@ function loadScreenerTemplateParams(screener) {
 }
 
 /**
- * Populates Custom Screener form fields from a saved result card button or `filterConfig` object.
+ * Populates Custom Screener form fields from a saved result card button (via `CardStore`) or `filterConfig` object.
  *
- * @param {HTMLElement|Object} btnOrParams - Card button carrying `dataset.filterConfig` or parsed params object
+ * @param {HTMLElement|Object} btnOrParams - Card button carrying `dataset.cardId`/`dataset.resultId` or parsed params object
  * @param {boolean} [isReexecute=false] - True when preparing in-place re-execution
  */
 function loadScreenerFiltersFromResult(btnOrParams, isReexecute = false) {
@@ -163,14 +162,9 @@ function loadScreenerFiltersFromResult(btnOrParams, isReexecute = false) {
     const reexecute = isReexecute === true;
 
     if (btnOrParams && (btnOrParams.dataset || btnOrParams.nodeType)) {
-        const btn = btnOrParams;
-        const rawParams = decodeAttr(btn.dataset.filterConfig || '');
-        screenerName = decodeAttr(btn.dataset.screenerName || btn.dataset.strategyName || '');
-        try {
-            params = typeof rawParams === 'string' ? JSON.parse(rawParams) : rawParams;
-        } catch (e) {
-            params = null;
-        }
+        const cardId = btnOrParams.dataset.cardId || String(btnOrParams.dataset.resultId || '');
+        params = CardStore.getFilterConfig(cardId);
+        screenerName = CardStore.getCardName(cardId);
     } else if (btnOrParams && typeof btnOrParams === 'object') {
         params = btnOrParams;
     }

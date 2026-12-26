@@ -383,7 +383,7 @@ describe('Auth & REST API Client Tests', () => {
             const {
                 showErrorPanel,
                 dismissSingleAlert,
-                dismissAllAlerts,
+                dismissErrorPanel,
                 openEventStream,
                 startPolling,
                 stopPolling,
@@ -398,7 +398,7 @@ describe('Auth & REST API Client Tests', () => {
             const btns = document.querySelectorAll('.error-item-dismiss');
             dismissSingleAlert(btns[0]);
             expect(document.querySelector('.error-panel-count').textContent).toContain('1 warning');
-            dismissAllAlerts();
+            dismissErrorPanel();
             expect(document.getElementById('error-panel')).toBeNull();
 
             // openEventStream unsupported environment invokes fallback

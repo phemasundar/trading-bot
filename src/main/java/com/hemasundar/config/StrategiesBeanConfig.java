@@ -49,11 +49,6 @@ public class StrategiesBeanConfig {
         this.filterLogStore = filterLogStore != null ? filterLogStore : new FilterLogStore();
     }
 
-    /** No-arg constructor creating standalone cache and log-store instances (non-Spring usage). */
-    public StrategiesBeanConfig() {
-        this(new QuotesCache(), new TechnicalIndicatorCache(), new FilterLogStore());
-    }
-
     /**
      * Injects the shared quotes cache, indicator cache and filter log store into a strategy.
      *

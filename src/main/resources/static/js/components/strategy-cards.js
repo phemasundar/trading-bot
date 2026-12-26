@@ -31,14 +31,16 @@ function buildResultCard(result, badgeText = 'Standard') {
     const cfg = (result.filterConfig && typeof result.filterConfig === 'object') ? result.filterConfig : null;
     const strategyType = result.strategyType || (cfg && cfg.strategyType) || null;
     CardStore.setStrategyType(cardId, strategyType);
+    if (cfg) CardStore.setFilterConfig(cardId, cfg);
+    CardStore.setCardName(cardId, result.strategyName || '');
 
     const arrow = `<span class="card-arrow" id="arrow-${cardId}">▶</span>`;
     const filterId = `filters-${cardId}`;
 
     const isExecutePage = !!document.getElementById('strategy-type');
 
-    const hasLoadBtn = isExecutePage && !!result.filterConfig;
-    const hasExecuteBtn = isExecutePage && badgeText === 'Custom' && !!result.filterConfig && !!result.strategyId && !isNaN(result.strategyId);
+    const hasLoadBtn = isExecutePage && !!cfg;
+    const hasExecuteBtn = isExecutePage && badgeText === 'Custom' && !!cfg && !!result.strategyId && !isNaN(result.strategyId);
     const hasDeleteBtn = isExecutePage && badgeText === 'Custom' && !!result.strategyId && !isNaN(result.strategyId);
 
     const actionButtons = renderCardActionButtons({
@@ -49,9 +51,8 @@ function buildResultCard(result, badgeText = 'Standard') {
         hasDelete: hasDeleteBtn,
         deleteAction: 'confirm-delete-custom-result',
         dataAttrs: {
-            'data-result-id': result.strategyId,
-            'data-filter-config': cfg ? JSON.stringify(cfg) : '',
-            'data-strategy-name': result.strategyName || ''
+            'data-card-id': cardId,
+            'data-result-id': result.strategyId || ''
         }
     });
     const loadFiltersBtn = actionButtons.loadBtn;

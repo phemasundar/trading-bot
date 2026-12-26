@@ -8,7 +8,7 @@ import { registerActions } from '../core/dom-actions.js';
 import { appState } from '../core/state.js';
 import {
     fetchLearningCatalog, updateActiveChipState, renderFilteredCatalogGrid,
-    renderGuideLoadingState, renderGuideErrorState, renderMarkdownIntoElement, fetchFirstAvailableMarkdown
+    renderGuideLoadingState, renderGuideErrorState, renderMarkdownIntoElement, fetchMarkdownText
 } from '../components/learning-core.js';
 
 let _learningGreeks = [];
@@ -202,8 +202,8 @@ async function initGreekDetailPage() {
     try {
         renderGuideLoadingState(contentEl, 'Loading Greek guide...');
 
-        const markdownText = await fetchFirstAvailableMarkdown(
-            [`/descriptions/greeks/${filename}`],
+        const markdownText = await fetchMarkdownText(
+            `/descriptions/greeks/${filename}`,
             (status) => `Option Greek guide "${filename}" not found (HTTP ${status})`
         );
 

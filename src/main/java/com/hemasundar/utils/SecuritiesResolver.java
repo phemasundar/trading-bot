@@ -38,13 +38,6 @@ public class SecuritiesResolver {
     private final WikipediaSecuritiesFetcher wikipediaFetcher;
 
     /**
-     * Creates a resolver without dynamic Wikipedia fetching (static YAML loading only).
-     */
-    public SecuritiesResolver() {
-        this(null);
-    }
-
-    /**
      * Creates a resolver backed by {@link WikipediaSecuritiesFetcher} for dynamic index
      * keys ({@code SPY}, {@code QQQ}) when resolving target symbol universes.
      *
@@ -69,26 +62,23 @@ public class SecuritiesResolver {
         Map<String, List<String>> securitiesMap = StringUtils.isNotBlank(securitiesFile)
                 ? loadSecuritiesMaps()
                 : Collections.emptyMap();
-        return resolveTargetSymbols(securitiesFile, inlineSecurities, securitiesMap, null);
+        return resolveTargetSymbols(securitiesFile, inlineSecurities, securitiesMap);
     }
 
     /**
      * Resolves a combined, deduplicated list of target stock symbols using a pre-loaded
-     * securities map and optional fallback {@link WikipediaSecuritiesFetcher}.
+     * securities map and this resolver's {@link WikipediaSecuritiesFetcher}.
      *
-     * @param securitiesFile          comma-separated file keys or dynamic index keys
-     * @param inlineSecurities        comma-separated inline ticker symbols
-     * @param securitiesMap           pre-loaded static securities map
-     * @param fallbackFetcher         optional Wikipedia fetcher fallback when not Spring-injected
+     * @param securitiesFile   comma-separated file keys or dynamic index keys
+     * @param inlineSecurities comma-separated inline ticker symbols
+     * @param securitiesMap    pre-loaded static securities map
      * @return ordered list of unique target ticker symbols
      */
     public List<String> resolveTargetSymbols(
             String securitiesFile,
             String inlineSecurities,
-            Map<String, List<String>> securitiesMap,
-            WikipediaSecuritiesFetcher fallbackFetcher) {
-        WikipediaSecuritiesFetcher fetcher = wikipediaFetcher != null ? wikipediaFetcher : fallbackFetcher;
-        return resolveSymbols(securitiesFile, inlineSecurities, securitiesMap, fetcher);
+            Map<String, List<String>> securitiesMap) {
+        return resolveSymbols(securitiesFile, inlineSecurities, securitiesMap, wikipediaFetcher);
     }
 
     /**

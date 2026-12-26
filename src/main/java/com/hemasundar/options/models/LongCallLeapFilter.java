@@ -1,6 +1,5 @@
 package com.hemasundar.options.models;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -19,7 +18,6 @@ import lombok.experimental.SuperBuilder;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LongCallLeapFilter extends OptionsStrategyFilter {
 
-    @JsonAlias("longLeg")
     private LegFilter longCall;
 
     /**
