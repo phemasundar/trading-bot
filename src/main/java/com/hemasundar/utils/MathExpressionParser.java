@@ -143,6 +143,7 @@ public final class MathExpressionParser {
         return expressions;
     }
 
+    /** Returns true if the value is an identifier (letters, digits, underscore, dots) or a plain decimal number. */
     private static boolean isVariableOrNumber(String value) {
         if (StringUtils.isBlank(value)) {
             return false;

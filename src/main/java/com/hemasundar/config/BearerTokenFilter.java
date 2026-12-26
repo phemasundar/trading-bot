@@ -66,6 +66,14 @@ public class BearerTokenFilter implements Filter {
             "/api/cancel", "/api/clear-errors", "/api/filter-logs/clear"
     );
 
+    /**
+     * Creates the filter, deriving production mode from the active Spring profiles.
+     *
+     * @param env                Spring environment used to detect the {@code production} profile
+     * @param supabaseConfig     Supabase settings (JWKS URL source)
+     * @param securityConfig     allowed and read-only email configuration
+     * @param rolesConfigLoader  per-role viewable screen configuration
+     */
     public BearerTokenFilter(Environment env, SupabaseConfig supabaseConfig, 
                              SecurityConfig securityConfig, RolesConfigLoader rolesConfigLoader) {
         this.isProduction = Arrays.asList(env.getActiveProfiles()).contains("production");
@@ -79,6 +87,10 @@ public class BearerTokenFilter implements Filter {
         this.jwkProvider = jwkProvider;
     }
 
+    /**
+     * Builds a cached, rate-limited JWKS provider from the configured Supabase URL at startup.
+     * Does nothing when the URL is blank; initialization errors are logged and leave JWT verification failing.
+     */
     @PostConstruct
     public void initJwkProvider() {
         String supabaseUrl = supabaseConfig.getUrl();
@@ -265,6 +277,14 @@ public class BearerTokenFilter implements Filter {
         return "POST".equalsIgnoreCase(method) && WRITE_PATHS.contains(request.getRequestURI());
     }
 
+    /**
+     * Writes a JSON error body ({@code {"error": message}}) with the given HTTP status.
+     *
+     * @param response the servlet response
+     * @param status   HTTP status code
+     * @param message  error text (not JSON-escaped)
+     * @throws IOException if writing the response fails
+     */
     private void sendError(HttpServletResponse response, int status, String message)
             throws IOException {
         response.setStatus(status);

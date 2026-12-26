@@ -179,6 +179,9 @@ public class SecuritiesFilterConfig {
                 .build();
     }
 
+    /**
+     * Per-indicator filter settings (RSI, Bollinger, moving averages, EMAs, volume, volatility, highs) loaded from {@code securities-filters.yml}.
+     */
     @Data
     @Builder
     @NoArgsConstructor
@@ -199,6 +202,9 @@ public class SecuritiesFilterConfig {
         private HighsConfig highs;
     }
 
+    /**
+     * RSI indicator settings: enabled flag, default period, extra whitelisted periods and oversold/overbought thresholds.
+     */
     @Data
     @Builder
     @NoArgsConstructor
@@ -211,6 +217,11 @@ public class SecuritiesFilterConfig {
         private double oversold;
         private double overbought;
 
+        /**
+         * Returns the distinct whitelisted RSI periods: the default {@code period} (if positive) followed by {@code periods}.
+         *
+         * @return ordered, de-duplicated list of allowed periods (never {@code null})
+         */
         public List<Integer> getAllowedPeriods() {
             Set<Integer> set = new LinkedHashSet<>();
             if (period > 0) set.add(period);
@@ -219,6 +230,9 @@ public class SecuritiesFilterConfig {
         }
     }
 
+    /**
+     * Bollinger Bands settings: enabled flag, default period, extra whitelisted periods and standard-deviation multiplier.
+     */
     @Data
     @Builder
     @NoArgsConstructor
@@ -230,6 +244,11 @@ public class SecuritiesFilterConfig {
         private List<Integer> periods;
         private double stdDev;
 
+        /**
+         * Returns the distinct whitelisted Bollinger periods: the default {@code period} (if positive) followed by {@code periods}.
+         *
+         * @return ordered, de-duplicated list of allowed periods (never {@code null})
+         */
         public List<Integer> getAllowedPeriods() {
             Set<Integer> set = new LinkedHashSet<>();
             if (period > 0) set.add(period);
@@ -238,6 +257,9 @@ public class SecuritiesFilterConfig {
         }
     }
 
+    /**
+     * Rolling-high settings: enabled flag and whitelisted look-back periods (e.g. 5/20/252 days).
+     */
     @Data
     @Builder
     @NoArgsConstructor
@@ -248,6 +270,7 @@ public class SecuritiesFilterConfig {
         private List<Integer> periods;
     }
 
+    /** Simple moving average settings: enabled flag and whitelisted SMA periods. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -258,6 +281,7 @@ public class SecuritiesFilterConfig {
         private List<Integer> periods;
     }
 
+    /** Exponential moving average settings: enabled flag and whitelisted EMA periods. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -268,6 +292,7 @@ public class SecuritiesFilterConfig {
         private List<Integer> periods;
     }
 
+    /** Volume indicator settings: enabled flag and whitelisted volume SMA periods. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -280,6 +305,9 @@ public class SecuritiesFilterConfig {
         private List<Integer> smaPeriods;
     }
 
+    /**
+     * Volatility indicator settings: enabled flag plus default and extra whitelisted ATR and historical-volatility (HV) periods.
+     */
     @Data
     @Builder
     @NoArgsConstructor
@@ -300,6 +328,11 @@ public class SecuritiesFilterConfig {
         @JsonProperty("hv_periods")
         private List<Integer> hvPeriods;
 
+        /**
+         * Returns the distinct whitelisted ATR periods: {@code atrPeriod} (if positive) followed by {@code atrPeriods}.
+         *
+         * @return ordered, de-duplicated list of allowed ATR periods (never {@code null})
+         */
         public List<Integer> getAllowedAtrPeriods() {
             Set<Integer> set = new LinkedHashSet<>();
             if (atrPeriod > 0) set.add(atrPeriod);
@@ -307,6 +340,11 @@ public class SecuritiesFilterConfig {
             return new ArrayList<>(set);
         }
 
+        /**
+         * Returns the distinct whitelisted historical-volatility periods: {@code hvPeriod} (if positive) followed by {@code hvPeriods}.
+         *
+         * @return ordered, de-duplicated list of allowed HV periods (never {@code null})
+         */
         public List<Integer> getAllowedHvPeriods() {
             Set<Integer> set = new LinkedHashSet<>();
             if (hvPeriod > 0) set.add(hvPeriod);

@@ -207,6 +207,9 @@ public class EarningsRepository {
         hydratedAt = null;
     }
 
+    /**
+     * Lazily hydrates the in-memory cache from Supabase when it is stale (older than the hydration TTL); double-checked under a lock. No-op if Supabase is not configured.
+     */
     private void ensureHydrated() {
         if (client == null || !client.isConfigured()) {
             return;
@@ -223,6 +226,9 @@ public class EarningsRepository {
         }
     }
 
+    /**
+     * Loads all cached earnings via the get-all-earnings RPC into the Caffeine cache, normalizing timestamps to Chicago time and mapping {@code GOOGL} to {@code GOOG}. Failures are logged and leave the cache unchanged.
+     */
     private void hydrateFromSupabase() {
         try {
             SupabaseResponse response = client.post(GET_ALL_EARNINGS_RPC_PATH, null, "{}");
@@ -286,6 +292,14 @@ public class EarningsRepository {
         }
     }
 
+    /**
+     * Persists a symbol's earnings events through the upsert RPC, retrying up to 3 times on non-success status or exceptions.
+     *
+     * @param symbol       ticker symbol
+     * @param fromDate     start date of the fetched window
+     * @param fetchedAtIso fetch timestamp in ISO format
+     * @param events       earnings events to store
+     */
     private void upsertSymbolToSupabase(
             String symbol, LocalDate fromDate, String fetchedAtIso, List<EarningCalendar> events) {
         try {
@@ -330,6 +344,11 @@ public class EarningsRepository {
         }
     }
 
+    /**
+     * Merges two earnings events field by field, preferring non-null/non-blank values from {@code preferred}.
+     *
+     * @return merged event, or whichever argument is non-null if the other is {@code null}
+     */
     private static EarningCalendar mergeEvents(EarningCalendar preferred, EarningCalendar fallback) {
         if (preferred == null) return fallback;
         if (fallback == null) return preferred;
@@ -346,6 +365,9 @@ public class EarningsRepository {
         return merged;
     }
 
+    /**
+     * Converts an offset timestamp to an ISO string in the Chicago time zone; returns the input unchanged if blank or unparseable.
+     */
     private static String normalizeToChicagoIso(String rawTimestamp) {
         if (StringUtils.isBlank(rawTimestamp)) {
             return rawTimestamp;

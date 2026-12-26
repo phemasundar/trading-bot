@@ -144,6 +144,7 @@ public class OptionChainResponse {
         removeInvalidFromMap(putExpDateMap);
     }
 
+    /** Removes, in place, options whose absolute delta exceeds 10 (Schwab's sentinel for invalid/uncomputed greeks). */
     private void removeInvalidFromMap(Map<ExpirationDateKey, Map<String, List<OptionData>>> dateMap) {
         if (dateMap == null)
             return;
@@ -170,6 +171,7 @@ public class OptionChainResponse {
         return hasOptionsInMap(callExpDateMap) || hasOptionsInMap(putExpDateMap);
     }
 
+    /** Returns true if any expiration in the given map contains at least one strike; null-safe. */
     private boolean hasOptionsInMap(Map<ExpirationDateKey, Map<String, List<OptionData>>> dateMap) {
         if (dateMap == null || dateMap.isEmpty()) {
             return false;
@@ -215,6 +217,9 @@ public class OptionChainResponse {
         return expiryDates;
     }
 
+    /**
+     * Map key for an option expiration, serialized as {@code "yyyy-MM-dd:daysToExpiry"}.
+     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -223,6 +228,12 @@ public class OptionChainResponse {
         private int daysToExpiry;
 
         // Constructor for Jackson Key Deserialization
+        /**
+         * Jackson key-deserialization constructor parsing {@code "date:dte"}; a source without a colon
+         * is treated as a date with 0 days to expiry.
+         *
+         * @param source serialized key, possibly null
+         */
         public ExpirationDateKey(String source) {
             if (source != null && source.contains(":")) {
                 String[] parts = source.split(":");
@@ -307,12 +318,14 @@ public class OptionChainResponse {
         @JsonIgnore public boolean mini;
         @JsonIgnore public boolean nonStandard;
 
+        /** Returns the option's absolute delta. */
         @JsonIgnore
         public double getAbsDelta() {
             return Math.abs(this.getDelta());
         }
     }
 
+    /** Deliverable component (underlying symbol, units, currency) of an option contract. */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

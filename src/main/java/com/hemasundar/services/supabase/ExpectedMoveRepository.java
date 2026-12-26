@@ -221,6 +221,13 @@ public class ExpectedMoveRepository {
         return result;
     }
 
+    /**
+     * Maps a Supabase {@code latest_expected_moves} JSON row into an {@link ExpectedMoveSnapshotDto}.
+     *
+     * @param mapper Jackson mapper used to deserialize the nested {@code expirations} array
+     * @param node   JSON row returned by PostgREST
+     * @return populated snapshot DTO, or {@code null} if {@code node} is {@code null}
+     */
     private ExpectedMoveSnapshotDto mapJsonToSnapshot(ObjectMapper mapper, JsonNode node) {
         if (node == null || node.isNull()) {
             return null;
@@ -243,6 +250,14 @@ public class ExpectedMoveRepository {
                 .build();
     }
 
+    /**
+     * Writes a finite numeric value to {@code node} under {@code field}, or JSON {@code null}
+     * when {@code value} is {@code null}, {@code NaN}, or infinite.
+     *
+     * @param node  target JSON object
+     * @param field property name to set
+     * @param value numeric value to serialize (nullable)
+     */
     private void putNullableDouble(ObjectNode node, String field, Double value) {
         if (value != null && !Double.isNaN(value) && !Double.isInfinite(value)) {
             node.put(field, value);

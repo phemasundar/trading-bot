@@ -1,5 +1,5 @@
 /**
- * Trading Bot — Securities Analysis Page Script
+ * @fileoverview Trading Bot — Securities Analysis Page Script.
  * Fetches discovered securities groups, loads precalculated indicators from Supabase,
  * and renders modern interactive cards with dynamic indicator tracking.
  */
@@ -16,6 +16,11 @@ const indicatorsCache = new Map();
 const loadedGroups = new Set();
 let globalSearchQuery = '';
 
+/**
+ * Initializes the Securities page by loading filter metadata and discovered groups in parallel.
+ *
+ * @returns {Promise<void>}
+ */
 async function initSecuritiesPage() {
     await Promise.all([
         loadFilterConfig(),
@@ -36,6 +41,11 @@ async function loadFilterConfig() {
     }
 }
 
+/**
+ * Populates the indicator summary chips from the loaded filter configuration.
+ *
+ * @param {object} cfg - Payload returned by `/api/securities/filter-config`.
+ */
 function renderFilterSummary(cfg) {
     const f = cfg?.filters || {};
     const rsi = f.rsi;
@@ -65,6 +75,7 @@ function renderFilterSummary(cfg) {
     }
 }
 
+/** Populates indicator summary chips with default values when config loading fails. */
 function renderFilterSummaryFallback() {
     setChipText('chip-rsi', 'RSI: 14 (<30 / >70)');
     setChipText('chip-bb', 'BB: 20, 2.0σ');
@@ -74,6 +85,12 @@ function renderFilterSummaryFallback() {
     setChipText('chip-vola', 'ATR: 14 / HV: 20');
 }
 
+/**
+ * Sets the text content of a summary chip element if present.
+ *
+ * @param {string} id - DOM element id of the chip.
+ * @param {string} text - Label text to display.
+ */
 function setChipText(id, text) {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
@@ -284,6 +301,7 @@ function handleGlobalSearch(query) {
     });
 }
 
+/** Clears the global symbol search input and resets card filtering. */
 function clearSearch() {
     const input = document.getElementById('securities-global-search');
     if (input) input.value = '';

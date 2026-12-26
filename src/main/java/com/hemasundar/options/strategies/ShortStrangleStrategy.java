@@ -24,6 +24,14 @@ import java.util.Optional;
  */
 public class ShortStrangleStrategy extends AbstractTradingStrategy {
 
+    /**
+     * Creates a Short Strangle strategy.
+     *
+     * @param strategyType       strategy type this instance executes
+     * @param finnHubAPIs        earnings/fundamentals API client
+     * @param thinkOrSwimAPIs    Schwab market data API client
+     * @param ivDataRepository   optional IV history repository used for IV-based expressions
+     */
     public ShortStrangleStrategy(StrategyType strategyType,
                                  FinnHubAPIs finnHubAPIs,
                                  ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -99,6 +107,12 @@ public class ShortStrangleStrategy extends AbstractTradingStrategy {
         return applyTradeMathFilterExpressions(tradePipeline, filter, chain, expiryDate).run(mapped);
     }
 
+    /**
+     * Maps a surviving strangle candidate to a {@link ShortStrangle} trade setup with its computed economics.
+     *
+     * @param c the filtered candidate
+     * @return the populated trade setup
+     */
     private TradeSetup buildTradeSetup(ShortStrangleCandidate c) {
         return ShortStrangle.builder()
                 .shortPut(c.shortPut())
@@ -114,35 +128,49 @@ public class ShortStrangleStrategy extends AbstractTradingStrategy {
                 .build();
     }
 
+    /**
+     * A short put / short call pair with the underlying price, exposing the combined trade economics.
+     *
+     * @param shortPut     the sold OTM put
+     * @param shortCall    the sold OTM call
+     * @param currentPrice underlying price at evaluation time
+     */
     private record ShortStrangleCandidate(OptionData shortPut, OptionData shortCall, double currentPrice) {
 
+        /** Total premium collected (put bid + call bid) in dollars per contract pair. */
         double netCredit() {
             return (shortPut.getBid() + shortCall.getBid()) * 100;
         }
 
+        /** Notional exposure of the higher short strike minus net credit, floored at zero. */
         double maxLoss() {
             double notional = Math.max(shortPut.getStrikePrice(), shortCall.getStrikePrice()) * 100;
             return Math.max(notional - netCredit(), 0);
         }
 
+        /** Net credit as a percentage of max loss; 0 when max loss is not positive. */
         double returnOnRisk() {
             return maxLoss() > 0 ? (netCredit() / maxLoss()) * 100 : 0;
         }
 
+        /** Downside break-even price: short put strike minus total premium per share. */
         double lowerBreakEven() {
             return shortPut.getStrikePrice() - (shortPut.getBid() + shortCall.getBid());
         }
 
+        /** Upside break-even price: short call strike plus total premium per share. */
         double upperBreakEven() {
             return shortCall.getStrikePrice() + (shortPut.getBid() + shortCall.getBid());
         }
 
+        /** Percent distance from the current price down to the lower break-even; 0 if price is not positive. */
         double lowerBreakEvenPercentage() {
             return currentPrice > 0
                     ? ((currentPrice - lowerBreakEven()) / currentPrice) * 100
                     : 0;
         }
 
+        /** Percent distance from the current price up to the upper break-even; 0 if price is not positive. */
         double upperBreakEvenPercentage() {
             return currentPrice > 0
                     ? ((upperBreakEven() - currentPrice) / currentPrice) * 100

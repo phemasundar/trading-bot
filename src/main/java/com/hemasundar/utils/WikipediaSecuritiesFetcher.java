@@ -81,6 +81,7 @@ public class WikipediaSecuritiesFetcher {
 
     // ── In-memory TTL cache ─────────────────────────────────────────────────────
 
+    /** Cached constituent tickers for an index together with the time they were fetched. */
     private record CachedEntry(List<String> tickers, Instant fetchedAt) {}
 
     private final Map<String, CachedEntry> cache = new ConcurrentHashMap<>();
@@ -452,6 +453,7 @@ public class WikipediaSecuritiesFetcher {
         return sb.toString();
     }
 
+    /** Returns true if the entry is older than the configured {@code cacheHours} TTL. */
     private boolean isExpired(CachedEntry entry) {
         return Instant.now().isAfter(entry.fetchedAt().plusSeconds((long) cacheHours * 3600));
     }

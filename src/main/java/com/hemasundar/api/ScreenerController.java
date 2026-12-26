@@ -193,6 +193,7 @@ public class ScreenerController {
                 "message", "Custom screener batch execution started for " + configs.size() + " screeners"));
     }
 
+    /** Submits the task to the async executor with execution state and filter log tracking. */
     private void submitExecution(String initialTask, Runnable task) {
         AsyncExecutionHelper.submitExecution(applicationTaskExecutor, stateTracker, filterLogStore, initialTask, task);
     }
@@ -210,6 +211,11 @@ public class ScreenerController {
         return ResponseEntity.ok(Map.of("deleted", true, "id", id));
     }
 
+    /**
+     * Guards against concurrent runs.
+     *
+     * @throws IllegalArgumentException if another execution is already running
+     */
     private void ensureNotRunning() {
         if (stateTracker.isExecutionRunning()) {
             throw new IllegalArgumentException("An execution is already running");

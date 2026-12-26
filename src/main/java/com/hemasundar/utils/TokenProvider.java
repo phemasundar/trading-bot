@@ -41,6 +41,9 @@ public class TokenProvider {
         this(schwabConfig, RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
     }
 
+    /**
+     * Package-private constructor allowing a custom {@link RestClient.Builder} (used by tests); HTTP error statuses are not thrown.
+     */
     TokenProvider(SchwabConfig schwabConfig, RestClient.Builder restClientBuilder) {
         this.schwabConfig = schwabConfig;
         this.restClient = restClientBuilder
@@ -70,6 +73,12 @@ public class TokenProvider {
         return current.accessToken();
     }
 
+    /**
+     * Exchanges the configured refresh token for a new access token at the Schwab OAuth endpoint; expiry is set 300 seconds before the server-reported lifetime.
+     *
+     * @return new token data
+     * @throws RuntimeException if the endpoint returns a non-200 status
+     */
     private TokenData refreshFromApi() {
         log.info("Refreshing access token...");
         MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();

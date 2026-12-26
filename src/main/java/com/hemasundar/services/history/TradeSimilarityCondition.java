@@ -61,6 +61,13 @@ public class TradeSimilarityCondition {
         return true;
     }
 
+    /**
+     * Null-safe case-insensitive string equality check.
+     *
+     * @param s1 first string (nullable)
+     * @param s2 second string (nullable)
+     * @return {@code true} if both are {@code null} or equal ignoring case
+     */
     private boolean equalsIgnoreNull(String s1, String s2) {
         if (s1 == null && s2 == null) return true;
         if (s1 == null || s2 == null) return false;

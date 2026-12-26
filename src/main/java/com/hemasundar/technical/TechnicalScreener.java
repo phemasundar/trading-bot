@@ -43,6 +43,17 @@ public class TechnicalScreener {
     @Getter
     private final FilterLogStore filterLogStore;
 
+    /**
+     * Spring constructor. Null caches/log store fall back to fresh instances.
+     *
+     * @param thinkOrSwimAPIs         Schwab market data client
+     * @param schwabApiExecutor       bounded executor for parallel Schwab calls
+     * @param volatilityCalculator    historical volatility rank calculator
+     * @param priceHistoryCache       price history cache, or null for a new one
+     * @param quotesCache             quotes cache, or null for a new one
+     * @param technicalIndicatorCache indicator cache, or null for a new one
+     * @param filterLogStore          screening funnel log store, or null for a new one
+     */
     @Autowired
     public TechnicalScreener(
             ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -61,6 +72,9 @@ public class TechnicalScreener {
         this.filterLogStore = filterLogStore != null ? filterLogStore : new FilterLogStore();
     }
 
+    /**
+     * Convenience constructor that creates fresh caches and a new filter log store.
+     */
     public TechnicalScreener(
             ThinkOrSwimAPIs thinkOrSwimAPIs,
             SchwabApiExecutor schwabApiExecutor,
@@ -248,6 +262,13 @@ public class TechnicalScreener {
         return StockIndicatorCalculator.calculateIndicators(symbol, series, hvRank, indicators, conditions, quoteData);
     }
 
+    /**
+     * Formats the left-hand indicator value and its right-hand target (constant or scaled/offset indicator) for log output.
+     *
+     * @param expr   the indicator condition expression
+     * @param result screening result supplying indicator values
+     * @return display text, or null if the expression/result is null or the left value is unavailable
+     */
     private String formatIndicatorExpressionDetails(MathExpression expr, ScreeningResult result) {
         if (expr == null || result == null) return null;
         Double leftVal = result.getIndicatorValue(expr.getLeftVariable());

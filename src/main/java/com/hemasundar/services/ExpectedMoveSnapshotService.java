@@ -258,6 +258,13 @@ public class ExpectedMoveSnapshotService {
                 .build();
     }
 
+    /**
+     * Collects the distinct call and put expiration dates on or after today, keyed by date.
+     *
+     * @param chain       option chain response
+     * @param todayMarket current date in the market time zone
+     * @return expirations sorted ascending, mapped to their trimmed {@code yyyy-MM-dd} string
+     */
     private TreeMap<LocalDate, String> collectUpcomingExpirations(OptionChainResponse chain, LocalDate todayMarket) {
         TreeMap<LocalDate, String> expiries = new TreeMap<>();
         addExpirationsFromMap(chain.getCallExpDateMap(), todayMarket, expiries);
@@ -265,6 +272,9 @@ public class ExpectedMoveSnapshotService {
         return expiries;
     }
 
+    /**
+     * Parses expiration keys from an option expiry map and adds non-past dates to {@code target}; unparseable keys are skipped.
+     */
     private void addExpirationsFromMap(
             Map<ExpirationDateKey, Map<String, List<OptionData>>> expMap,
             LocalDate todayMarket,
@@ -288,6 +298,11 @@ public class ExpectedMoveSnapshotService {
         }
     }
 
+    /**
+     * Looks up saved IV statistics for a symbol.
+     *
+     * @return IV stats map, or an empty map when the repository is unavailable or the lookup fails
+     */
     private Map<String, Object> resolveIvStats(String symbol) {
         if (ivDataRepository == null) {
             return Map.of();
@@ -301,6 +316,11 @@ public class ExpectedMoveSnapshotService {
         }
     }
 
+    /**
+     * Finds the nearest upcoming earnings date within the next year via Finnhub.
+     *
+     * @return earliest earnings date on or after {@code todayApp}, or {@code null} if none or on failure
+     */
     private LocalDate resolveNextEarningsDate(String symbol, LocalDate todayApp) {
         if (finnHubAPIs == null) {
             return null;
@@ -324,11 +344,17 @@ public class ExpectedMoveSnapshotService {
         }
     }
 
+    /**
+     * Reads {@code key} from {@code map} as a {@link Double}, or {@code null} if absent or non-numeric.
+     */
     private static Double extractDouble(Map<String, Object> map, String key) {
         Object val = map.get(key);
         return val instanceof Number num ? num.doubleValue() : null;
     }
 
+    /**
+     * Reads {@code key} from {@code map} as an {@link Integer}, or {@code null} if absent or non-numeric.
+     */
     private static Integer extractInteger(Map<String, Object> map, String key) {
         Object val = map.get(key);
         return val instanceof Number num ? num.intValue() : null;

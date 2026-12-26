@@ -209,9 +209,22 @@ function isReadOnly() {
 
 // ── API Client ──
 
+/**
+ * Authenticated JSON HTTP client for backend `/api/*` endpoints.
+ */
 const API = {
     _accessToken: null,
 
+    /**
+     * Executes a JSON `fetch` request, attaching the bearer token when present.
+     * On `401`/`403`, throws directly for read-only denials; otherwise signs out and redirects to `/login.html`.
+     * Throws `'Service unavailable'` on `503` and the server error message for other non-OK statuses.
+     *
+     * @param {string} method - HTTP method (`GET`, `POST`, `DELETE`, etc.).
+     * @param {string} path - Relative API URL path.
+     * @param {object} [body] - Optional JSON request payload.
+     * @returns {Promise<any>} Parsed JSON response body (or `{}` if empty/non-JSON).
+     */
     async request(method, path, body) {
         const opts = {
             method,
@@ -253,8 +266,11 @@ const API = {
         return data;
     },
 
+    /** Performs an authenticated `GET` request to `path`. */
     get(path) { return this.request('GET', path); },
+    /** Performs an authenticated `POST` request to `path` with JSON `body`. */
     post(path, body) { return this.request('POST', path, body); },
+    /** Performs an authenticated `DELETE` request to `path`. */
     delete(path) { return this.request('DELETE', path); }
 };
 

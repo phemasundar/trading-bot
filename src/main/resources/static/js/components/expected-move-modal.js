@@ -34,6 +34,7 @@ function clearExpectedMoveCache() {
     activeModalState = null;
 }
 
+/** Re-renders the spotlight summary and term-structure table for the active modal state. */
 function rerenderActiveModalBody() {
     if (!activeModalState) return;
     const spotlightEl = document.getElementById('em-spotlight-container');

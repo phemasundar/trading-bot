@@ -24,6 +24,12 @@ public class JavaUtils {
             .findAndRegisterModules();
     private static final YAMLMapper YAML_MAPPER = createYamlMapper();
 
+    /**
+     * Builds the singleton {@link YAMLMapper} with {@link JavaTimeModule} and auto-discovered
+     * Jackson modules registered.
+     *
+     * @return configured YAML mapper instance
+     */
     private static YAMLMapper createYamlMapper() {
         YAMLMapper mapper = new YAMLMapper();
         mapper.registerModule(new JavaTimeModule());

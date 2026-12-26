@@ -111,6 +111,7 @@ public class FilterLogStore {
         notifyListener(0);
     }
 
+    /** Notifies the registered change listener, if any, with the current entry count. */
     private void notifyListener(int count) {
         IntConsumer listener = changeListener;
         if (listener != null) {

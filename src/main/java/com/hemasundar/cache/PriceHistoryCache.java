@@ -93,10 +93,18 @@ public class PriceHistoryCache extends AbstractApiCache<PriceHistoryCache.Histor
     public static class HistoricalData {
         private final PriceHistoryResponse priceHistory;
 
+        /**
+         * Wraps the given price history response.
+         *
+         * @param priceHistory one-year price history for a symbol
+         */
         public HistoricalData(PriceHistoryResponse priceHistory) {
             this.priceHistory = priceHistory;
         }
 
+        /**
+         * @return the wrapped price history response
+         */
         public PriceHistoryResponse getPriceHistory() {
             return priceHistory;
         }

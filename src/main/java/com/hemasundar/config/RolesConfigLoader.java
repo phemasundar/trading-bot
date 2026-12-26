@@ -24,6 +24,7 @@ public class RolesConfigLoader {
     private RolesConfig config;
     private long lastModifiedTime = -1L;
 
+    /** Reads {@code roles-config.yml}, recording its modification time; falls back to an empty config on failure. */
     @PostConstruct
     public synchronized void load() {
         try {
@@ -82,6 +83,7 @@ public class RolesConfigLoader {
         return getRawAllowedPages();
     }
 
+    /** Returns trimmed, non-blank readonly allowed pages from the current config without reloading. */
     private List<String> getRawAllowedPages() {
         if (config == null || config.getReadonly() == null || config.getReadonly().getAllowedPages() == null) {
             return Collections.emptyList();
@@ -93,6 +95,11 @@ public class RolesConfigLoader {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Locates the config on disk (source resources first, then {@code target/classes}) for change detection.
+     *
+     * @return the path, or {@code null} if it is only available on the classpath
+     */
     private Path getConfigFilePath() {
         Path localPath = Path.of("src/main/resources", FilePaths.rolesConfig);
         if (Files.exists(localPath)) {

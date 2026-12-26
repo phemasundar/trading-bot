@@ -23,6 +23,14 @@ import java.util.stream.Stream;
  */
 public class PutCreditSpreadStrategy extends AbstractTwoLegSpreadStrategy<PutCreditSpreadStrategy.PutSpreadCandidate> {
 
+    /**
+     * Creates a put credit spread strategy.
+     *
+     * @param strategyType     strategy type identifier
+     * @param finnHubAPIs      FinnHub client (earnings data)
+     * @param thinkOrSwimAPIs  Schwab market data client
+     * @param ivDataRepository optional repository for IV statistics
+     */
     public PutCreditSpreadStrategy(StrategyType strategyType,
                                    FinnHubAPIs finnHubAPIs,
                                    ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -46,6 +54,11 @@ public class PutCreditSpreadStrategy extends AbstractTwoLegSpreadStrategy<PutCre
                 .map(Optional::get);
     }
 
+    /**
+     * Builds a candidate from the short and long put at the given strike indices.
+     *
+     * @return the candidate, or empty if either leg is missing from the chain
+     */
     private Optional<PutSpreadCandidate> createCandidate(Map<String, List<OptionData>> putMap,
                                                          List<Double> strikes,
                                                          int shortIndex,
@@ -109,28 +122,41 @@ public class PutCreditSpreadStrategy extends AbstractTwoLegSpreadStrategy<PutCre
                 .build();
     }
 
+    /**
+     * Candidate put credit spread pairing a short put with a lower-strike long put.
+     *
+     * @param shortLeg     short (sold) put
+     * @param longLeg      long (bought) protective put
+     * @param currentPrice current underlying price
+     */
     record PutSpreadCandidate(OptionData shortLeg, OptionData longLeg, double currentPrice) {
 
+        /** Net credit per contract in dollars (short bid minus long ask, times 100). */
         double netCredit() {
             return (shortLeg.getBid() - longLeg.getAsk()) * 100;
         }
 
+        /** Strike width per contract in dollars. */
         double strikeWidth() {
             return (shortLeg.getStrikePrice() - longLeg.getStrikePrice()) * 100;
         }
 
+        /** Maximum loss per contract in dollars (strike width minus net credit). */
         double maxLoss() {
             return strikeWidth() - netCredit();
         }
 
+        /** Return on risk as a percentage (net credit / max loss); 0 when max loss is not positive. */
         double returnOnRisk() {
             return (maxLoss() > 0) ? (netCredit() / maxLoss()) * 100 : 0;
         }
 
+        /** Break-even underlying price (short strike minus net credit per share). */
         double breakEvenPrice() {
             return shortLeg.getStrikePrice() - (netCredit() / 100);
         }
 
+        /** Percentage distance of the break-even price below the current price. */
         double breakEvenPercentage() {
             return ((currentPrice - breakEvenPrice()) / currentPrice) * 100;
         }

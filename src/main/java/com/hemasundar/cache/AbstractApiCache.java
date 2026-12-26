@@ -36,14 +36,26 @@ public abstract class AbstractApiCache<T> {
     @Getter
     protected final AtomicInteger misses = new AtomicInteger(0);
 
+    /** Creates an unbounded cache with the default 6-hour TTL. */
     protected AbstractApiCache() {
         this(0, DEFAULT_TTL);
     }
 
+    /**
+     * Creates a cache with the default 6-hour TTL.
+     *
+     * @param maxSize maximum entries; {@code <= 0} means unbounded
+     */
     protected AbstractApiCache(int maxSize) {
         this(maxSize, DEFAULT_TTL);
     }
 
+    /**
+     * Creates a cache with the given size bound and write-expiry.
+     *
+     * @param maxSize          maximum entries; {@code <= 0} means unbounded
+     * @param expireAfterWrite TTL after write; {@code null} falls back to the 6-hour default
+     */
     protected AbstractApiCache(int maxSize, Duration expireAfterWrite) {
         Duration ttl = expireAfterWrite != null ? expireAfterWrite : DEFAULT_TTL;
         Caffeine<Object, Object> builder = Caffeine.newBuilder().expireAfterWrite(ttl);

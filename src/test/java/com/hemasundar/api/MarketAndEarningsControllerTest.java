@@ -18,7 +18,6 @@ import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.SecuritiesResolver;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -74,9 +73,7 @@ public class MarketAndEarningsControllerTest {
         doReturn(true).when(stateTracker).tryStartGlobalExecution(nullable(String.class), nullable(Runnable.class));
 
         earningsRepository = new EarningsRepository(null, 5);
-        SimpleAsyncTaskExecutor asyncExecutor = new SimpleAsyncTaskExecutor("test-mkt-");
-        asyncExecutor.setVirtualThreads(true);
-        taskExecutor = asyncExecutor;
+        taskExecutor = Runnable::run;
 
         MarketDataController marketController = new MarketDataController(
                 thinkOrSwimAPIs, stateTracker, authErrorUtils, Optional.empty());

@@ -77,6 +77,12 @@ public class StrategyResultRepository {
         return results;
     }
 
+    /**
+     * Maps a {@code latest_strategy_results} row to a {@link StrategyResult}, extracting the strategy type
+     * from {@code filter_config.strategyType} when present.
+     *
+     * @throws IOException if a required column is missing or malformed
+     */
     private StrategyResult parseStrategyResult(ObjectMapper mapper, JsonNode node) throws IOException {
         try {
             String strategyId = node.get("strategy_id").asText();

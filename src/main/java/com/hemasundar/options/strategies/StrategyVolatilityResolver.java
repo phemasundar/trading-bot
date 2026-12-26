@@ -28,6 +28,7 @@ import java.util.Optional;
 @Slf4j
 final class StrategyVolatilityResolver {
 
+    /** Utility class; not instantiable. */
     private StrategyVolatilityResolver() {
     }
 
@@ -153,12 +154,17 @@ final class StrategyVolatilityResolver {
         return stats.get("currentIV") instanceof Number num ? num.doubleValue() : null;
     }
 
+    /** Puts {@code value} into {@code target} as a double only when it is a {@link Number}. */
     private static void putIfNumber(Map<String, Double> target, String key, Object value) {
         if (value instanceof Number num) {
             target.put(key, num.doubleValue());
         }
     }
 
+    /**
+     * Builds the log-friendly detail string for a volatility expression, showing the left variable value and
+     * the right variable value or target (after scale/offset); missing values render as {@code N/A}.
+     */
     private static String formatVolatilityExpressionDetails(
             MathExpression expr, Double leftVal, Map<String, Double> ivVars) {
         if (expr == null) {

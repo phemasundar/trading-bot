@@ -135,6 +135,11 @@ function renderLastPulled(isoStr) {
         : `${prefix}${formatted}`;
 }
 
+/**
+ * Moves the calendar by a number of months, clearing the selected day and detail panel.
+ * @param {number} delta Months to shift (negative for previous, positive for next).
+ * @returns {void}
+ */
 function calNavigate(delta) {
     _calCurrentDate.setMonth(_calCurrentDate.getMonth() + delta);
     _calSelectedDate = null;
@@ -142,6 +147,10 @@ function calNavigate(delta) {
     renderCalendar();
 }
 
+/**
+ * Resets the calendar to the current month and clears any day selection.
+ * @returns {void}
+ */
 function calGoToday() {
     _calCurrentDate = new Date();
     _calSelectedDate = null;
@@ -149,6 +158,10 @@ function calGoToday() {
     renderCalendar();
 }
 
+/**
+ * Rebuilds the month grid (leading/trailing other-month days included) for the current calendar date.
+ * @returns {void}
+ */
 function renderCalendar() {
     const grid = document.getElementById('cal-grid');
     if (!grid) return;
@@ -215,6 +228,13 @@ function deduplicateCalendarEvents(events) {
     return Array.from(map.values());
 }
 
+/**
+ * Creates a single calendar day cell with up to three event chips and a click handler.
+ * @param {Date} date Date represented by the cell.
+ * @param {boolean} isOtherMonth True if the date belongs to the previous/next month.
+ * @param {boolean} [isToday=false] True if the date is today.
+ * @returns {HTMLDivElement} The day cell element.
+ */
 function createDayCell(date, isOtherMonth, isToday = false) {
     const cell = document.createElement('div');
     cell.className = 'cal-day';
@@ -263,6 +283,11 @@ function createDayCell(date, isOtherMonth, isToday = false) {
     return cell;
 }
 
+/**
+ * Formats a date as a local `YYYY-MM-DD` key matching the events map.
+ * @param {Date} date Date to format.
+ * @returns {string} Zero-padded date key.
+ */
 function formatDateKey(date) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -270,6 +295,12 @@ function formatDateKey(date) {
     return `${y}-${m}-${d}`;
 }
 
+/**
+ * Selects a day, re-renders the grid, and shows that day's earnings in the detail panel.
+ * @param {string} dateStr Date key in `YYYY-MM-DD` format.
+ * @param {Date} date Date object used for the panel heading.
+ * @returns {void}
+ */
 function onDayClick(dateStr, date) {
     _calSelectedDate = dateStr;
     renderCalendar();
@@ -330,6 +361,10 @@ function onDayClick(dateStr, date) {
     panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+/**
+ * Hides the day detail panel and clears the selected-day state and highlight.
+ * @returns {void}
+ */
 function closeDetailPanel() {
     const panel = document.getElementById('cal-detail-panel');
     if (panel) panel.style.display = 'none';

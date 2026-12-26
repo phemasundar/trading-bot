@@ -54,6 +54,11 @@ public class IVDataRepository {
     @Value("${supabase.iv-min-records:0}")
     private int minIVRecords;
 
+    /**
+     * Verifies that {@code supabase.iv-min-records} is configured with a positive value.
+     *
+     * @throws IllegalStateException if the property is missing or not positive
+     */
     private void validateConfig() {
         if (minIVRecords <= 0) {
             throw new IllegalStateException("Required configuration 'supabase.iv-min-records' is not configured or invalid in application.properties");
@@ -110,6 +115,15 @@ public class IVDataRepository {
         }
     }
 
+    /**
+     * POSTs one upsert chunk to Supabase, retrying up to 3 times with exponential backoff on HTTP 429.
+     * On success the IV stats cache entries for the batch's symbols are invalidated.
+     *
+     * @param path        PostgREST path including the {@code on_conflict} clause
+     * @param jsonPayload JSON array body
+     * @param batch       data points contained in the payload (used for cache invalidation)
+     * @throws IOException on non-retryable errors, interruption or exhausted retries
+     */
     private void sendUpsertBatchWithRetry(String path, String jsonPayload, List<IVDataPoint> batch) throws IOException {
         int maxRetries = 3;
         int retryCount = 0;
@@ -284,6 +298,13 @@ public class IVDataRepository {
         return results;
     }
 
+    /**
+     * Calls the bulk IV stats RPC for the given symbols and stores the results in the cache.
+     * Symbols absent from the response (insufficient records) are negatively cached as empty maps.
+     * Failures are logged and swallowed, leaving the symbols uncached.
+     *
+     * @param symbols uppercase tickers to fetch
+     */
     private void fetchAndCacheBulkIVStats(List<String> symbols) {
         try {
             ObjectNode requestBody = client.getObjectMapper().createObjectNode();

@@ -47,6 +47,7 @@ public class MarketHoursResponse {
         return "CLOSED";
     }
 
+    /** Returns true if {@code now} falls in any window (start inclusive, end exclusive); malformed windows are ignored. */
     private static boolean isWithinWindows(OffsetDateTime now, List<TimeWindow> windows) {
         if (CollectionUtils.isEmpty(windows)) {
             return false;
@@ -65,6 +66,7 @@ public class MarketHoursResponse {
         return false;
     }
 
+    /** Market hours entry for one product (e.g. equity or option), including open flag and session windows. */
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class MarketData {
@@ -81,6 +83,7 @@ public class MarketHoursResponse {
         private SessionHours sessionHours;
     }
 
+    /** Pre-market, regular and post-market session windows. */
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SessionHours {
@@ -89,6 +92,7 @@ public class MarketHoursResponse {
         private List<TimeWindow> postMarket;
     }
 
+    /** Session window with ISO-8601 offset date-time {@code start} and {@code end}. */
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class TimeWindow {

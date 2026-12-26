@@ -103,6 +103,9 @@ public class IVDataJobService {
         }
     }
 
+    /**
+     * Resets run counters, collects IV data for all securities, and retries failed symbols once after a 2s pause.
+     */
     private void executeCollection() {
         totalCount = allSecurities.size();
         successCount = 0;
@@ -129,6 +132,12 @@ public class IVDataJobService {
         }
     }
 
+    /**
+     * Collects IV data points for the symbols in parallel and classifies each as skipped (no options), failed, or saved.
+     * Saves successes to Supabase in a batch, falling back to per-record upserts if the batch fails.
+     *
+     * @param symbols symbols to process; results are matched to symbols by index
+     */
     private void processSymbols(List<String> symbols) {
         List<IVDataPoint> results = schwabApiExecutor.executeParallel(
                 symbols,
@@ -178,6 +187,10 @@ public class IVDataJobService {
         }
     }
 
+    /**
+     * Updates IV metrics in the cached security indicators for all loaded securities.
+     * No-op when the repository is unavailable; failures are logged and not propagated.
+     */
     private void refreshCachedIVIndicators() {
         if (securityIndicatorsRepository.isEmpty() || CollectionUtils.isEmpty(allSecurities)) {
             return;
@@ -190,6 +203,9 @@ public class IVDataJobService {
         }
     }
 
+    /**
+     * Sends an HTML Telegram summary of the run: totals, success rate, skipped and failed symbols, and timestamp.
+     */
     private void sendTelegramSummary() {
         StringBuilder message = new StringBuilder();
         message.append("📊 <b>IV Data Collection Complete</b>\n\n");
@@ -230,6 +246,12 @@ public class IVDataJobService {
         telegramUtils.sendMessage(message.toString());
     }
 
+    /**
+     * Builds the ordered, de-duplicated universe of symbols from SPY and QQQ constituents plus all securities YAML files.
+     * Individual source failures are logged and skipped.
+     *
+     * @return the set of symbols to collect IV data for
+     */
     Set<String> loadAllSecurities() {
         Set<String> securities = new LinkedHashSet<>();
         

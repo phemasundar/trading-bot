@@ -316,6 +316,7 @@ public class StrategyExecutionController {
         return ResponseEntity.ok(Map.of("deleted", true, "id", id));
     }
 
+    /** Returns the display label for an execution task: the strategy name, else the alias, else the fallback. */
     private String resolveTaskLabel(OptionsConfig config, String fallback) {
         if (config != null && config.getStrategy() != null) {
             return config.getName();
@@ -323,10 +324,16 @@ public class StrategyExecutionController {
         return config != null && StringUtils.isNotBlank(config.getAlias()) ? config.getAlias() : fallback;
     }
 
+    /** Submits the task to the application executor with shared execution state and filter-log tracking. */
     private void submitExecution(String initialTask, Runnable task) {
         AsyncExecutionHelper.submitExecution(applicationTaskExecutor, stateTracker, filterLogStore, initialTask, task);
     }
 
+    /**
+     * Guards against concurrent runs.
+     *
+     * @throws IllegalArgumentException if an execution is already running
+     */
     private void ensureNotRunning() {
         if (stateTracker.isExecutionRunning()) {
             throw new IllegalArgumentException("An execution is already running");

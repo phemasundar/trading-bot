@@ -82,6 +82,11 @@ public class TechnicalIndicatorUtils {
         return null;
     }
 
+    /**
+     * Parses a numeric period token, optionally stripping a trailing {@code D} (days) suffix.
+     *
+     * @throws NumberFormatException if the remaining token is not an integer
+     */
     private static Integer parsePeriodToken(String token, boolean allowDaySuffix) {
         String clean = allowDaySuffix && token.endsWith("D")
                 ? token.substring(0, token.length() - 1)

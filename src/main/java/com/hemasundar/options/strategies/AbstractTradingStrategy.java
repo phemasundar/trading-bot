@@ -176,6 +176,15 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         return allTrades;
     }
 
+    /**
+     * Strategy-specific hook that generates and filters valid {@link TradeSetup} candidates
+     * for a single expiration date in {@code chain}.
+     *
+     * @param chain      option chain response for the underlying symbol
+     * @param expiryDate expiration date key to evaluate
+     * @param filter     active strategy filter configuration
+     * @return valid trade setups for the expiry (empty list if none qualify)
+     */
     protected abstract List<TradeSetup> findValidTrades(OptionChainResponse chain, String expiryDate,
             OptionsStrategyFilter filter);
 
@@ -262,6 +271,12 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
         return StrategyVolatilityResolver.resolveCurrentIV(symbol, ivDataRepository);
     }
 
+    /**
+     * Returns {@code true} if {@code value} parses as a valid {@link Double} literal.
+     *
+     * @param value candidate numeric string
+     * @return {@code true} when parseable as a double, otherwise {@code false}
+     */
     private static boolean isNumericLiteral(String value) {
         try {
             Double.parseDouble(value);

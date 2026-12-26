@@ -86,6 +86,9 @@ public class SupabaseClient {
         this(supabaseConfig, RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
     }
 
+    /**
+     * Package-private constructor allowing a custom {@link RestClient.Builder} (used by tests). Sets the service-role auth headers; HTTP error statuses are returned, not thrown.
+     */
     SupabaseClient(SupabaseConfig supabaseConfig, RestClient.Builder restClientBuilder) {
         String url = supabaseConfig.getUrl();
         String key = supabaseConfig.getServiceRoleKey();
@@ -304,6 +307,14 @@ public class SupabaseClient {
         }
     }
 
+    /**
+     * Sends a request to Supabase and wraps the status code and body.
+     *
+     * @param method       HTTP method
+     * @param path         absolute URL or project-relative path
+     * @param preferHeader optional PostgREST {@code Prefer} header value
+     * @param jsonBody     optional JSON request body
+     */
     private SupabaseResponse execute(HttpMethod method, String path, String preferHeader, String jsonBody) {
         String targetUrl = path.startsWith("http") ? path : getUrl(path);
         RestClient.RequestBodySpec spec = restClient.method(method).uri(URI.create(targetUrl));

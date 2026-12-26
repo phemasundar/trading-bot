@@ -227,6 +227,7 @@ public class SecuritiesResolver {
         return groups;
     }
 
+    /** Discovers {@code securities/*.yaml|yml} classpath resources, keyed by file name in sorted order. */
     private Map<String, Resource> discoverSecuritiesResources() throws IOException {
         Map<String, Resource> resourceMap = new TreeMap<>();
         for (String pattern : List.of("classpath*:securities/*.yaml", "classpath*:securities/*.yml")) {
@@ -243,6 +244,7 @@ public class SecuritiesResolver {
         return resourceMap;
     }
 
+    /** Removes the last file extension from a file name. */
     private static String stripExtension(String fileName) {
         return fileName.contains(".") ? fileName.substring(0, fileName.lastIndexOf('.')) : fileName;
     }
@@ -285,6 +287,12 @@ public class SecuritiesResolver {
         return JavaUtils.convertYamlToPojo(yaml, SecuritiesFilterConfig.class);
     }
 
+    /**
+     * Loads, normalizes and de-duplicates the symbols of a securities YAML resource.
+     *
+     * @param resourcePath classpath resource path
+     * @throws IOException if the resource cannot be read
+     */
     private List<String> loadSecurities(String resourcePath) throws IOException {
         String yaml = FilePaths.readResource(resourcePath);
         Securities securities = JavaUtils.convertYamlToPojo(yaml, Securities.class);

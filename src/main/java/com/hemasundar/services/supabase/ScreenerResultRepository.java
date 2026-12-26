@@ -70,6 +70,11 @@ public class ScreenerResultRepository {
         return results;
     }
 
+    /**
+     * Maps a Supabase row to a {@link ScreenerExecutionResult}, hydrating results and optional filter config.
+     *
+     * @throws IOException if a required field is missing or the row cannot be parsed
+     */
     private ScreenerExecutionResult parseScreenerResult(ObjectMapper mapper, JsonNode node) throws IOException {
         try {
             String screenerId = node.get("screener_id").asText();

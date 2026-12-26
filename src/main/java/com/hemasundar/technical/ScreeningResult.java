@@ -174,6 +174,12 @@ public class ScreeningResult {
         return sb.toString();
     }
 
+    /**
+     * Formats a share volume with a K/M suffix (two decimals) when at least 1,000.
+     *
+     * @param volume share volume
+     * @return human-readable volume
+     */
     private String formatVolume(long volume) {
         if (volume >= 1_000_000) {
             return String.format("%.2fM", volume / 1_000_000.0);
@@ -183,6 +189,12 @@ public class ScreeningResult {
         return String.valueOf(volume);
     }
 
+    /**
+     * Formats a market cap given in billions as a $T / $B / $M string.
+     *
+     * @param capB market capitalization in billions of dollars
+     * @return human-readable market cap
+     */
     private String formatMarketCap(double capB) {
         if (capB >= 1_000.0) {
             return String.format("$%.2fT", capB / 1_000.0);
@@ -223,6 +235,12 @@ public class ScreeningResult {
         };
     }
 
+    /**
+     * Resolves period-based indicator keys (SMA/EMA/VOLUME_SMA/N-day highs and drops from high) from the stored period maps.
+     *
+     * @param key upper-cased variable name, e.g. {@code SMA50} or {@code ATR_DROP_FROM_HIGH_20}
+     * @return resolved value, or null if the key is unrecognized or the data is unavailable
+     */
     private Double resolveMappedValue(String key) {
         if (key.startsWith("SMA")) {
             Integer period = parsePeriod(key.substring(3));
@@ -263,6 +281,12 @@ public class ScreeningResult {
         return null;
     }
 
+    /**
+     * Parses an integer indicator period.
+     *
+     * @param suffix numeric period text
+     * @return the period, or null if not a valid integer
+     */
     private Integer parsePeriod(String suffix) {
         try {
             return Integer.parseInt(suffix);

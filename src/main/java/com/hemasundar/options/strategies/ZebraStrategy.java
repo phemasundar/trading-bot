@@ -23,6 +23,14 @@ import java.util.stream.Stream;
  */
 public class ZebraStrategy extends AbstractTwoLegSpreadStrategy<ZebraStrategy.ZebraCandidate> {
 
+    /**
+     * Creates a ZEBRA strategy.
+     *
+     * @param strategyType        strategy type this instance handles
+     * @param finnHubAPIs         earnings calendar client
+     * @param thinkOrSwimAPIs     Schwab market data client
+     * @param ivDataRepository    optional IV history repository
+     */
     public ZebraStrategy(StrategyType strategyType,
                          FinnHubAPIs finnHubAPIs,
                          ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -46,6 +54,11 @@ public class ZebraStrategy extends AbstractTwoLegSpreadStrategy<ZebraStrategy.Ze
                 .map(Optional::get);
     }
 
+    /**
+     * Builds a candidate from the long (lower strike) and short (higher strike) calls at the given strike indexes.
+     *
+     * @return candidate, or empty when either leg is missing from the option chain
+     */
     private Optional<ZebraCandidate> createCandidate(Map<String, List<OptionData>> callMap,
                                                      List<Double> strikes,
                                                      int longIndex,
@@ -103,24 +116,36 @@ public class ZebraStrategy extends AbstractTwoLegSpreadStrategy<ZebraStrategy.Ze
                 .build();
     }
 
+    /**
+     * Candidate ZEBRA position: one short call plus two long calls at the lower strike (2:1 back ratio).
+     *
+     * @param shortLeg     short call option
+     * @param longLeg      long (in-the-money) call option, bought twice
+     * @param currentPrice underlying spot price
+     */
     record ZebraCandidate(OptionData shortLeg, OptionData longLeg, double currentPrice) {
 
+        /** Net debit in dollars: two long call asks minus one short call bid, times 100. */
         double netDebit() {
             return ((longLeg.getAsk() * 2) - shortLeg.getBid()) * 100;
         }
 
+        /** Maximum loss in dollars, equal to the net debit. */
         double maxLoss() {
             return netDebit();
         }
 
+        /** Return on risk placeholder; always 0 since the upside is not capped. */
         double returnOnRisk() {
             return 0;
         }
 
+        /** Break-even underlying price: long strike plus net debit per share. */
         double breakEvenPrice() {
             return longLeg.getStrikePrice() + (netDebit() / 100);
         }
 
+        /** Break-even distance from the current price as a percentage of the current price. */
         double breakEvenPercentage() {
             return ((breakEvenPrice() - currentPrice) / currentPrice) * 100;
         }

@@ -88,6 +88,11 @@ public class CustomScreenerRepository {
         log.debug("Deleted custom screener result with id={}", id);
     }
 
+    /**
+     * Builds the Supabase JSON payload for a custom screener result.
+     *
+     * @param includeCreatedAt whether to stamp {@code created_at} with the current instant (inserts only)
+     */
     private ObjectNode buildPayloadNode(
             ObjectMapper mapper,
             ScreenerExecutionResult result,
@@ -107,6 +112,11 @@ public class CustomScreenerRepository {
         return payloadNode;
     }
 
+    /**
+     * Maps a {@code custom_screener_results} row to a {@link ScreenerExecutionResult}.
+     *
+     * @throws IOException if a required column is missing or malformed
+     */
     private ScreenerExecutionResult parseCustomScreenerResult(ObjectMapper mapper, JsonNode node) throws IOException {
         try {
             String screenerName = node.get("screener_name").asText();

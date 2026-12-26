@@ -161,6 +161,7 @@ public class StockIndicatorCalculator {
         return builder.build();
     }
 
+    /** Computes volume SMAs for every {@code VOLUME_SMA<period>} variable referenced in the filter expressions and stores them on the builder (periods <= 20 as short, >= 50 as long). */
     private static void applyVolumeSmaPeriods(
             BarSeries series,
             TechFilterConditions conditions,
@@ -189,6 +190,7 @@ public class StockIndicatorCalculator {
         builder.volumeMaValues(volumeMaValues);
     }
 
+    /** Computes the highest-high value for every high period referenced in the filter expressions and stores them on the builder. */
     private static void applyHighPeriods(
             BarSeries series,
             TechFilterConditions conditions,
@@ -210,12 +212,18 @@ public class StockIndicatorCalculator {
         builder.highValues(highValuesMap);
     }
 
+    /** Adds {@code value} to {@code target} when non-null. */
     private static void addIfPresent(Set<Integer> target, Integer value) {
         if (value != null) {
             target.add(value);
         }
     }
 
+    /**
+     * Parses the period from a {@code VOLUME_SMA<n>} variable name.
+     *
+     * @return the period, or {@code null} if the variable is not a valid volume SMA
+     */
     private static Integer extractVolumeSmaPeriod(String variable) {
         if (variable == null) {
             return null;

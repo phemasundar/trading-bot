@@ -179,6 +179,13 @@ public class TechnicalIndicatorPreCalculationService {
                 .build();
     }
 
+    /**
+     * Appends non-restrictive ({@code >= 0}) volume SMA and rolling-high expressions plus a 20-day
+     * HV period so the fallback pre-calculation computes all indicators displayed in the Securities UI.
+     *
+     * @param conditions base filter conditions aggregated from configs (nullable)
+     * @return augmented conditions including baseline volume, high, and HV expressions
+     */
     private TechFilterConditions augmentWithAllAvailableIndicators(TechFilterConditions conditions) {
         List<MathExpression> exprs = new ArrayList<>();
         if (conditions != null && conditions.getFilterExpressions() != null) {
@@ -301,6 +308,12 @@ public class TechnicalIndicatorPreCalculationService {
         }
     }
 
+    /**
+     * Collects cached {@link ScreeningResult} entries for {@code symbols} and batch-upserts them
+     * to {@code latest_security_indicators} when the repository is configured.
+     *
+     * @param symbols ticker symbols whose cached results should be persisted
+     */
     private void saveAllToSupabase(List<String> symbols) {
         if (securityIndicatorsRepository == null || securityIndicatorsRepository.isEmpty() || symbols == null || symbols.isEmpty()) {
             return;
