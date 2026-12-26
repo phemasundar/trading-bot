@@ -35,6 +35,11 @@ final class TechnicalRuleBuilder {
 
     private final IndicatorPeriodValidator periodValidator;
 
+    /**
+     * Creates a rule builder.
+     *
+     * @param periodValidator validator used to check indicator periods against the configured whitelist
+     */
     TechnicalRuleBuilder(IndicatorPeriodValidator periodValidator) {
         this.periodValidator = periodValidator;
     }
@@ -213,6 +218,10 @@ final class TechnicalRuleBuilder {
         return rules;
     }
 
+    /**
+     * Appends the RSI math expressions for the given condition type (oversold, overbought,
+     * bullish/bearish crossover, or custom range using the optional min/max bounds).
+     */
     private void addRsiExpressions(
             List<MathExpression> expressions,
             RSICondition condition,
@@ -243,6 +252,10 @@ final class TechnicalRuleBuilder {
         }
     }
 
+    /**
+     * Ensures a default SMA or EMA filter exists for the period referenced by a variable such as
+     * {@code SMA200} or {@code EMA20}; other variables are ignored.
+     */
     private void registerPeriodFilters(
             String variable,
             Map<Integer, MovingAverageFilter> maFilters,

@@ -33,6 +33,13 @@ public class StrategiesBeanConfig {
     private final TechnicalIndicatorCache technicalIndicatorCache;
     private final FilterLogStore filterLogStore;
 
+    /**
+     * Spring-injected constructor; falls back to fresh instances for any null collaborator.
+     *
+     * @param quotesCache             shared quotes cache
+     * @param technicalIndicatorCache shared technical indicator cache
+     * @param filterLogStore          shared filter log store
+     */
     @Autowired
     public StrategiesBeanConfig(QuotesCache quotesCache,
                                 TechnicalIndicatorCache technicalIndicatorCache,
@@ -42,10 +49,17 @@ public class StrategiesBeanConfig {
         this.filterLogStore = filterLogStore != null ? filterLogStore : new FilterLogStore();
     }
 
+    /** No-arg constructor creating standalone cache and log-store instances (non-Spring usage). */
     public StrategiesBeanConfig() {
         this(new QuotesCache(), new TechnicalIndicatorCache(), new FilterLogStore());
     }
 
+    /**
+     * Injects the shared quotes cache, indicator cache and filter log store into a strategy.
+     *
+     * @param strategy strategy to wire
+     * @return the same strategy instance, for chaining
+     */
     private <S extends AbstractTradingStrategy> S wireCaches(S strategy) {
         strategy.setQuotesCache(quotesCache);
         strategy.setTechnicalIndicatorCache(technicalIndicatorCache);
@@ -53,6 +67,7 @@ public class StrategiesBeanConfig {
         return strategy;
     }
 
+    /** Declares the {@link PutCreditSpreadStrategy} bean with shared caches wired. */
     @Bean
     public PutCreditSpreadStrategy putCreditSpreadStrategy(FinnHubAPIs finnHubAPIs,
                                                            ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -60,6 +75,7 @@ public class StrategiesBeanConfig {
         return wireCaches(new PutCreditSpreadStrategy(StrategyType.PUT_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
+    /** Declares the {@link CallCreditSpreadStrategy} bean with shared caches wired. */
     @Bean
     public CallCreditSpreadStrategy callCreditSpreadStrategy(FinnHubAPIs finnHubAPIs,
                                                              ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -67,6 +83,7 @@ public class StrategiesBeanConfig {
         return wireCaches(new CallCreditSpreadStrategy(StrategyType.CALL_CREDIT_SPREAD, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
+    /** Declares the {@link IronCondorStrategy} bean, composed of the put and call credit spread strategies. */
     @Bean
     public IronCondorStrategy ironCondorStrategy(FinnHubAPIs finnHubAPIs,
                                                  ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -77,6 +94,7 @@ public class StrategiesBeanConfig {
                 putCreditSpreadStrategy, callCreditSpreadStrategy));
     }
 
+    /** Declares the {@link LongCallLeapStrategy} bean with shared caches wired. */
     @Bean
     public LongCallLeapStrategy longCallLeapStrategy(FinnHubAPIs finnHubAPIs,
                                                      ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -84,6 +102,7 @@ public class StrategiesBeanConfig {
         return wireCaches(new LongCallLeapStrategy(StrategyType.LONG_CALL_LEAP, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
+    /** Declares the bullish {@link BrokenWingButterflyStrategy} bean with shared caches wired. */
     @Bean
     public BrokenWingButterflyStrategy brokenWingButterflyStrategy(FinnHubAPIs finnHubAPIs,
                                                                    ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -91,6 +110,7 @@ public class StrategiesBeanConfig {
         return wireCaches(new BrokenWingButterflyStrategy(StrategyType.BULLISH_BROKEN_WING_BUTTERFLY, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
+    /** Declares the bullish {@link ZebraStrategy} bean with shared caches wired. */
     @Bean
     public ZebraStrategy zebraStrategy(FinnHubAPIs finnHubAPIs,
                                        ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -98,6 +118,7 @@ public class StrategiesBeanConfig {
         return wireCaches(new ZebraStrategy(StrategyType.BULLISH_ZEBRA, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
+    /** Declares the {@link ShortPutStrategy} bean with shared caches wired. */
     @Bean
     public ShortPutStrategy shortPutStrategy(FinnHubAPIs finnHubAPIs,
                                              ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -105,6 +126,7 @@ public class StrategiesBeanConfig {
         return wireCaches(new ShortPutStrategy(StrategyType.SHORT_PUT, finnHubAPIs, thinkOrSwimAPIs, ivDataRepository));
     }
 
+    /** Declares the {@link ShortStrangleStrategy} bean with shared caches wired. */
     @Bean
     public ShortStrangleStrategy shortStrangleStrategy(FinnHubAPIs finnHubAPIs,
                                                        ThinkOrSwimAPIs thinkOrSwimAPIs,

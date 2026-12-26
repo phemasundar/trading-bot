@@ -106,6 +106,14 @@ public class IndicatorPeriodValidator {
         }
     }
 
+    /**
+     * Validates that an indicator variable's period (SMA, EMA, Volume SMA, High/Drop) is whitelisted.
+     * Numeric literals, known static variables and unrecognized names are accepted silently.
+     *
+     * @param variable variable name from a filter expression (ignored if blank)
+     * @param cfg      allowed-period configuration (ignored if null)
+     * @throws IllegalArgumentException if the period is not configured
+     */
     private void validateVariable(String variable, SecuritiesFilterConfig cfg) {
         if (StringUtils.isBlank(variable) || cfg == null) {
             return;
@@ -156,6 +164,11 @@ public class IndicatorPeriodValidator {
         log.debug("Unrecognized indicator or variable name in filter expression: {}", variable);
     }
 
+    /**
+     * Parses a period suffix such as {@code "200"}.
+     *
+     * @return the period, or null if the suffix is not an integer
+     */
     Integer parsePeriod(String suffix) {
         try {
             return Integer.parseInt(suffix);
@@ -199,6 +212,7 @@ public class IndicatorPeriodValidator {
         return inline != null ? inline : defaultInstance;
     }
 
+    /** Builds a {@link MathExpression} comparing a variable against a numeric constant. */
     static MathExpression buildExpr(String leftVar, RelationalOperator op, double rightConst) {
         return MathExpression.builder()
                 .leftVariable(leftVar)
@@ -207,6 +221,7 @@ public class IndicatorPeriodValidator {
                 .build();
     }
 
+    /** Returns true for non-period-based variables (price, RSI, BB, IV/HV, earnings, expected-move, breakeven, etc.). */
     private boolean isKnownStaticVariable(String key) {
         return switch (key) {
             case "PRICE", "CURRENT_PRICE", "DOLLAR_VOLUME",

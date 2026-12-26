@@ -37,10 +37,15 @@ const uiHooks = {
     checkExecutionStatus: null
 };
 
+/**
+ * In-memory registry mapping card IDs to trade payloads, strategy metadata, and table sort state.
+ */
 const CardStore = {
+    /** Returns the cached trade array for `cardId` (empty array when absent). */
     getTrades(cardId) {
         return (appState.tradeDataMap && appState.tradeDataMap[cardId]) || [];
     },
+    /** Stores `trades` under `cardId`, optionally tagging the array with `_type`. */
     setTrades(cardId, trades, type = null) {
         if (!appState.tradeDataMap) appState.tradeDataMap = {};
         appState.tradeDataMap[cardId] = trades || [];
@@ -48,29 +53,36 @@ const CardStore = {
             appState.tradeDataMap[cardId]._type = type;
         }
     },
+    /** Returns the stored strategy ID for `cardId`, or `null` if unset. */
     getStrategyId(cardId) {
         return (appState.tradeStrategyIdMap && appState.tradeStrategyIdMap[cardId]) || null;
     },
+    /** Associates `strategyId` with `cardId`. */
     setStrategyId(cardId, strategyId) {
         if (!appState.tradeStrategyIdMap) appState.tradeStrategyIdMap = {};
         appState.tradeStrategyIdMap[cardId] = strategyId;
     },
+    /** Returns the stored strategy type enum string for `cardId`, or `null` if unset. */
     getStrategyType(cardId) {
         return (appState.tradeStrategyTypeMap && appState.tradeStrategyTypeMap[cardId]) || null;
     },
+    /** Associates a non-empty `strategyType` with `cardId`. */
     setStrategyType(cardId, strategyType) {
         if (!appState.tradeStrategyTypeMap) appState.tradeStrategyTypeMap = {};
         if (cardId && strategyType) {
             appState.tradeStrategyTypeMap[cardId] = strategyType;
         }
     },
+    /** Returns the current `{ column, direction }` sort state for `cardId`, or `null`. */
     getSortState(cardId) {
         return (appState.tableSortState && appState.tableSortState[cardId]) || null;
     },
+    /** Replaces the sort state object stored for `cardId`. */
     setSortState(cardId, state) {
         if (!appState.tableSortState) appState.tableSortState = {};
         appState.tableSortState[cardId] = state;
     },
+    /** Cycles `cardId`'s sort state for `column` through `asc` -> `desc` -> cleared. */
     toggleSort(cardId, column) {
         const current = this.getSortState(cardId);
         if (!current || current.column !== column) {

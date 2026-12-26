@@ -28,6 +28,12 @@ public class IronCondorStrategy extends AbstractTradingStrategy {
     private final PutCreditSpreadStrategy putStrategy;
     private final CallCreditSpreadStrategy callStrategy;
 
+    /**
+     * Creates an Iron Condor strategy composed from put and call credit spread strategies.
+     *
+     * @param putStrategy generates the bull put spread wings
+     * @param callStrategy generates the bear call spread wings
+     */
     public IronCondorStrategy(StrategyType strategyType,
                               FinnHubAPIs finnHubAPIs,
                               ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -93,6 +99,13 @@ public class IronCondorStrategy extends AbstractTradingStrategy {
         return findValidIronCondors(chain, expiryDate, putSpreads, callSpreads, chain.getUnderlyingPrice(), filter);
     }
 
+    /**
+     * Combines put and call credit spreads into iron condors where the short put is below the short call.
+     * When a max-loss limit is configured, spreads that cannot satisfy it even with the best opposite credit are pruned first.
+     * Then applies the trade-level math filter expressions.
+     *
+     * @return valid iron condors, empty if either side has no spreads
+     */
     private List<TradeSetup> findValidIronCondors(OptionChainResponse chain, String expiryDate,
                                                   List<PutCreditSpread> putSpreads,
                                                   List<CallCreditSpread> callSpreads,

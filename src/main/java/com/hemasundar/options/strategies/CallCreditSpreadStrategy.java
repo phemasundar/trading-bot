@@ -23,6 +23,14 @@ import java.util.stream.Stream;
  */
 public class CallCreditSpreadStrategy extends AbstractTwoLegSpreadStrategy<CallCreditSpreadStrategy.CallSpreadCandidate> {
 
+    /**
+     * Creates a Call Credit Spread strategy.
+     *
+     * @param strategyType     strategy type this instance executes
+     * @param finnHubAPIs      earnings/fundamentals API client
+     * @param thinkOrSwimAPIs  Schwab market data API client
+     * @param ivDataRepository optional IV history repository used for IV-based expressions
+     */
     public CallCreditSpreadStrategy(StrategyType strategyType,
                                     FinnHubAPIs finnHubAPIs,
                                     ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -46,6 +54,11 @@ public class CallCreditSpreadStrategy extends AbstractTwoLegSpreadStrategy<CallC
                 .map(Optional::get);
     }
 
+    /**
+     * Builds a candidate from the short and long strike indices.
+     *
+     * @return empty if the short strike is at/below the current price or either leg is missing
+     */
     private Optional<CallSpreadCandidate> createCandidate(Map<String, List<OptionData>> callMap,
                                                           List<Double> strikes,
                                                           int shortIndex,
@@ -113,28 +126,41 @@ public class CallCreditSpreadStrategy extends AbstractTwoLegSpreadStrategy<CallC
                 .build();
     }
 
+    /**
+     * A short call / long call pair (long strike above short) with the underlying price.
+     *
+     * @param shortLeg     the sold lower-strike call
+     * @param longLeg      the bought higher-strike call
+     * @param currentPrice underlying price at evaluation time
+     */
     record CallSpreadCandidate(OptionData shortLeg, OptionData longLeg, double currentPrice) {
 
+        /** Premium collected (short bid minus long ask) in dollars per contract. */
         double netCredit() {
             return (shortLeg.getBid() - longLeg.getAsk()) * 100;
         }
 
+        /** Distance between the strikes in dollars per contract. */
         double strikeWidth() {
             return (longLeg.getStrikePrice() - shortLeg.getStrikePrice()) * 100;
         }
 
+        /** Strike width minus net credit, in dollars per contract. */
         double maxLoss() {
             return strikeWidth() - netCredit();
         }
 
+        /** Net credit as a percentage of max loss; 0 when max loss is not positive. */
         double returnOnRisk() {
             return (maxLoss() > 0) ? (netCredit() / maxLoss()) * 100 : 0;
         }
 
+        /** Break-even price at expiry: short strike plus net credit per share. */
         double breakEvenPrice() {
             return shortLeg.getStrikePrice() + (netCredit() / 100);
         }
 
+        /** Percent distance from the current price up to the break-even price. */
         double breakEvenPercentage() {
             return ((breakEvenPrice() - currentPrice) / currentPrice) * 100;
         }

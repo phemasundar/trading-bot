@@ -37,6 +37,7 @@ public class TechnicalFilterChain {
     private final TechFilterConditions conditions;
     private final List<TechnicalFilter> filters;
 
+    /** Use {@link #of(TechnicalIndicators, TechFilterConditions)}. */
     private TechnicalFilterChain(TechnicalIndicators indicators, TechFilterConditions conditions) {
         this.indicators = indicators;
         this.conditions = conditions;
@@ -51,6 +52,7 @@ public class TechnicalFilterChain {
         return new TechnicalFilterChain(indicators, conditions);
     }
 
+    /** Collects all configured filters (RSI, Bollinger, SMA, EMA, dollar volume) from the indicators. */
     private List<TechnicalFilter> buildFilterList(TechnicalIndicators indicators) {
         List<TechnicalFilter> list = new ArrayList<>();
         if (indicators.getRsiFilter() != null) {

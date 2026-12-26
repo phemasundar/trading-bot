@@ -50,6 +50,13 @@ public class ConfigValidationInterceptor implements HandlerInterceptor {
         return true;
     }
 
+    /**
+     * Writes an HTTP 400 UTF-8 JSON response body of the form {@code {"error": message}}.
+     *
+     * @param response servlet response to write to
+     * @param message  validation error message
+     * @throws IOException if writing the response body fails
+     */
     private void sendError(HttpServletResponse response, String message) throws IOException {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         response.setContentType("application/json");

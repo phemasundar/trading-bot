@@ -38,6 +38,9 @@ public class PriceDropScreener {
     @Getter
     private final FilterLogStore filterLogStore;
 
+    /**
+     * Spring constructor; any {@code null} cache or log store is replaced with a fresh instance.
+     */
     @Autowired
     public PriceDropScreener(
             ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -54,6 +57,7 @@ public class PriceDropScreener {
         this.filterLogStore = filterLogStore != null ? filterLogStore : new FilterLogStore();
     }
 
+    /** Convenience constructor creating default (unshared) caches and filter log store. */
     public PriceDropScreener(ThinkOrSwimAPIs thinkOrSwimAPIs, SchwabApiExecutor schwabApiExecutor) {
         this(thinkOrSwimAPIs, schwabApiExecutor,
                 new PriceHistoryCache(), new QuotesCache(), new TechnicalIndicatorCache(), new FilterLogStore());
@@ -81,6 +85,7 @@ public class PriceDropScreener {
         }
     }
 
+    /** Overload of {@link #screenPriceDrop(List, List, int, BiConsumer, String)} without filter logging. */
     public List<ScreeningResult> screenPriceDrop(
             List<String> symbols, List<MathExpression> dropRules, int lookbackDays, BiConsumer<String, String> alertCallback) {
         return screenPriceDrop(symbols, dropRules, lookbackDays, alertCallback, null);
@@ -155,6 +160,7 @@ public class PriceDropScreener {
         return results;
     }
 
+    /** Overload of {@link #screen52WeekHighDrop(List, List, BiConsumer, String)} without filter logging. */
     public List<ScreeningResult> screen52WeekHighDrop(
             List<String> symbols, List<MathExpression> dropRules, BiConsumer<String, String> alertCallback) {
         return screen52WeekHighDrop(symbols, dropRules, alertCallback, null);
@@ -326,6 +332,7 @@ public class PriceDropScreener {
         return passesAll;
     }
 
+    /** Overload of {@link #evaluateDropRules(List, ScreeningResult, String)} without filter logging. */
     private boolean evaluateDropRules(List<MathExpression> dropRules,
             ScreeningResult result) {
         return evaluateDropRules(dropRules, result, null);

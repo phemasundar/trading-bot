@@ -153,6 +153,7 @@ public class StrategiesConfig {
          */
         private Map<String, Object> fundamentalFilters;
 
+        /** Returns {@code true} if a technical filter (preset name or inline map) is configured. */
         public boolean hasTechnicalFilter() {
             return technicalFilters != null;
         }

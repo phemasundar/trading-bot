@@ -139,6 +139,7 @@ public class ExecutionStateTracker {
         notifyStateChanged();
     }
 
+    /** Clears cancellation/auth flags and alerts, records the start time and sets the initial task label (blank if {@code null}). */
     private void resetExecutionMetadata(String initialTask) {
         cancellationRequested.set(false);
         authFailed.set(false);
@@ -231,18 +232,21 @@ public class ExecutionStateTracker {
         private final long timestamp = System.currentTimeMillis();
         private final List<String> sources = new ArrayList<>();
 
+        /** Creates a group keyed by severity and message with its first originating source. */
         AlertGroup(ExecutionAlert.Severity severity, String message, String firstSource) {
             this.severity = severity;
             this.message = message;
             this.sources.add(firstSource);
         }
 
+        /** Appends {@code source} if not already present (order preserved). */
         void addSource(String source) {
             if (!sources.contains(source)) {
                 sources.add(source);
             }
         }
 
+        /** Converts the group into an {@link ExecutionAlert} with a combined, truncated source list. */
         ExecutionAlert toAlert() {
             int n = sources.size();
             String combined = n <= 3

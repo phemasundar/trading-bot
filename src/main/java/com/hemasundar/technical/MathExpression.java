@@ -83,6 +83,12 @@ public class MathExpression {
         return operator.evaluate(leftValue, rightValue);
     }
 
+    /**
+     * Resolves the right-hand operand: a numeric literal or a variable looked up via the provider,
+     * then scaled by {@code rightScale} and shifted by {@code rightOffset}.
+     *
+     * @return the resolved value, or null if the variable has no value
+     */
     private Double resolveRightValue(Function<String, Double> valueProvider) {
         String trimmed = rightVariable.trim();
         Double baseValue;

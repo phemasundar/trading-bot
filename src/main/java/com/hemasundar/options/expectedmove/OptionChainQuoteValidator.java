@@ -277,6 +277,11 @@ public class OptionChainQuoteValidator {
         return (contract.getBid() + contract.getAsk()) / 2.0;
     }
 
+    /**
+     * Sums the call and put bid-ask spreads of a strike row in dollars.
+     *
+     * @return combined spread, or {@link Double#POSITIVE_INFINITY} if either side is missing or has an invalid quote
+     */
     private static double combinedDollarSpread(StrikeRow row) {
         if (row.call() == null || row.put() == null) {
             return Double.POSITIVE_INFINITY;
@@ -288,6 +293,12 @@ public class OptionChainQuoteValidator {
         return (row.call().getAsk() - row.call().getBid()) + (row.put().getAsk() - row.put().getBid());
     }
 
+    /**
+     * Indexes the first contract of each strike by strike price scaled to an integer (x10,000) to avoid
+     * floating-point key mismatches; the first contract wins on duplicates.
+     *
+     * @return strike-ordered map, empty if the input is empty
+     */
     private static TreeMap<Long, OptionData> extractOptionsByScaledStrike(Map<String, List<OptionData>> strikeMap) {
         TreeMap<Long, OptionData> result = new TreeMap<>();
         if (MapUtils.isEmpty(strikeMap)) {
@@ -303,6 +314,11 @@ public class OptionChainQuoteValidator {
         return result;
     }
 
+    /**
+     * Looks up the days-to-expiry for an expiration date in the chain's call/put maps.
+     *
+     * @return days to expiry, or null if the date is not present
+     */
     private static Integer findChainDaysToExpiry(OptionChainResponse chain, String cleanExpiryDate) {
         return Stream.of(chain.getCallExpDateMap(), chain.getPutExpDateMap())
                 .filter(MapUtils::isNotEmpty)
@@ -313,6 +329,7 @@ public class OptionChainQuoteValidator {
                 .orElse(null);
     }
 
+    /** Returns the value as a double if it is a positive {@link Number}; otherwise null. */
     private static Double extractPositiveNumber(Object raw) {
         if (raw instanceof Number num && num.doubleValue() > 0.0) {
             return num.doubleValue();

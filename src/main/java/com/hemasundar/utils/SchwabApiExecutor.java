@@ -42,6 +42,12 @@ public class SchwabApiExecutor {
     private final Semaphore concurrencyLimiter;
     private final long rateLimitPauseMs;
 
+    /**
+     * Creates the executor.
+     *
+     * @param parallelThreads maximum concurrent API calls (minimum 1)
+     * @param rateLimitPauseMs pause in milliseconds before the single retry after a 429
+     */
     public SchwabApiExecutor(
             @Value("${schwab.api.parallel-threads:8}") int parallelThreads,
             @Value("${schwab.api.rate-limit-pause-ms:60000}") long rateLimitPauseMs) {
@@ -92,6 +98,7 @@ public class SchwabApiExecutor {
         return results;
     }
 
+    /** Convenience overload of {@link #executeParallel(List, Function, BiConsumer)} without an error callback. */
     public <T> List<T> executeParallel(List<String> symbols, Function<String, T> apiCall) {
         return executeParallel(symbols, apiCall, null);
     }
@@ -118,6 +125,11 @@ public class SchwabApiExecutor {
         }
     }
 
+    /**
+     * Acquires a concurrency permit, runs the call with 429 retry, and always releases the permit.
+     *
+     * @throws IllegalStateException if interrupted while waiting for a permit
+     */
     private <T> T executePermittedWithRetry(String symbol, Function<String, T> apiCall) {
         try {
             concurrencyLimiter.acquire();
@@ -132,15 +144,18 @@ public class SchwabApiExecutor {
         }
     }
 
+    /** Applies {@code apiCall} to the symbol under {@link #executeWithRetry(String, Supplier)}. */
     private <T> T invokeWithRetry(String symbol, Function<String, T> apiCall) {
         return executeWithRetry(symbol, () -> apiCall.apply(symbol));
     }
 
+    /** Returns true if the exception message indicates an HTTP 429 or rate-limit error. */
     private boolean isRateLimitError(Exception e) {
         String msg = e.getMessage();
         return msg != null && (msg.contains("429") || msg.toLowerCase().contains("rate limit"));
     }
 
+    /** Stops accepting tasks on bean destruction and waits up to 30 seconds for running calls before forcing shutdown. */
     @PreDestroy
     public void shutdown() {
         log.info("Shutting down SchwabApiExecutor thread pool");

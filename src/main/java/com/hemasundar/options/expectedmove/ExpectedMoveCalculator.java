@@ -195,6 +195,12 @@ public class ExpectedMoveCalculator {
         return decimal <= MAX_VALID_DECIMAL_IV ? decimal : null;
     }
 
+    /**
+     * Tier 1: blends ATM straddle (60%), first OTM strangle (30%) and second OTM strangle (10%) after
+     * checking earnings proximity, strike spacing, quote quality and a 1.05x straddle sanity cap.
+     *
+     * @return a valid symmetric result, or a circuit-breaker result describing why Tier 1 was skipped
+     */
     private ExpectedMoveResult tryTier1FiveStrikeBlend(
             List<StrikeRow> rows,
             int atmIdx,
@@ -262,6 +268,10 @@ public class ExpectedMoveCalculator {
                 "Tier 1 5-strike blend (60/30/10)");
     }
 
+    /**
+     * Builds a valid symmetric expected-move result around spot; the lower bound is floored at zero
+     * and the downside move is adjusted accordingly.
+     */
     private ExpectedMoveResult buildSymmetricResult(
             double spotPrice,
             double em,

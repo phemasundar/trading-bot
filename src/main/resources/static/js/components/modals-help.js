@@ -431,6 +431,13 @@ function showScreenerTypeHelp(event) {
     showFilterHelp(event, key, label);
 }
 
+/**
+ * Wraps a delegated click element and DOM event into a minimal event-like object for help popover handlers.
+ *
+ * @param {HTMLElement} el - Element carrying `data-action` attributes.
+ * @param {Event|null} e - Original DOM event, if available.
+ * @returns {{currentTarget: HTMLElement, target: EventTarget, stopPropagation: Function, preventDefault: Function}}
+ */
 const wrapHelpEvent = (el, e) => ({
     currentTarget: el, target: e ? e.target : el,
     stopPropagation: () => e && e.stopPropagation(), preventDefault: () => e && e.preventDefault()

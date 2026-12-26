@@ -178,6 +178,15 @@ public class OptionFilterValueResolver {
         return null;
     }
 
+    /**
+     * Resolves the {@link OptionChainResponse.OptionData} in {@code legs} matching a normalized
+     * leg prefix ({@code LEG1}–{@code LEG4}, {@code SHORTLEG}, {@code LONGLEG}, {@code PUTSHORT},
+     * {@code CALLSHORT}, etc.).
+     *
+     * @param legs      ordered trade legs to search
+     * @param legPrefix raw or underscore-separated leg identifier
+     * @return matching option contract data, or {@code null} if {@code legs} is empty or no leg matches
+     */
     private static OptionChainResponse.OptionData findLegInTrade(List<TradeLeg> legs, String legPrefix) {
         if (CollectionUtils.isEmpty(legs)) {
             return null;

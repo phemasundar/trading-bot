@@ -132,6 +132,17 @@ public class TradeHistoryRepository {
         return trades;
     }
 
+    /**
+     * Queries {@code historical_trades} for a symbol (optionally filtered by strategy), newest first,
+     * and hydrates each {@code trade_data} payload into a {@link Trade}, back-filling symbol, expiry and
+     * trade details omitted by the compact storage format.
+     *
+     * @param symbol     ticker symbol
+     * @param strategyId strategy ID filter, or blank for all strategies
+     * @param limit      max rows; defaults to 50 when not positive
+     * @return hydrated trades, empty if none found
+     * @throws IOException if the request fails or returns a non-200 status
+     */
     private List<Trade> fetchHistoricalTradesFromSupabase(String symbol, String strategyId, int limit) throws IOException {
         try {
             int fetchLimit = limit > 0 ? limit : 50;
@@ -212,6 +223,7 @@ public class TradeHistoryRepository {
         return root;
     }
 
+    /** Removes, in place, all direct fields of the node whose value is null or JSON null. */
     private void stripNullFields(ObjectNode node) {
         Iterator<Map.Entry<String, JsonNode>> it = node.fields();
         while (it.hasNext()) {

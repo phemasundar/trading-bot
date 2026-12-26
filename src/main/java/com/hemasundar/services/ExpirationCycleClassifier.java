@@ -129,6 +129,7 @@ public class ExpirationCycleClassifier {
         return Math.round(value * 10_000.0) / 10_000.0;
     }
 
+    /** Returns the option's IV percentage, or {@code null} if it is null, non-finite, non-positive or above {@code MAX_REASONABLE_IV_PCT}. */
     private static Double validIvPct(OptionData opt) {
         if (opt == null) {
             return null;
@@ -140,6 +141,7 @@ public class ExpirationCycleClassifier {
         return iv;
     }
 
+    /** Returns the trimmed expiration type from the row's call, else put; {@code null} if neither has one. */
     private static String firstNonBlankType(StrikeRow row) {
         if (row.call() != null && StringUtils.isNotBlank(row.call().getExpirationType())) {
             return row.call().getExpirationType().trim();
@@ -150,6 +152,7 @@ public class ExpirationCycleClassifier {
         return null;
     }
 
+    /** Heuristic monthly check: third Friday (day 15-21), or the preceding Thursday (day 14-20) when Friday is a holiday. */
     private static boolean isThirdFridayMonthly(LocalDate date) {
         if (date == null) {
             return false;

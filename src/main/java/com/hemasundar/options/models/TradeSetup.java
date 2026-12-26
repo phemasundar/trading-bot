@@ -91,10 +91,16 @@ public interface TradeSetup {
     }
 
     // Optional metric for strategies like LEAPs
+    /** Annualized break-even growth required (%); {@code null} when the strategy does not compute it. */
     default Double getBreakevenCAGR() {
         return null;
     }
 
+    /**
+     * Return on risk annualized to a 365-day basis, in percent.
+     *
+     * @return annualized return on risk, or {@code null} if max loss or DTE is non-positive
+     */
     default Double getReturnOnRiskCAGR() {
         if (getMaxLoss() <= 0 || getDaysToExpiration() <= 0) return null;
         double rawRoR = getReturnOnRisk() / 100.0;

@@ -34,6 +34,10 @@ public class ExecutionEventBroadcaster {
         return subscribe(initialStatus, () -> new SseEmitter(0L));
     }
 
+    /**
+     * Registers a subscriber using the supplied emitter factory (allows test injection); behaves
+     * like {@link #subscribe(Map)}.
+     */
     SseEmitter subscribe(Map<String, Object> initialStatus, Supplier<SseEmitter> emitterFactory) {
         SseEmitter emitter = emitterFactory.get();
         emitters.add(emitter);
@@ -85,16 +89,19 @@ public class ExecutionEventBroadcaster {
         }
     }
 
+    /** Returns the number of currently connected SSE subscribers. */
     int getSubscriberCount() {
         return emitters.size();
     }
 
+    /** Sends a named event to every subscriber; failed subscribers are removed. */
     private void broadcastEvent(String eventName, Object data) {
         for (SseEmitter emitter : emitters) {
             sendEvent(emitter, eventName, data);
         }
     }
 
+    /** Sends a named event to one emitter, removing it from the subscriber list if the send fails. */
     private void sendEvent(SseEmitter emitter, String eventName, Object data) {
         try {
             emitter.send(SseEmitter.event().name(eventName).data(data));

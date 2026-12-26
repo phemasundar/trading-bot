@@ -99,6 +99,12 @@ public class CustomExecutionRepository {
         log.debug("Deleted custom execution result with id={}", id);
     }
 
+    /**
+     * Builds the Supabase JSON payload for a custom execution result (name, timing, trade count,
+     * trades and optional filter config).
+     *
+     * @param includeCreatedAt when true, stamps {@code created_at} with the current instant
+     */
     private ObjectNode buildPayloadNode(
             ObjectMapper mapper, StrategyResult result, boolean includeCreatedAt) {
         ObjectNode payloadNode = mapper.createObjectNode();
@@ -116,6 +122,12 @@ public class CustomExecutionRepository {
         return payloadNode;
     }
 
+    /**
+     * Maps a Supabase row to a {@link StrategyResult}, hydrating trades and filter config. A missing
+     * or unparseable {@code created_at} falls back to the current instant.
+     *
+     * @throws IOException if the row is malformed or trades cannot be deserialized
+     */
     private StrategyResult parseCustomExecutionResult(ObjectMapper mapper, JsonNode node) throws IOException {
         try {
             String strategyName = node.get("strategy_name").asText();

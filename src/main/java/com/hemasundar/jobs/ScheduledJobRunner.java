@@ -53,6 +53,7 @@ public class ScheduledJobRunner implements CommandLineRunner {
         }
     }
 
+    /** Terminates the JVM with the given status; overridable so tests can avoid exiting. */
     protected void exit(int status) {
         System.exit(status);
     }

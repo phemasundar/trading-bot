@@ -16,8 +16,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ExecutionAlert {
 
+    /** Alert severity levels surfaced in {@code /api/status}. */
     public enum Severity {
+        /** Degraded or non-fatal issue encountered during execution. */
         WARNING,
+        /** Execution or persistence failure. */
         ERROR
     }
 

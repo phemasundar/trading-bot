@@ -24,6 +24,14 @@ import java.util.Optional;
  */
 public class ShortPutStrategy extends AbstractTradingStrategy {
 
+    /**
+     * Creates a Short Put strategy.
+     *
+     * @param strategyType     strategy type (expected {@link StrategyType#SHORT_PUT})
+     * @param finnHubAPIs      earnings/fundamentals API client
+     * @param thinkOrSwimAPIs  Schwab option chain API client
+     * @param ivDataRepository optional IV history repository
+     */
     public ShortPutStrategy(StrategyType strategyType,
                             FinnHubAPIs finnHubAPIs,
                             ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -71,6 +79,7 @@ public class ShortPutStrategy extends AbstractTradingStrategy {
         return applyTradeMathFilterExpressions(tradePipeline, filter, chain, expiryDate).run(mapped);
     }
 
+    /** Maps a surviving candidate to a {@link ShortPut} trade setup. */
     private TradeSetup buildTradeSetup(ShortPutCandidate c) {
         return ShortPut.builder()
                 .shortPut(c.shortLeg())
@@ -83,25 +92,31 @@ public class ShortPutStrategy extends AbstractTradingStrategy {
                 .build();
     }
 
+    /** A single put leg with the underlying price, deriving trade economics per contract (x100). */
     private record ShortPutCandidate(OptionData shortLeg, double currentPrice) {
 
+        /** Credit received per contract (bid x 100). */
         double netCredit() {
             return shortLeg.getBid() * 100;
         }
 
+        /** Max loss if the stock goes to zero: (strike - bid) x 100, floored at 0. */
         double maxLoss() {
             double loss = (shortLeg.getStrikePrice() - shortLeg.getBid()) * 100;
             return Math.max(loss, 0);
         }
 
+        /** Net credit as a percentage of max loss; 0 when max loss is 0. */
         double returnOnRisk() {
             return maxLoss() > 0 ? (netCredit() / maxLoss()) * 100 : 0;
         }
 
+        /** Strike minus premium received. */
         double breakEvenPrice() {
             return shortLeg.getStrikePrice() - shortLeg.getBid();
         }
 
+        /** Percentage drop from the current price to break-even; 0 when price is non-positive. */
         double breakEvenPercentage() {
             return currentPrice > 0
                     ? ((currentPrice - breakEvenPrice()) / currentPrice) * 100

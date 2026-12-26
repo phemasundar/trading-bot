@@ -41,6 +41,9 @@ public class SchwabTokenGenerator {
         this(schwabConfig, RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
     }
 
+    /**
+     * Package-private constructor allowing a custom {@link RestClient.Builder} (used by tests); HTTP error statuses are not thrown.
+     */
     SchwabTokenGenerator(SchwabConfig schwabConfig, RestClient.Builder restClientBuilder) {
         this.schwabConfig = schwabConfig;
         this.restClient = restClientBuilder

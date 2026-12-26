@@ -247,6 +247,18 @@ public class StrategyExecutionService {
         }
     }
 
+    /**
+     * Runs a batch of strategies, sharing quotes, technical-indicator and option-chain data across them.
+     * Prepares each strategy (earnings pull, technical screening), then streams option chains in
+     * micro-batches by symbol, evaluates every subscribed strategy, and finalizes strategies as soon as
+     * their symbols are exhausted. Stops early when a stop is requested.
+     *
+     * @param strategies strategy configurations to execute
+     * @param customResultIds optional per-strategy custom result ids (matched by index)
+     * @param cache option chain cache shared across the batch
+     * @param isCustomExecution true for user-submitted custom runs
+     * @return results of all strategies that were finalized
+     */
     private List<StrategyResult> executeStrategyBatch(
             List<OptionsConfig> strategies,
             List<Long> customResultIds,
@@ -392,6 +404,7 @@ public class StrategyExecutionService {
                 .collect(Collectors.toList());
     }
 
+    /** Publishes the current task label (with position in the batch for custom runs) to the execution state tracker. */
     private void updateCurrentExecutionTask(StrategyExecutionContext ctx, int totalStrategies) {
         if (ctx.isCustomExecution) {
             executionStateTracker.setCurrentExecutionTask(String.format("Custom Strategy: %s (%d of %d)",
@@ -401,6 +414,7 @@ public class StrategyExecutionService {
         }
     }
 
+    /** Finalizes leading strategies that have no symbols left to evaluate, preserving order; stops at the first strategy still pending. */
     private void finalizeReadyZeroSymbolStrategies(List<StrategyExecutionContext> contexts, int totalStrategies) {
         for (StrategyExecutionContext ctx : contexts) {
             if (executionStateTracker.isStopping()) {
@@ -420,6 +434,7 @@ public class StrategyExecutionService {
         }
     }
 
+    /** Evaluates one symbol for one strategy using the cached option chain and records trades; failures are logged and raised as tracker alerts (auth errors flag the execution as auth-failed). */
     private void evaluateSymbolForStrategy(StrategyExecutionContext ctx, String symbol, OptionChainCache cache) {
         OptionsConfig config = ctx.config;
         AbstractTradingStrategy strategy = config.getStrategy();
@@ -450,6 +465,7 @@ public class StrategyExecutionService {
         }
     }
 
+    /** Marks the strategy context finalized (idempotent) and builds its {@link StrategyResult} via the result finalizer. */
     private void finalizeStrategyContext(StrategyExecutionContext ctx) {
         if (ctx.finalized) {
             return;

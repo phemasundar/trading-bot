@@ -130,6 +130,16 @@ public class StrategyResultFinalizer {
         }
     }
 
+    /**
+     * Persists a finalized {@link StrategyResult} to {@code latest_strategy_results} for standard
+     * runs, or inserts/updates {@code custom_execution_results} for custom runs, recording an
+     * execution alert if persistence throws {@link IOException}.
+     *
+     * @param config            strategy execution configuration
+     * @param result            finalized result payload to persist
+     * @param isCustomExecution {@code true} when triggered as a custom execution
+     * @param customResultId    existing custom result ID to update, or {@code null} to insert
+     */
     private void persistResult(
             OptionsConfig config,
             StrategyResult result,

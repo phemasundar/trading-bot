@@ -6,10 +6,15 @@ import java.util.function.BiPredicate;
  * Binary comparison operators supported in dynamic mathematical filter expressions.
  */
 public enum RelationalOperator {
+    /** Greater than or equal ({@code >=}). */
     GREATER_THAN_OR_EQUAL(">=", (a, b) -> a >= b),
+    /** Less than or equal ({@code <=}). */
     LESS_THAN_OR_EQUAL("<=", (a, b) -> a <= b),
+    /** Approximate equality ({@code ==}), true when operands differ by less than 0.0001. */
     EQUAL("==", (a, b) -> Math.abs(a - b) < 0.0001),
+    /** Strictly greater than ({@code >}). */
     GREATER_THAN(">", (a, b) -> a > b),
+    /** Strictly less than ({@code <}). */
     LESS_THAN("<", (a, b) -> a < b);
 
     private final String symbol;
@@ -31,6 +36,12 @@ public enum RelationalOperator {
         throw new IllegalArgumentException("Unknown relational operator symbol: " + symbol);
     }
 
+    /**
+     * Creates an operator with its expression token and comparison logic.
+     *
+     * @param symbol    operator token as written in expressions
+     * @param evaluator predicate comparing actual (left) to target (right)
+     */
     RelationalOperator(String symbol, BiPredicate<Double, Double> evaluator) {
         this.symbol = symbol;
         this.evaluator = evaluator;

@@ -120,6 +120,14 @@ public class FilterParser {
     }
 
     @SuppressWarnings("unchecked")
+    /**
+     * Normalizes a raw filter map: drops null values, coerces known int/double/string-list fields,
+     * and recursively normalizes leg sub-maps (tagging each with its {@code legName}).
+     *
+     * @param source     raw filter properties
+     * @param isLegScope true when normalizing the contents of a leg map (nested leg keys are not expanded)
+     * @return new ordered map with normalized values
+     */
     private static Map<String, Object> normalizeMap(Map<String, Object> source, boolean isLegScope) {
         Map<String, Object> result = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : source.entrySet()) {
@@ -149,6 +157,16 @@ public class FilterParser {
         return result;
     }
 
+    /**
+     * Parses condition strings into {@link MathExpression}s and validates their variables.
+     *
+     * @param rules           condition strings to parse
+     * @param isLegCondition  true to validate against leg-scoped variables
+     * @param scope           human-readable scope name used in error messages
+     * @return parsed expressions, one per rule
+     * @throws IllegalStateException    if any rule fails to parse
+     * @throws IllegalArgumentException if an expression references an unknown variable
+     */
     private static List<MathExpression> parseAndValidate(List<String> rules, boolean isLegCondition, String scope) {
         List<MathExpression> parsed = MathExpressionParser.parseRules(rules);
         if (parsed.size() != rules.size()) {
@@ -162,6 +180,7 @@ public class FilterParser {
         return parsed;
     }
 
+    /** Appends each parsed expression to the target list unless an equal expression is already present. */
     private static void appendUnique(List<MathExpression> target, List<MathExpression> parsed) {
         for (MathExpression expr : parsed) {
             if (!target.contains(expr)) {
@@ -170,12 +189,14 @@ public class FilterParser {
         }
     }
 
+    /** Sets the leg's name when the leg exists and has no name yet. */
     private static void setLegNameIfPresent(LegFilter leg, String name) {
         if (leg != null && StringUtils.isBlank(leg.getLegName())) {
             leg.setLegName(name);
         }
     }
 
+    /** Parses and validates a leg's string conditions and merges them into its filter expressions. */
     private static void initLegExpressions(LegFilter leg) {
         if (leg == null || CollectionUtils.isEmpty(leg.getConditions())) {
             return;
@@ -188,6 +209,15 @@ public class FilterParser {
         }
     }
 
+    /**
+     * Verifies the left (and non-numeric right) variables of an expression are supported by
+     * {@link OptionFilterValueResolver}.
+     *
+     * @param expr           parsed expression (ignored if null)
+     * @param rule           original rule text, used in error messages
+     * @param isLegCondition true to check the left variable against leg-scoped variables
+     * @throws IllegalArgumentException if a variable is unknown
+     */
     private static void validateConditionVariables(MathExpression expr, String rule, boolean isLegCondition) {
         if (expr == null) {
             return;
@@ -206,6 +236,7 @@ public class FilterParser {
         }
     }
 
+    /** Returns true if the string parses as a double. */
     private static boolean isNumeric(String str) {
         try {
             Double.parseDouble(str);
@@ -215,6 +246,11 @@ public class FilterParser {
         }
     }
 
+    /**
+     * Copies root-level expressions with a dotted leg prefix (e.g. {@code SHORT_LEG.DELTA}) into the
+     * matching leg's expressions with the prefix stripped. Expressions comparing against non-leg
+     * variables stay in the trade pipeline only.
+     */
     private static void routeLegExpressions(OptionsStrategyFilter filter) {
         if (CollectionUtils.isEmpty(filter.getFilterExpressions())) {
             return;
@@ -254,6 +290,7 @@ public class FilterParser {
     }
 
     @SuppressWarnings("unchecked")
+    /** Converts a list or comma-separated string into a list of trimmed, non-blank strings. */
     private static List<String> toStringList(Object value) {
         if (value instanceof List<?> list) {
             return list.stream().map(Object::toString).collect(Collectors.toList());
@@ -264,10 +301,12 @@ public class FilterParser {
                 .collect(Collectors.toList());
     }
 
+    /** Coerces a number or numeric string to int. */
     private static int toInt(Object value) {
         return value instanceof Number num ? num.intValue() : Integer.parseInt(value.toString());
     }
 
+    /** Coerces a number or numeric string to double. */
     private static double toDouble(Object value) {
         return value instanceof Number num ? num.doubleValue() : Double.parseDouble(value.toString());
     }

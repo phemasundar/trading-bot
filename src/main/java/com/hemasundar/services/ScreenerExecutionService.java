@@ -58,6 +58,24 @@ public class ScreenerExecutionService {
     private final PriceHistoryCache priceHistoryCache;
     private final QuotesCache quotesCache;
 
+    /**
+     * Spring-injected constructor; null caches and state tracker fall back to fresh instances.
+     *
+     * @param ivDataRepository                         IV statistics repository (cache cleared before each run)
+     * @param screenerResultRepository                 persistence for global screener results
+     * @param customScreenerRepository                 persistence for custom screener results
+     * @param securitiesResolver                       resolves securities lists from YAML files
+     * @param executionStateTracker                    tracks task, alerts and cancellation
+     * @param thinkOrSwimAPIs                          Schwab market data client
+     * @param telegramUtils                            Telegram alert sender
+     * @param technicalScreener                        technical/fundamental indicator screener
+     * @param priceDropScreener                        price-drop and 52-week-high-drop screener
+     * @param strategiesConfigLoader                   loader for screener definitions
+     * @param schwabApiExecutor                        bounded executor for Schwab API calls
+     * @param technicalIndicatorPreCalculationService  indicator pre-calculation/persistence service
+     * @param priceHistoryCache                        price history cache
+     * @param quotesCache                              quotes cache
+     */
     @Autowired
     public ScreenerExecutionService(
             IVDataRepository ivDataRepository,
@@ -90,6 +108,7 @@ public class ScreenerExecutionService {
         this.quotesCache = quotesCache != null ? quotesCache : new QuotesCache();
     }
 
+    /** Convenience constructor that creates new price history and quotes caches; see the full constructor for parameters. */
     public ScreenerExecutionService(
             IVDataRepository ivDataRepository,
             ScreenerResultRepository screenerResultRepository,
@@ -126,6 +145,12 @@ public class ScreenerExecutionService {
                 : Collections.emptyList();
     }
 
+    /**
+     * Executes the selected global screeners and persists their results.
+     *
+     * @param screenerIndices indices into {@code allScreeners} to run
+     * @param allScreeners    all configured screeners
+     */
     public void executeScreeners(Set<Integer> screenerIndices, List<ScreenerConfig> allScreeners) {
         executeScreenersInternal(screenerIndices, allScreeners, false, null);
     }
@@ -186,6 +211,13 @@ public class ScreenerExecutionService {
         }
     }
 
+    /**
+     * Runs the screeners at the given indices sequentially after clearing the IV cache and prewarming caches;
+     * stops early if cancellation is requested. Out-of-range indices are ignored.
+     *
+     * @param isCustom       whether results are saved as custom screener results
+     * @param customResultId existing custom result ID to update in place, or null
+     */
     private void executeScreenersInternal(Set<Integer> screenerIndices, List<ScreenerConfig> allScreeners, boolean isCustom, Long customResultId) {
         if (CollectionUtils.isEmpty(screenerIndices) || allScreeners == null) {
             log.debug("No screener indices provided, skipping technical screeners");
@@ -214,6 +246,10 @@ public class ScreenerExecutionService {
         }
     }
 
+    /**
+     * Prewarms price history, quote and technical indicator caches for the distinct symbols
+     * across all given screener configs; failures are reported as execution alerts.
+     */
     private void prewarmCachesForConfigs(List<ScreenerConfig> configs) {
         List<String> allSymbolsToPrewarm = configs.stream()
                 .filter(s -> s.getSecurities() != null)
@@ -239,6 +275,13 @@ public class ScreenerExecutionService {
         technicalIndicatorPreCalculationService.preCalculateAll(allSymbolsToPrewarm, prewarmAlertCallback);
     }
 
+    /**
+     * Runs one screener (by its type), sends a Telegram alert when matches are found and
+     * saves the result to Supabase (inserting or updating a custom result). Errors are recorded as alerts, not thrown.
+     *
+     * @param isCustom       whether to persist as a custom screener result
+     * @param customResultId existing custom result ID to update in place, or null
+     */
     private void executeSingleScreener(ScreenerConfig screenerConfig, boolean isCustom, Long customResultId) {
         long screenerStartTime = System.currentTimeMillis();
 

@@ -31,6 +31,14 @@ import java.util.stream.Collectors;
 @Slf4j
 public class LongCallLeapStrategy extends AbstractTradingStrategy {
 
+    /**
+     * Creates a Long Call LEAP strategy.
+     *
+     * @param strategyType      strategy type (expected {@link StrategyType#LONG_CALL_LEAP})
+     * @param finnHubAPIs       earnings/fundamentals API client
+     * @param thinkOrSwimAPIs   Schwab option chain API client
+     * @param ivDataRepository  optional IV history repository
+     */
     public LongCallLeapStrategy(StrategyType strategyType,
                                 FinnHubAPIs finnHubAPIs,
                                 ThinkOrSwimAPIs thinkOrSwimAPIs,
@@ -112,6 +120,11 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         return applyTradeMathFilterExpressions(tradePipeline, filter, chain, expiryDate).run(mapped);
     }
 
+    /**
+     * Computes LEAP economics for a single call: extrinsic value, margin/dividend/savings-adjusted
+     * cost of option vs. buying stock on margin, break-even %, break-even CAGR and cost savings %.
+     * Missing margin/savings rates are treated as 0.
+     */
     private LeapCandidate createCandidate(OptionData call,
                                           double currentPrice,
                                           double dividendYield,
@@ -163,6 +176,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
                 costSavingsPercent);
     }
 
+    /** Maps a filtered {@link LeapCandidate} to a {@link LongCallLeap} trade setup (net credit is the negative premium x 100). */
     private TradeSetup buildTradeSetup(LeapCandidate c) {
         double netCredit = -c.callPremium() * 100;
         double breakEven = c.strikePrice() + c.callPremium();
@@ -185,6 +199,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
                 .build();
     }
 
+    /** Returns the ordered filter names that may be relaxed, or {@code null} when the filter is not a {@link LongCallLeapFilter}. */
     private List<String> getRelaxationPriority(OptionsStrategyFilter filter) {
         if (filter instanceof LongCallLeapFilter leapFilter) {
             return leapFilter.getRelaxationPriority();
@@ -192,6 +207,13 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         return null;
     }
 
+    /**
+     * Re-runs the strict search with the expressions for the given filters (break-even CAGR, option price %,
+     * cost savings %) removed.
+     *
+     * @param filtersToRelax filter names/variables to drop from the expression list
+     * @return trades matching the relaxed filter; empty if the filter is not a {@link LongCallLeapFilter}
+     */
     private List<TradeSetup> findTradesWithRelaxation(OptionChainResponse chain,
                                                       OptionsStrategyFilter filter,
                                                       List<String> filtersToRelax) {
@@ -233,6 +255,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         return super.findTrades(chain, relaxedFilter);
     }
 
+    /** Merges two trade lists, adding relaxed LEAPs from {@code list2} only if no trade in {@code list1} has the same expiry and strike. */
     private List<TradeSetup> combineAndDeduplicate(List<TradeSetup> list1, List<TradeSetup> list2) {
         List<TradeSetup> combined = new ArrayList<>(list1);
 
@@ -252,6 +275,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         return combined;
     }
 
+    /** Sorts LEAP trades by the filter's sort priority (or the default) and returns at most {@code topN}. */
     private List<TradeSetup> getTopNTrades(List<TradeSetup> trades, int topN, OptionsStrategyFilter filter) {
         List<String> sortOrder = (filter instanceof LongCallLeapFilter leapFilter)
                 ? leapFilter.getSortPriority()
@@ -270,6 +294,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
                 .collect(Collectors.toList());
     }
 
+    /** Default sort fields: DTE, cost savings %, option price %, break-even CAGR. */
     private List<String> getDefaultSortPriority() {
         return Arrays.asList(
                 "daysToExpiration",
@@ -278,6 +303,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
                 "breakevenCAGR");
     }
 
+    /** Chains per-field comparators in the given order; falls back to longest DTE first when empty. */
     private Comparator<LongCallLeap> buildSortComparator(List<String> sortOrder) {
         Comparator<LongCallLeap> comparator = null;
         for (String field : sortOrder) {
@@ -287,6 +313,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         return comparator != null ? comparator : Comparator.comparingInt(LongCallLeap::getDaysToExpiration).reversed();
     }
 
+    /** Returns the comparator for a sort field name; unknown fields log a warning and sort by DTE descending. */
     private Comparator<LongCallLeap> getComparatorForField(String field) {
         return switch (field) {
             case "daysToExpiration" -> Comparator.comparingInt(LongCallLeap::getDaysToExpiration).reversed();
@@ -300,6 +327,7 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
         };
     }
 
+    /** Intermediate per-call LEAP metrics computed before filters are applied. */
     private record LeapCandidate(
             OptionData call,
             double currentPrice,

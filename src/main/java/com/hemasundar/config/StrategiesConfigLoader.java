@@ -246,6 +246,11 @@ public class StrategiesConfigLoader {
         return configs;
     }
 
+    /**
+     * Converts a YAML screener entry into a {@link ScreenerConfig}, building its technical/fundamental filters, resolving target securities and recording the filter config.
+     *
+     * @return resolved screener configuration
+     */
     private ScreenerConfig convertToScreenerConfig(
             ScreenerEntry entry,
             Map<String, List<String>> securitiesMap,
@@ -290,6 +295,11 @@ public class StrategiesConfigLoader {
                 .build();
     }
 
+    /**
+     * Converts a YAML strategy entry into an {@link OptionsConfig}: builds the strategy filter (applying term type, securities and static Greeks), resolves securities and the optional technical filter chain.
+     *
+     * @throws IllegalArgumentException if no strategy is registered for the entry's type
+     */
     private OptionsConfig convertToOptionsConfig(
             StrategyEntry entry,
             Map<String, List<String>> securitiesMap,
@@ -342,6 +352,11 @@ public class StrategiesConfigLoader {
                 .build();
     }
 
+    /**
+     * Resolves an entry's {@code technicalFilters} value, which is either an inline map or the name of a preset.
+     *
+     * @return filter map, or {@code null} if the named preset does not exist
+     */
     @SuppressWarnings("unchecked")
     private Map<String, Object> resolveTechnicalFiltersMap(
             Object technicalFilters,

@@ -312,6 +312,7 @@ public class SecurityIndicatorsRepository {
         }
     }
 
+    /** Copies IV percentile, IV rank, current IV and record count from {@code stats} onto the result; no-op if either is null or empty. */
     private void applyStatsToResult(ScreeningResult res, Map<String, Object> stats) {
         if (res == null || stats == null || stats.isEmpty()) {
             return;
@@ -330,6 +331,11 @@ public class SecurityIndicatorsRepository {
         }
     }
 
+    /**
+     * Maps a {@code latest_security_indicators} row to a {@link ScreeningResult}, unpacking RSI, Bollinger, moving averages, volume and volatility JSON columns.
+     *
+     * @return the result, or {@code null} if the row cannot be parsed
+     */
     private ScreeningResult mapJsonToScreeningResult(ObjectMapper mapper, JsonNode node) {
         try {
             ScreeningResult.ScreeningResultBuilder builder = ScreeningResult.builder()

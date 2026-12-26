@@ -149,6 +149,13 @@ const MOBILE_BOTTOM_NAV_ITEMS = [
     { href: '/securities.html', aliases: ['/securities'], icon: '📁', label: 'Securities' }
 ];
 
+/**
+ * Returns whether `pathname` matches a navigation item's primary `href` or any configured `aliases`.
+ *
+ * @param {{href: string, aliases?: string[]}} item - Navigation entry to check.
+ * @param {string} pathname - Current window pathname.
+ * @returns {boolean}
+ */
 function isRouteMatch(item, pathname) {
     return item.href === pathname || (item.aliases && item.aliases.includes(pathname));
 }
@@ -186,6 +193,13 @@ function renderMobileBottomNav(currentPathname, hostEl) {
     return nav;
 }
 
+/**
+ * Populates `nav.sidebar[data-sidebar]` with active-route highlighting, binds the theme toggle,
+ * and renders the mobile bottom navigation bar.
+ *
+ * @param {HTMLElement|null} [targetEl] - Optional explicit sidebar container element.
+ * @param {string} [currentPathname] - Optional pathname override for active-link matching.
+ */
 function renderAppSidebar(targetEl, currentPathname) {
     if (typeof document === 'undefined') return;
     const sidebar = targetEl || document.querySelector('nav.sidebar[data-sidebar]');

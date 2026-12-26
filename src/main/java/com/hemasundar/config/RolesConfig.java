@@ -19,6 +19,7 @@ public class RolesConfig {
 
     private RolePages readonly;
 
+    /** Page-access settings for a single role. */
     @Data
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)

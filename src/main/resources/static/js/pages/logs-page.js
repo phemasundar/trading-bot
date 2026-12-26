@@ -105,6 +105,11 @@ function startLogPolling() {
     startLogPollingFallback();
 }
 
+/**
+ * Fetches `/api/filter-logs` and renders the grouped log tree, or shows the empty state / an error message.
+ *
+ * @returns {Promise<void>}
+ */
 async function loadLogs() {
     const container = document.getElementById('logsContainer');
     const empty = document.getElementById('logsEmpty');
@@ -124,6 +129,11 @@ async function loadLogs() {
     }
 }
 
+/**
+ * Clears server-side filter logs via `/api/filter-logs/clear`, reloads the view and shows a toast with the outcome.
+ *
+ * @returns {Promise<void>}
+ */
 async function clearLogs() {
     try {
         await API.post('/api/filter-logs/clear');

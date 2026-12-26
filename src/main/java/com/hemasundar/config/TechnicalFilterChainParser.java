@@ -225,6 +225,7 @@ public class TechnicalFilterChainParser {
         periodValidator.validateExpression(expr, cfg);
     }
 
+    /** Applies the price-drop filter entry: sets the lookback days and adds its validated rule expressions. */
     private void applyPriceDropFilter(
             Object rawEntry,
             TechFilterConditions.TechFilterConditionsBuilder conditions,
@@ -240,6 +241,10 @@ public class TechnicalFilterChainParser {
         applyRulesAndValidate(entry.getConditions(), filterExpressions);
     }
 
+    /**
+     * Applies the historical-volatility filter entry: validates the configured period against the whitelist,
+     * sets the HV period and adds its validated rule expressions.
+     */
     private void applyHistoricalVolatilityFilter(
             Object rawEntry,
             TechFilterConditions.TechFilterConditionsBuilder conditions,
@@ -260,6 +265,10 @@ public class TechnicalFilterChainParser {
         applyRulesAndValidate(entry.getConditions(), filterExpressions);
     }
 
+    /**
+     * Applies the ATR filter entry: validates the configured period against the whitelist, sets the ATR
+     * filter (warns and skips it when the period is missing) and adds its validated rule expressions.
+     */
     private void applyAverageTrueRangeFilter(
             Object rawEntry,
             TechnicalIndicators.TechnicalIndicatorsBuilder indicators,

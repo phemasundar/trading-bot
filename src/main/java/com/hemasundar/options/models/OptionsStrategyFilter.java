@@ -136,6 +136,11 @@ public class OptionsStrategyFilter {
         return effective;
     }
 
+    /**
+     * Evaluates the right side of an expression as {@code number * scale + offset}.
+     *
+     * @return the constant value, or {@code null} if the right side is blank or not numeric (a variable)
+     */
     private Double resolveConstantRightValue(MathExpression expr) {
         if (StringUtils.isBlank(expr.getRightVariable())) {
             return null;

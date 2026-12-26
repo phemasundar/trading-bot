@@ -54,6 +54,10 @@ public class FinnHubAPIs {
                 RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
     }
 
+    /**
+     * Package-private constructor allowing a custom {@link RestClient.Builder} (e.g. mock server in tests).
+     * Non-2xx statuses are not thrown; callers inspect the status code.
+     */
     FinnHubAPIs(
             FinnHubConfig finnhubConfig,
             ApiErrorHandler apiErrorHandler,

@@ -21,6 +21,7 @@ public class TradeHashUtil {
 
     private static final ZoneId MARKET_ZONE = ZoneId.of("America/New_York");
 
+    /** Prevents instantiation of this static utility class. */
     private TradeHashUtil() {
         // Utility class
     }
@@ -68,6 +69,11 @@ public class TradeHashUtil {
         return sha256Hex(raw);
     }
 
+    /**
+     * Returns the lowercase hex SHA-256 digest of {@code input} (UTF-8).
+     *
+     * @throws IllegalStateException if SHA-256 is unavailable
+     */
     private static String sha256Hex(String input) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -78,6 +84,9 @@ public class TradeHashUtil {
         }
     }
 
+    /**
+     * Formats a leg as {@code ACTION_TYPE_STRIKE_QTY} for hashing; returns an empty string for a {@code null} leg.
+     */
     private static String formatLegStructural(TradeLegDTO leg) {
         if (leg == null) return "";
         return String.format(Locale.US, "%s_%s_%.2f_%d",

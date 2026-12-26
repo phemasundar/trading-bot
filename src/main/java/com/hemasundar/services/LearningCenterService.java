@@ -116,6 +116,10 @@ public class LearningCenterService {
         return snapshot;
     }
 
+    /**
+     * Loads the markdown descriptions (selected screener/educational files plus all strategy files)
+     * from the classpath, keyed by filename.
+     */
     private Map<String, String> loadMarkdownContents() {
         Map<String, String> contents = new LinkedHashMap<>();
         loadMarkdownFiles(
@@ -131,6 +135,14 @@ public class LearningCenterService {
         return contents;
     }
 
+    /**
+     * Reads classpath markdown resources matching the pattern into {@code contents}. Files whose name
+     * fails the filter or is already present are skipped; I/O failures are logged and ignored.
+     *
+     * @param classpathPattern resource pattern to resolve
+     * @param filenameFilter   predicate selecting filenames to load
+     * @param contents         output map of filename to UTF-8 content (mutated)
+     */
     private void loadMarkdownFiles(
             String classpathPattern,
             Predicate<String> filenameFilter,
@@ -158,6 +170,12 @@ public class LearningCenterService {
         }
     }
 
+    /**
+     * Builds a {@link StrategyDescriptionDto} from a markdown file: name from the first H1, summary
+     * from the body, and category/bias derived from configured Greeks or the filename.
+     *
+     * @return the DTO, or null if the content is blank
+     */
     private StrategyDescriptionDto parseMarkdown(String filename, String content) {
         if (StringUtils.isBlank(content)) {
             return null;
@@ -211,6 +229,13 @@ public class LearningCenterService {
     }
 
     @SuppressWarnings("unchecked")
+    /**
+     * Resolves display-formatted Greek polarities for the strategy whose type name matches the id,
+     * using {@code strategy-greeks.yml} (lazily loaded and cached when no config loader is injected).
+     *
+     * @param id strategy identifier (matched case-insensitively to a {@link StrategyType})
+     * @return ordered Greek-to-polarity map, or empty if no strategy/config matches
+     */
     private Map<String, String> resolveGreeksFromConfig(String id) {
         Optional<StrategyType> matchedType = Arrays.stream(StrategyType.values())
                 .filter(t -> t.name().equalsIgnoreCase(id))
@@ -250,6 +275,7 @@ public class LearningCenterService {
         return formatted;
     }
 
+    /** Removes bold/italic/code markdown markers from text; returns an empty string for null. */
     private String stripMarkdown(String text) {
         if (text == null) return "";
         return text.replace("**", "").replace("*", "").replace("`", "").trim();
@@ -266,6 +292,7 @@ public class LearningCenterService {
             "volga", new GreekMetadata("Volga (Vomma)", "∂²V/∂σ²", "Second-Order", "∂²V / ∂σ²", "OTM Wings: +Volga | ATM: ~0 Volga", "Vega convexity, tail risk & volatility smile")
     );
 
+    /** Static display metadata (symbol, order, derivative, exposure, impact) for an Option Greek. */
     private record GreekMetadata(String name, String symbol, String order, String derivative, String exposure, String impact) {}
 
     /**
@@ -333,6 +360,12 @@ public class LearningCenterService {
                 .findFirst();
     }
 
+    /**
+     * Builds a short plain-text summary from the first non-heading, non-math, non-table lines of the
+     * markdown, stopping once it exceeds 60 characters.
+     *
+     * @return the summary, or an empty string for blank content
+     */
     private String extractSummaryFromContent(String content) {
         if (StringUtils.isBlank(content)) {
             return "";

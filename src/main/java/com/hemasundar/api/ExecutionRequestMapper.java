@@ -214,6 +214,15 @@ public class ExecutionRequestMapper {
         return requests;
     }
 
+    /**
+     * Resolves the symbols to run against from a securities file and/or inline tickers.
+     *
+     * @param securitiesFile   securities YAML file name, may be blank
+     * @param inlineSecurities inline ticker list, may be blank
+     * @return non-empty list of symbols
+     * @throws IOException              if securities files cannot be loaded
+     * @throws IllegalArgumentException if neither source yields any symbols
+     */
     private List<String> resolveTargetSymbols(String securitiesFile, String inlineSecurities) throws IOException {
         Map<String, List<String>> securitiesMap = StringUtils.isNotBlank(securitiesFile)
                 ? securitiesResolver.loadSecuritiesMaps()
@@ -226,6 +235,12 @@ public class ExecutionRequestMapper {
         return symbols;
     }
 
+    /**
+     * Parses a numeric record id.
+     *
+     * @param rawId id text, may be blank
+     * @return the id, or null if blank or not a valid number
+     */
     private Long parseOptionalId(String rawId) {
         if (StringUtils.isBlank(rawId)) {
             return null;

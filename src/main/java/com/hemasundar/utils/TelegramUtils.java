@@ -45,6 +45,9 @@ public class TelegramUtils {
         this(telegramConfig, RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
     }
 
+    /**
+     * Package-private constructor allowing a custom {@link RestClient.Builder} (used by tests); HTTP error statuses are not thrown.
+     */
     TelegramUtils(TelegramConfig telegramConfig, RestClient.Builder restClientBuilder) {
         this.telegramConfig = telegramConfig;
         this.restClient = restClientBuilder
@@ -165,6 +168,11 @@ public class TelegramUtils {
         sendMessage(message.toString());
     }
 
+    /**
+     * Posts one message chunk to the Telegram {@code sendMessage} endpoint with HTML parse mode.
+     *
+     * @return {@code true} if Telegram responded with HTTP 200; {@code false} on any other status or exception
+     */
     private boolean sendSingleMessage(String botToken, String chatId, String message) {
         try {
             Map<String, String> payload = Map.of(
@@ -190,6 +198,11 @@ public class TelegramUtils {
         }
     }
 
+    /**
+     * Splits a message into chunks no longer than {@code maxLength}, preferring paragraph, line, then word boundaries.
+     *
+     * @return list of chunks; a single (possibly empty) element when no split is needed
+     */
     static List<String> splitMessage(String message, int maxLength) {
         if (message == null || message.length() <= maxLength) {
             return List.of(message == null ? "" : message);
@@ -212,6 +225,9 @@ public class TelegramUtils {
         return parts;
     }
 
+    /**
+     * Finds the best split index at or before {@code maxLength}: last blank line, newline or space in the second half of the window, else {@code maxLength}.
+     */
     private static int findSplitPoint(String text, int maxLength) {
         int doubleNewline = text.lastIndexOf("\n\n", maxLength);
         if (doubleNewline > maxLength / 2) {
@@ -231,6 +247,7 @@ public class TelegramUtils {
         return maxLength;
     }
 
+    /** Trims an ISO date/timestamp to {@code yyyy-MM-dd}; returns {@code "Unknown"} when blank. */
     private static String formatExpiryDate(String isoDate) {
         if (StringUtils.isBlank(isoDate)) {
             return "Unknown";
@@ -238,6 +255,9 @@ public class TelegramUtils {
         return isoDate.length() >= 10 ? isoDate.substring(0, 10) : isoDate;
     }
 
+    /**
+     * Escapes {@code &}, {@code <} and {@code >} for Telegram HTML mode while preserving {@code <b>} / {@code </b>} tags.
+     */
     static String escapeHtml(String text) {
         return text.replace("&", "&amp;")
                 .replace("<b>", "§BOLD_START§")

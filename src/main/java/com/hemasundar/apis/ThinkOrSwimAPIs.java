@@ -56,6 +56,10 @@ public class ThinkOrSwimAPIs {
                 RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));
     }
 
+    /**
+     * Package-private constructor allowing a custom {@link RestClient.Builder} (e.g. mock server in tests).
+     * Non-2xx statuses are not thrown; callers inspect the status code.
+     */
     ThinkOrSwimAPIs(
             TokenProvider tokenProvider,
             ApiErrorHandler apiErrorHandler,
@@ -168,6 +172,7 @@ public class ThinkOrSwimAPIs {
         return getQuote(symbol, null);
     }
 
+    /** Signals a Schwab 502 "Body buffer overflow" so callers can retry with a smaller request. */
     private static class BodyBufferOverflowException extends Exception {
     }
 
@@ -207,6 +212,12 @@ public class ThinkOrSwimAPIs {
         }
     }
 
+    /**
+     * Last-resort option chain fetch: retries with {@code strikeCount} starting at 200, reducing by 50
+     * on each 502 overflow.
+     *
+     * @throws RuntimeException if the request still overflows once {@code strikeCount} drops below 50
+     */
     private OptionChainResponse fetchWithStrikeCountFallback(String symbol) {
         int strikeCount = 200;
         while (true) {
@@ -228,6 +239,14 @@ public class ThinkOrSwimAPIs {
         }
     }
 
+    /**
+     * Performs a single {@code /chains} request.
+     *
+     * @param contractType {@code ALL}, {@code CALL} or {@code PUT}
+     * @param strikeCount  optional strike window; {@code null} for the API default
+     * @return parsed chain with a normalized symbol, or {@code null} on HTTP 400
+     * @throws BodyBufferOverflowException on 502 body-buffer overflow
+     */
     private OptionChainResponse fetchChain(
             String symbol, String contractType, Integer strikeCount) throws BodyBufferOverflowException {
         String schwabSymbol = toSchwabSymbol(symbol);
@@ -494,6 +513,7 @@ public class ThinkOrSwimAPIs {
         return canonical != null ? canonical.replace('.', '/') : null;
     }
 
+    /** Executes an authenticated JSON GET with the current bearer token; returns the raw response regardless of status. */
     private ResponseEntity<String> executeGet(URI uri) {
         return restClient.get()
                 .uri(uri)

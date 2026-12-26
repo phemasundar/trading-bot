@@ -22,6 +22,7 @@ public class FilterPipeline<T> {
     private final String expiry;
     private final List<NamedFilter<T>> steps = new ArrayList<>();
 
+    /** Creates a pipeline with the given logging context; use {@code forContext} factories. */
     private FilterPipeline(FilterLogStore logStore, String strategy, String symbol, String expiry) {
         this.logStore = logStore;
         this.strategy = strategy;
