@@ -1,6 +1,7 @@
 package com.hemasundar.services.supabase;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hemasundar.config.properties.SupabaseConfig;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import org.mockito.ArgumentCaptor;
@@ -32,6 +33,7 @@ public class IVDataRepositoryTest {
     @Mock
     private SupabaseClient client;
 
+    private SupabaseConfig supabaseConfig;
     private IVDataRepository repository;
     private ObjectMapper mapper;
 
@@ -40,8 +42,9 @@ public class IVDataRepositoryTest {
         MockitoAnnotations.openMocks(this);
         mapper = new ObjectMapper();
         when(client.getObjectMapper()).thenReturn(mapper);
-        repository = new IVDataRepository(client);
-        repository.setMinIVRecords(20);
+        supabaseConfig = new SupabaseConfig();
+        supabaseConfig.setIvMinRecords(20);
+        repository = new IVDataRepository(client, supabaseConfig);
     }
 
     @Test
@@ -234,8 +237,9 @@ public class IVDataRepositoryTest {
 
     @Test
     public void testFetchAndCacheBulkIVStats_IncludesMinRecordsParameter() throws IOException {
-        repository.setMinIVRecords(15);
+        supabaseConfig.setIvMinRecords(15);
         assertEquals(repository.getMinIVRecords(), 15);
+        assertEquals(new IVDataRepository(client, null).getMinIVRecords(), 0);
 
         when(client.post(anyString(), isNull(), anyString()))
                 .thenReturn(new SupabaseResponse(200, "[]"));
@@ -249,19 +253,19 @@ public class IVDataRepositoryTest {
 
     @Test(expectedExceptions = IllegalStateException.class)
     public void testGetIVRank_ThrowsWhenMinRecordsNotConfigured() throws Exception {
-        repository.setMinIVRecords(0);
+        supabaseConfig.setIvMinRecords(0);
         repository.getIVRank("AAPL");
     }
 
     @Test(expectedExceptions = IllegalStateException.class)
     public void testGetIVStats_ThrowsWhenMinRecordsNotConfigured() throws Exception {
-        repository.setMinIVRecords(0);
+        supabaseConfig.setIvMinRecords(0);
         repository.getIVStats("AAPL");
     }
 
     @Test(expectedExceptions = IllegalStateException.class)
     public void testGetIVStatsBulk_ThrowsWhenMinRecordsNotConfigured() {
-        repository.setMinIVRecords(0);
+        supabaseConfig.setIvMinRecords(0);
         repository.getIVStatsForSymbols(List.of("AAPL"));
     }
 

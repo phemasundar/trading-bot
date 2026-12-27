@@ -32,10 +32,10 @@ describe('Table Sorter & Metric Extractors', () => {
         expect(createSortableHeaderFn(null, null)('ticker', 'Ticker')).toBe('<th scope="col">Ticker</th>');
     });
 
-    test('computeTradeRorCagr and getTradeCostSavings handle numbers, strings, and fallbacks', () => {
-        expect(computeTradeRorCagr({ returnOnRiskCAGR: '18.5' })).toBeCloseTo(18.5);
-        expect(computeTradeRorCagr({ returnOnRisk: 10, dte: 365, maxLoss: 100 })).toBeCloseTo(10, 1);
-        expect(computeTradeRorCagr({})).toBeUndefined();
+    test('computeTradeRorCagr and getTradeCostSavings read backend-calculated numeric fields', () => {
+        expect(computeTradeRorCagr({ returnOnRiskCAGR: 18.5 })).toBeCloseTo(18.5);
+        expect(computeTradeRorCagr({ returnOnRisk: 10, dte: 365, maxLoss: 100 })).toBeNull();
+        expect(computeTradeRorCagr({})).toBeNull();
 
         expect(getTradeCostSavings({ costSavingsPercent: 12.3 })).toBe(12.3);
         expect(getTradeCostSavings({})).toBeNull();
@@ -48,7 +48,8 @@ describe('Table Sorter & Metric Extractors', () => {
         expect(compareTableRows({ maValues: { 50: 100 } }, { maValues: { 50: 120 } }, 'ma_50', -1)).toBeGreaterThan(0);
         expect(compareTableRows({ rsi: 30 }, { rsi: 60 }, 'rsi', 1)).toBeLessThan(0);
         expect(compareTableRows({}, {}, 'unknownKey', 1)).toBe(0);
-        expect(SCREENER_SORT_EXTRACTORS.volume({ totalVolume: 500 })).toBe(500);
+        expect(SCREENER_SORT_EXTRACTORS.volume({ volume: 500 })).toBe(500);
+        expect(SCREENER_SORT_EXTRACTORS.price({ currentPrice: 400 })).toBe(400);
     });
 
     test('reorderExistingTableRows moves rows in place and updates header arrows', () => {
@@ -86,7 +87,7 @@ describe('Table Sorter & Metric Extractors', () => {
                 annualizedNetExtrinsicValueToCapitalPercentage: 12,
                 breakevenCAGR: 15, breakEvenPercent: 2, returnOnRiskCAGR: 20,
                 marketCapB: 2500, _todayPct: 1.5, currentPrice: 400,
-                rsi: 65, ma200: 380, ma100: 390, ma50: 395, ma20: 398,
+                rsi: 65, maValues: { 200: 380, 50: 395 },
                 referencePrice: 410, dropPercent: 5
             },
             {
@@ -94,7 +95,7 @@ describe('Table Sorter & Metric Extractors', () => {
                 annualizedNetExtrinsicValueToCapitalPercentage: 18,
                 breakevenCAGR: 22, breakEvenPercent: 4, returnOnRiskCAGR: 30,
                 marketCapB: 3000, _todayPct: 2.8, currentPrice: 220,
-                rsi: 45, ma200: 200, ma100: 210, ma50: 215, ma20: 218,
+                rsi: 45, maValues: { 200: 200, 50: 215 },
                 referencePrice: 230, dropPercent: 12
             }
         ];
@@ -107,7 +108,7 @@ describe('Table Sorter & Metric Extractors', () => {
         handleTableSort(cardId, 'ticker');
         expect(appState.tableSortState[cardId].direction).toBe('desc');
 
-        const keys = ['expiry', 'extrinsic', 'breakeven', 'ror', 'marketCapB', 'todayPct', 'price', 'rsi', 'ma200', 'ma100', 'ma50', 'ma20', 'refPrice', 'dropPct'];
+        const keys = ['expiry', 'extrinsic', 'breakeven', 'ror', 'marketCapB', 'todayPct', 'price', 'rsi', 'ma_200', 'ma_50', 'refPrice', 'dropPct'];
         keys.forEach(key => expect(() => handleTableSort(cardId, key)).not.toThrow());
     });
 });

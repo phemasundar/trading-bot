@@ -357,8 +357,7 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
                 VOLUME: {
                     conditions: ['VOLUME >= 1000000']
                 }
-            },
-            technicalFilterSummary: 'RSI: BULLISH_CROSSOVER | BB: LOWER_BAND | HV_RANK >= 25'
+            }
         };
 
         const html = renderFilterGrid(filterConfig);
@@ -379,16 +378,6 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
 
         // CRITICAL: MUST NEVER contain [object Object]
         expect(html).not.toContain('[object Object]');
-    });
-
-    test('renderFilterGrid skips technicalFilterSummary without rendering fallback', () => {
-        const filterConfig = {
-            minDTE: 30,
-            technicalFilterSummary: 'RSI: BULLISH_CROSSOVER | BB: LOWER_BAND'
-        };
-        const html = renderFilterGrid(filterConfig);
-        expect(html).not.toContain('Tech Filters');
-        expect(html).not.toContain('RSI: BULLISH_CROSSOVER');
     });
 
     test('renderFilterGrid renders string preset for technicalFilters', () => {

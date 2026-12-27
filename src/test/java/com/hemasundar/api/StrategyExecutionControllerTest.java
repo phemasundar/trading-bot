@@ -21,7 +21,6 @@ import com.hemasundar.services.StrategyExecutionService;
 import com.hemasundar.services.supabase.CustomExecutionRepository;
 import com.hemasundar.services.supabase.StrategyResultRepository;
 import com.hemasundar.utils.SecuritiesResolver;
-import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
@@ -42,7 +41,9 @@ import java.util.Optional;
 import java.util.concurrent.RejectedExecutionException;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -79,8 +80,6 @@ public class StrategyExecutionControllerTest {
     @Mock
     private TechnicalFilterChainParser technicalFilterChainParser;
     @Mock
-    private WikipediaSecuritiesFetcher wikipediaFetcher;
-    @Mock
     private RolesConfigLoader rolesConfigLoader;
     @Mock
     private ApplicationConfigValidator configValidator;
@@ -92,20 +91,24 @@ public class StrategyExecutionControllerTest {
     private TaskExecutor taskExecutor;
 
     @BeforeMethod
-    public void setup() {
+    public void setup() throws IOException {
         MockitoAnnotations.openMocks(this);
         interceptor = new ConfigValidationInterceptor(configValidator, objectMapper);
         when(configValidator.validateConfig()).thenReturn(Collections.emptyList());
         when(configValidator.validateEarningsCache()).thenReturn(Optional.empty());
         when(configValidator.validateIVData()).thenReturn(Optional.empty());
         doReturn(true).when(stateTracker).tryStartGlobalExecution(nullable(String.class), nullable(Runnable.class));
+        doCallRealMethod().when(securitiesResolver)
+                .resolveTargetSymbols(nullable(String.class), nullable(String.class));
+        doCallRealMethod().when(securitiesResolver)
+                .resolveTargetSymbols(nullable(String.class), nullable(String.class), anyMap());
 
         SimpleAsyncTaskExecutor asyncExecutor = new SimpleAsyncTaskExecutor("test-exec-");
         asyncExecutor.setVirtualThreads(true);
         taskExecutor = asyncExecutor;
 
         executionRequestMapper = new ExecutionRequestMapper(
-                strategiesConfigLoader, securitiesResolver, wikipediaFetcher, technicalFilterChainParser);
+                strategiesConfigLoader, securitiesResolver, technicalFilterChainParser);
         strategyController = new StrategyExecutionController(
                 executionService, screenerExecutionService, stateTracker,
                 filterLogStore, strategyResultRepository, customExecutionRepository, executionRequestMapper, taskExecutor);

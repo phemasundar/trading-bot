@@ -174,22 +174,13 @@ function initTradeRowClicks() {
  * Opens a modal displaying historical trades similar to the selected trade setup.
  *
  * @param {string} cardId - Owning card or strategy identifier
- * @param {Object|string} tradeRaw - Trade DTO or HTML-escaped JSON string
+ * @param {Object} trade - Trade DTO resolved from `CardStore`
  * @param {Event|null} [event] - Originating click event to stop row propagation
  */
-function showTradeHistoryModal(cardId, tradeRaw, event) {
+function showTradeHistoryModal(cardId, trade, event) {
     if (event) event.stopPropagation();
 
-    let trade = tradeRaw;
-    if (typeof tradeRaw === 'string') {
-        try {
-            trade = JSON.parse(decodeAttr(tradeRaw));
-        } catch (e) {
-            trade = tradeRaw;
-        }
-    }
-
-    if (!trade || !trade.symbol) return;
+    if (!trade || typeof trade !== 'object' || !trade.symbol) return;
 
     const existingOverlay = document.getElementById('history-modal-overlay');
     if (existingOverlay) existingOverlay.remove();

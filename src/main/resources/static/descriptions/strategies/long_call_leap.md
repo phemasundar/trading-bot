@@ -307,12 +307,12 @@ The strategy features an advanced carrying-cost model comparing the money wasted
 #### `relaxationPriority` (List of Strings)
 - **What it does**: Defines the progressive relaxation order when fewer than N trades survive strict filtering.
 - **Supported fields**:
-  - `maxCAGRForBreakEven` (Relaxed first)
-  - `maxOptionPricePercent` (Relaxed second)
-  - `minCostSavingsPercent` (Relaxed last)
+  - `BREAKEVEN_CAGR` (Relaxed first)
+  - `OPTION_PRICE_PCT` (Relaxed second)
+  - `COST_SAVINGS_PCT` (Relaxed last)
 - **Why to use it**: If your strict hurdle rate (e.g. 10% CAGR) finds 0 trades, the engine relaxes that constraint to find the best available trade without abandoning hard risk boundaries (like max loss).
 - **How to use it**: In YAML or Custom Execute:
-  `["maxCAGRForBreakEven", "maxOptionPricePercent", "minCostSavingsPercent"]`
+  `["BREAKEVEN_CAGR", "OPTION_PRICE_PCT", "COST_SAVINGS_PCT"]`
 
 #### `sortPriority` (List of Strings)
 - **What it does**: Controls the multi-attribute comparator that ranks surviving trades.

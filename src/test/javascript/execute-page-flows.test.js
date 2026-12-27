@@ -171,7 +171,7 @@ describe('Execute Strategy Configuration', () => {
             filter: { minDTE: 30 }
         };
 
-        loadTemplateParams(escapeAttr(JSON.stringify(strategy)));
+        loadTemplateParams(strategy);
 
         expect(document.getElementById('alias-input').value).toContain('Test Strategy (Custom)');
         expect(document.getElementById('securities-input').value).toBe('AAPL, MSFT');
@@ -319,8 +319,7 @@ describe('Template and Result Filter Loading', () => {
             filter: { minDelta: 0.20 }
         };
 
-        const jsonStr = escapeAttr(JSON.stringify(strategy));
-        loadTemplateParams(jsonStr);
+        loadTemplateParams(strategy);
 
         expect(document.getElementById('alias-input').value).toContain('My Spread');
         expect(document.getElementById('securities-input').value).toBe('AAPL, MSFT');
@@ -449,8 +448,7 @@ describe('Template Parameters Loader', () => {
             }
         };
 
-        const jsonStr = escapeAttr(JSON.stringify(strategy));
-        loadTemplateParams(jsonStr);
+        loadTemplateParams(strategy);
 
         expect(document.getElementById('alias-input').value).toBe('Bull Put Template (Custom)');
         expect(document.getElementById('securities-input').value).toBe('AAPL, SPY');

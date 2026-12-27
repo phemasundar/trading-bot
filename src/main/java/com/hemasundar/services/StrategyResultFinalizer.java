@@ -58,13 +58,6 @@ public class StrategyResultFinalizer {
             boolean isCustomExecution,
             Long customResultId) {
         try {
-            if (config.hasTechnicalFilter() && config.getFilter() != null) {
-                config.getFilter().setTechnicalFilterSummary(
-                        config.getTechnicalFilterChain().getConditions() != null
-                                ? config.getTechnicalFilterChain().getConditions().getSummary()
-                                : null);
-            }
-
             StrategyResult result = StrategyResult.fromTrades(
                     config.getStrategyId(),
                     config.getName(),

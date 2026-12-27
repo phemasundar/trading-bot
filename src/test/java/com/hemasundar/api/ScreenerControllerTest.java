@@ -14,7 +14,6 @@ import com.hemasundar.services.supabase.CustomScreenerRepository;
 import com.hemasundar.technical.ScreenerConfig;
 import com.hemasundar.technical.ScreenerType;
 import com.hemasundar.utils.SecuritiesResolver;
-import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
@@ -32,7 +31,9 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -62,24 +63,26 @@ public class ScreenerControllerTest {
     @Mock
     private TechnicalFilterChainParser technicalFilterChainParser;
     @Mock
-    private WikipediaSecuritiesFetcher wikipediaFetcher;
-    @Mock
     private ApplicationConfigValidator configValidator;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @BeforeMethod
-    public void setup() {
+    public void setup() throws IOException {
         MockitoAnnotations.openMocks(this);
         when(configValidator.validateConfig()).thenReturn(Collections.emptyList());
         when(configValidator.validateEarningsCache()).thenReturn(Optional.empty());
         when(configValidator.validateIVData()).thenReturn(Optional.empty());
         doReturn(true).when(stateTracker).tryStartGlobalExecution(nullable(String.class), nullable(Runnable.class));
+        doCallRealMethod().when(securitiesResolver)
+                .resolveTargetSymbols(nullable(String.class), nullable(String.class));
+        doCallRealMethod().when(securitiesResolver)
+                .resolveTargetSymbols(nullable(String.class), nullable(String.class), anyMap());
 
         SimpleAsyncTaskExecutor taskExecutor = new SimpleAsyncTaskExecutor("test-screener-");
         taskExecutor.setVirtualThreads(true);
         ExecutionRequestMapper mapper = new ExecutionRequestMapper(
-                strategiesConfigLoader, securitiesResolver, wikipediaFetcher, technicalFilterChainParser);
+                strategiesConfigLoader, securitiesResolver, technicalFilterChainParser);
         ScreenerController controller = new ScreenerController(
                 screenerExecutionService, stateTracker, filterLogStore, customScreenerRepository, mapper, taskExecutor);
 

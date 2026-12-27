@@ -1,0 +1,16 @@
+## Local Developer Secrets Template
+## Copy this file to application-local.properties (git-ignored) and fill in your credentials.
+## Loaded automatically when no explicit active profile (e.g. production, test, e2e) is set.
+
+schwab.refresh-token=YOUR_SCHWAB_REFRESH_TOKEN
+schwab.app-key=YOUR_SCHWAB_APP_KEY
+schwab.app-secret=YOUR_SCHWAB_APP_SECRET
+
+finnhub.api-key=YOUR_FINNHUB_API_KEY
+
+telegram.bot-token=YOUR_TELEGRAM_BOT_TOKEN
+telegram.chat-id=YOUR_TELEGRAM_CHAT_ID
+
+supabase.url=https://YOUR_PROJECT_ID.supabase.co
+supabase.anon-key=YOUR_SUPABASE_ANON_KEY
+supabase.service-role-key=YOUR_SUPABASE_SERVICE_ROLE_KEY

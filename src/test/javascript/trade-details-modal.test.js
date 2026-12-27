@@ -94,9 +94,9 @@ describe('Trade Details & History Modal Tests', () => {
     test('showTradeHistoryModal renders similar trade results table with Date Found and without History button on API response', async () => {
         const mockMatches = [{ symbol: 'AAPL', returnOnRisk: 14.2, maxLoss: 120, expiryDate: '2026-08-21', dte: 10, foundDate: '2026-08-14' }];
         API.post = jest.fn().mockResolvedValueOnce(mockMatches);
-        const tradeStr = JSON.stringify({ symbol: 'AAPL', expiryDate: '2026-09-18' });
+        const trade = { symbol: 'AAPL', expiryDate: '2026-09-18' };
 
-        showTradeHistoryModal('pcs-123', tradeStr);
+        showTradeHistoryModal('pcs-123', trade);
         await new Promise(resolve => setTimeout(resolve, 20));
 
         const body = document.getElementById('history-modal-body');

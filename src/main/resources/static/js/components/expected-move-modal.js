@@ -10,13 +10,6 @@ import { API } from '../core/auth-api.js';
 import { createModalOverlay } from './modals-help.js';
 import {
     getTodayMarketDate,
-    computeCalendarDte,
-    isSnapshotStale,
-    formatCalculatedTimestamp,
-    formatNextEarnings,
-    formatMoveDisplay,
-    formatTierFullLabel,
-    computeSpectrumLayout,
     prepareActiveExpirations,
     selectDefaultExpiry,
     renderSpotlightHtml,
@@ -168,15 +161,5 @@ export {
     openExpectedMoveModal,
     setExpectedMoveFilter,
     selectExpectedMoveExpiry,
-    clearExpectedMoveCache,
-    getTodayMarketDate,
-    computeCalendarDte,
-    isSnapshotStale,
-    formatCalculatedTimestamp,
-    formatNextEarnings,
-    formatMoveDisplay,
-    formatTierFullLabel,
-    computeSpectrumLayout,
-    prepareActiveExpirations,
-    selectDefaultExpiry
+    clearExpectedMoveCache
 };

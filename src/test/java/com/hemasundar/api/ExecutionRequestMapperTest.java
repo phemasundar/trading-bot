@@ -15,7 +15,6 @@ import com.hemasundar.technical.TechFilterConditions;
 import com.hemasundar.technical.TechnicalFilterChain;
 import com.hemasundar.technical.TechnicalIndicators;
 import com.hemasundar.utils.SecuritiesResolver;
-import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.annotations.BeforeMethod;
@@ -27,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
@@ -40,16 +41,18 @@ public class ExecutionRequestMapperTest {
     @Mock
     private SecuritiesResolver securitiesResolver;
     @Mock
-    private WikipediaSecuritiesFetcher wikipediaFetcher;
-    @Mock
     private TechnicalFilterChainParser technicalFilterChainParser;
 
     private ExecutionRequestMapper mapper;
 
     @BeforeMethod
-    public void setUp() {
+    public void setUp() throws IOException {
         MockitoAnnotations.openMocks(this);
-        mapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, wikipediaFetcher, technicalFilterChainParser);
+        doCallRealMethod().when(securitiesResolver)
+                .resolveTargetSymbols(nullable(String.class), nullable(String.class));
+        doCallRealMethod().when(securitiesResolver)
+                .resolveTargetSymbols(nullable(String.class), nullable(String.class), anyMap());
+        mapper = new ExecutionRequestMapper(strategiesConfigLoader, securitiesResolver, technicalFilterChainParser);
     }
 
     @Test

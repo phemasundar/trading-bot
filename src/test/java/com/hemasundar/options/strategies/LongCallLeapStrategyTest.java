@@ -71,9 +71,9 @@ public class LongCallLeapStrategyTest {
     public void testFindTrades_WithRelaxation() {
         LongCallLeapFilter filter = LongCallLeapFilter.builder()
                 .filterExpressions(MathExpressionParser.parseRules(List.of(
-                        "DTE >= 300", "DTE <= 500", "COST_SAVINGS_PCT >= 99")))
+                        "DTE >= 300", "DTE <= 500", "COST_SAVINGS_PCT >= 99", "BREAKEVEN_CAGR <= 0", "OPTION_PRICE_PCT <= 1")))
                 .topTradesCount(2)
-                .relaxationPriority(Collections.singletonList("minCostSavingsPercent"))
+                .relaxationPriority(List.of("BREAKEVEN_CAGR", "OPTION_PRICE_PCT", "COST_SAVINGS_PCT"))
                 .build();
 
         List<TradeSetup> trades = strategy.findTrades(mockChain, filter);

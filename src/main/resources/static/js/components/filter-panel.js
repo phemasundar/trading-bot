@@ -176,7 +176,7 @@ function renderFilterGrid(cfg) {
     let techFiltersHtml = '';
     let fundamentalFiltersHtml = '';
     const nested = [];
-    const SKIP_KEYS = new Set(['greeks', 'strategyType', 'strategyId', 'customResultId', 'technicalFilterSummary']);
+    const SKIP_KEYS = new Set(['greeks', 'strategyType', 'strategyId', 'customResultId']);
 
     for (const [key, val] of entries) {
         if (SKIP_KEYS.has(key)) continue;

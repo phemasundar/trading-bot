@@ -9,7 +9,8 @@ import { renderDocInfoBtn } from './modals-help.js';
 import { renderFilterDetailsSection, attachFilterDetailsToggle } from './filter-panel.js';
 import { buildTradeTable } from './trade-table.js';
 import './trade-details-modal.js';
-import { renderCardActionButtons, confirmDeleteCustomResult } from './custom-cards.js';
+import { renderCardActionButtons } from './card-dialogs-templates.js';
+import { confirmDeleteCustomResult } from './custom-cards.js';
 import { CardStore } from '../core/state.js';
 
 /**

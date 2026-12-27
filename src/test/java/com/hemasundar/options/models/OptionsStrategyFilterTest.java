@@ -60,7 +60,13 @@ public class OptionsStrategyFilterTest {
         String json = mapper.writeValueAsString(filter);
 
         assertFalse(json.contains("earningsFilterExpressions"));
+        assertFalse(json.contains("marginInterestRate"));
+        assertFalse(json.contains("includeOnly"));
         assertTrue(json.contains("earningsFilters"));
         assertTrue(json.contains("DAYS_TO_NEXT_EARNINGS >= DTE"));
+
+        String legJson = mapper.writeValueAsString(LegFilter.builder().legName("shortLeg").build());
+        assertTrue(legJson.contains("shortLeg"));
+        assertFalse(legJson.contains("conditions"));
     }
 }

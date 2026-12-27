@@ -8,9 +8,7 @@ import {
     isStockLevelEntry,
     aggregateStockScreening,
     renderStockScreeningSection,
-    sortLogEntries,
-    buildLogFilterTable,
-    renderLogFilterRow
+    buildLogFilterTable
 } from './log-screening-funnel.js';
 
 /** Renders stock screening summary and qualified options symbol logs inside a strategy log accordion. */
@@ -251,16 +249,10 @@ function focusSymbol(stratSlug, symSlug) {
 }
 
 export {
-    isStockLevelEntry,
-    aggregateStockScreening,
-    renderStockScreeningSection,
     renderStrategyGroupContent,
     renderLogGroups,
     renderLogSymbolGroups,
-    sortLogEntries,
-    buildLogFilterTable,
     renderLogSymbolContent,
-    renderLogFilterRow,
     toggleLogGroup,
     focusSymbol
 };
