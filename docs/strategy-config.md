@@ -2,6 +2,24 @@
 
 This document describes the structure and available configurations for `strategies-config.yml`.
 
+## Ticker Universe Filtering (`includeOnly` & `excludeIf`)
+
+Inside an options strategy's `filter:` block (both in `strategies-config.yml` and custom executions on `/execute.html`), you can narrow or blacklist symbols resolved from `securitiesFile` / `securities` using `SecuritiesResolver.applySymbolFilters`:
+
+- **`includeOnly`**: Optional whitelist of ticker symbols (comma-separated string or list). When a base watchlist is selected, only matching symbols are kept; when no `securitiesFile` / `securities` is supplied, `includeOnly` acts as the symbol list.
+- **`excludeIf`**: Optional blacklist of ticker symbols (comma-separated string or list). Always takes precedence and removes matching symbols even if they appear in `securitiesFile`, `securities`, or `includeOnly`.
+
+Entries are case-insensitive and normalized (`BRK/B` → `BRK.B`).
+
+```yaml
+filter:
+  excludeIf:
+    - "TSLA"
+    - "NVDA"
+```
+
+---
+
 ## `earningsFilters`
 
 Replaces the legacy `ignoreEarnings` boolean flag. This section uses the common `MathExpressionEvaluator` to allow flexible, math-based rules for filtering options chains based on upcoming earnings events.

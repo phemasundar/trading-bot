@@ -111,32 +111,6 @@ public class OptionsStrategyFilter {
     }
 
     /**
-     * Resolves the highest constant lower bound on {@code RETURN_ON_RISK} configured via
-     * {@link #filterExpressions} (e.g., {@code RETURN_ON_RISK >= 20}).
-     *
-     * @return effective minimum Return on Risk percentage, or {@code null} if unconstrained
-     */
-    @JsonIgnore
-    public Double getEffectiveMinReturnOnRisk() {
-        Double effective = null;
-        if (filterExpressions != null) {
-            for (MathExpression expr : filterExpressions) {
-                String var = expr.getLeftVariable();
-                if (("RETURN_ON_RISK".equalsIgnoreCase(var) || "ROR".equalsIgnoreCase(var))
-                        && (expr.getOperator() == RelationalOperator.GREATER_THAN_OR_EQUAL
-                                || expr.getOperator() == RelationalOperator.GREATER_THAN
-                                || expr.getOperator() == RelationalOperator.EQUAL)) {
-                    Double bound = resolveConstantRightValue(expr);
-                    if (bound != null) {
-                        effective = (effective == null) ? bound : Math.max(effective, bound);
-                    }
-                }
-            }
-        }
-        return effective;
-    }
-
-    /**
      * Evaluates the right side of an expression as {@code number * scale + offset}.
      *
      * @return the constant value, or {@code null} if the right side is blank or not numeric (a variable)

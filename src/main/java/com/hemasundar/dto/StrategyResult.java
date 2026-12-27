@@ -72,27 +72,6 @@ public class StrategyResult {
     private String descriptionFile;
 
     /**
-     * Builds a StrategyResult from a trades map (symbol_expiry → TradeSetup list).
-     * Shared by StrategyExecutionService and SampleTestNG (TestNG).
-     *
-     * @param strategyId      unique identifier (alias + termType + securitiesFile)
-     * @param strategyName    display name of the strategy (alias only)
-     * @param allTrades       map of "SYMBOL_expiryDate" → List of TradeSetup
-     * @param executionTimeMs time taken to execute the strategy
-     * @param filter          the filter config used
-     * @param descriptionFile the markdown description filename
-     * @return StrategyResult ready for Supabase persistence
-     */
-    public static StrategyResult fromTrades(String strategyId,
-            String strategyName,
-            Map<String, List<TradeSetup>> allTrades,
-            long executionTimeMs,
-            OptionsStrategyFilter filter,
-            String descriptionFile) {
-        return fromTrades(strategyId, strategyName, allTrades, executionTimeMs, filter, descriptionFile, s -> null);
-    }
-
-    /**
      * Builds a StrategyResult from a trades map with an optional company name resolver per symbol.
      *
      * @param strategyId          unique identifier

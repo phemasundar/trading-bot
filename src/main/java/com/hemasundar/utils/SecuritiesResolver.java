@@ -96,6 +96,67 @@ public class SecuritiesResolver {
     }
 
     /**
+     * Applies optional {@code includeOnly} whitelist and {@code excludeIf} blacklist filters to a
+     * base symbol list, normalizing entries (including splitting comma-separated strings) and
+     * preserving order. When {@code includeOnly} is non-empty and {@code symbols} is empty, the
+     * whitelist itself becomes the base list. {@code excludeIf} always takes precedence.
+     *
+     * @param symbols     base target symbols resolved from watchlists or inline tickers
+     * @param includeOnly optional whitelist of tickers to restrict execution to
+     * @param excludeIf   optional blacklist of tickers to remove from execution
+     * @return ordered, deduplicated list of filtered uppercase ticker symbols
+     */
+    public static List<String> applySymbolFilters(
+            List<String> symbols,
+            List<String> includeOnly,
+            List<String> excludeIf) {
+        List<String> base = new ArrayList<>(normalizeSymbolCollection(symbols));
+        Set<String> includeSet = normalizeSymbolCollection(includeOnly);
+        Set<String> excludeSet = normalizeSymbolCollection(excludeIf);
+
+        List<String> filtered;
+        if (!includeSet.isEmpty()) {
+            if (!base.isEmpty()) {
+                filtered = base.stream()
+                        .filter(includeSet::contains)
+                        .collect(Collectors.toCollection(ArrayList::new));
+            } else {
+                filtered = new ArrayList<>(includeSet);
+            }
+        } else {
+            filtered = base;
+        }
+
+        if (!excludeSet.isEmpty()) {
+            filtered.removeIf(excludeSet::contains);
+        }
+        return filtered;
+    }
+
+    /**
+     * Splits any comma-separated entries, trims whitespace, normalizes symbols via
+     * {@link #normalizeSymbol(String)}, and preserves first-seen order without blanks.
+     */
+    private static Set<String> normalizeSymbolCollection(List<String> rawSymbols) {
+        Set<String> normalized = new LinkedHashSet<>();
+        if (rawSymbols == null || rawSymbols.isEmpty()) {
+            return normalized;
+        }
+        for (String entry : rawSymbols) {
+            if (StringUtils.isBlank(entry)) {
+                continue;
+            }
+            for (String token : entry.split(",")) {
+                String clean = normalizeSymbol(token);
+                if (StringUtils.isNotBlank(clean)) {
+                    normalized.add(clean);
+                }
+            }
+        }
+        return normalized;
+    }
+
+    /**
      * Stateless helper that resolves a combined, deduplicated list of uppercase target
      * stock symbols from comma-separated file keys, lazy {@code SPY}/{@code QQQ} Wikipedia
      * lookups, and inline ticker symbols.

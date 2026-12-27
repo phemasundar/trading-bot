@@ -38,7 +38,6 @@ public class BollingerBandsFilterTest {
         // Touching should be true at 100
         assertTrue(filter.isPriceTouchingUpperBand(series));
         assertTrue(filter.isPriceTouchingLowerBand(series));
-        assertTrue(filter.evaluate(series));
     }
 
     @Test

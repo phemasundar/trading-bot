@@ -25,7 +25,6 @@ import java.util.HashMap;
  *             9, ExponentialMovingAverageFilter.builder().period(9).build(),
  *             21, ExponentialMovingAverageFilter.builder().period(21).build()
  *         )))
- *         .dollarVolumeFilter(DollarVolumeFilter.builder().minDollarVolume(50_000_000.0).build())
  *         .build();
  * </pre>
  */
@@ -35,7 +34,7 @@ public class TechnicalIndicators {
 
     /**
      * Builds default indicator settings covering standard RSI(14), Bollinger(20, 2.0),
-     * SMAs(20, 50, 100, 200), EMAs(9, 21), dollar volume, and ATR(14).
+     * SMAs(20, 50, 100, 200), EMAs(9, 21), and ATR(14).
      *
      * @return populated default {@link TechnicalIndicators} instance
      */
@@ -53,7 +52,6 @@ public class TechnicalIndicators {
                         9, ExponentialMovingAverageFilter.builder().period(9).build(),
                         21, ExponentialMovingAverageFilter.builder().period(21).build()
                 )))
-                .dollarVolumeFilter(DollarVolumeFilter.builder().build())
                 .atrFilter(AverageTrueRangeFilter.builder().period(14).build())
                 .build();
     }
@@ -79,11 +77,6 @@ public class TechnicalIndicators {
      */
     @Builder.Default
     private final Map<Integer, ExponentialMovingAverageFilter> emaFilters = new HashMap<>();
-
-    /**
-     * Dollar Volume filter configuration.
-     */
-    private final DollarVolumeFilter dollarVolumeFilter;
 
     /**
      * Average True Range (ATR) configuration.

@@ -24,7 +24,6 @@ public class AlertMessages {
 
     // ── Supabase ─────────────────────────────────────────────────────────────
 
-    public static final String SAVE_EXEC_RESULT_FAILED    = "Save exec result failed";
     public static final String SAVE_CUSTOM_RESULT_FAILED  = "Save custom result failed";
     public static final String UPDATE_CUSTOM_RESULT_FAILED = "Update custom result failed";
     public static final String SAVE_STRATEGY_RESULT_FAILED = "Save strategy result failed";

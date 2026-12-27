@@ -36,7 +36,6 @@ public class RSIFilterTest {
                 "RSI should be overbought with constantly increasing prices. Actual: " + currentRsi);
         assertTrue(filter.isOverbought(series));
         assertFalse(filter.isOversold(series));
-        assertTrue(filter.evaluate(series)); // evaluate returns true if either overbought or oversold
     }
 
     @Test

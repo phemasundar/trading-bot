@@ -198,6 +198,27 @@ describe('Custom Options Execute Tests', () => {
         }));
     });
 
+    test('executeCustom serializes includeOnly and excludeIf as arrays and permits includeOnly alone', async () => {
+        document.body.innerHTML = `
+            <select id="strategy-type"><option value="PUT_CREDIT_SPREAD" selected>PCS</option></select>
+            <input id="securities-input" value="">
+            <input id="securities-file-input" value="">
+            <input id="alias-input" value="Filtered Universe">
+            <input data-filter="includeOnly" value="AAPL, MSFT">
+            <input data-filter="excludeIf" value="TSLA, NVDA">
+            <div id="custom-progress"></div>
+        `;
+        API.post = jest.fn().mockResolvedValueOnce({ message: 'Started' });
+        const started = await executeCustom();
+        expect(started).toBe(true);
+        expect(API.post).toHaveBeenCalledWith('/api/execute/custom', expect.objectContaining({
+            filter: expect.objectContaining({
+                includeOnly: ['AAPL', 'MSFT'],
+                excludeIf: ['TSLA', 'NVDA']
+            })
+        }));
+    });
+
 
     test('reexecuteCustomStrategy loads filters and submits executeCustom with strategyId', async () => {
         document.body.innerHTML = `

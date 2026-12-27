@@ -329,6 +329,10 @@ public class StrategiesConfigLoader {
 
         List<String> securities = securitiesResolver.resolveTargetSymbols(
                 entry.getSecuritiesFile(), entry.getSecurities(), securitiesMap);
+        if (filter != null) {
+            securities = SecuritiesResolver.applySymbolFilters(
+                    securities, filter.getIncludeOnly(), filter.getExcludeIf());
+        }
 
         TechnicalFilterChain technicalFilterChain = null;
         if (entry.hasTechnicalFilter()) {

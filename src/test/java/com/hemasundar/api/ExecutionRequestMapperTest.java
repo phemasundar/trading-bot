@@ -85,6 +85,43 @@ public class ExecutionRequestMapperTest {
                 .build());
     }
 
+    @Test
+    public void testBuildOptionsConfig_IncludeOnlyAndExcludeIf() throws IOException {
+        PutCreditSpreadStrategy strategy = mock(PutCreditSpreadStrategy.class);
+        when(strategiesConfigLoader.getStrategy(StrategyType.PUT_CREDIT_SPREAD)).thenReturn(strategy);
+        when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Map.of("top100", List.of("AAPL", "MSFT", "TSLA", "NVDA")));
+
+        OptionsConfig excluded = mapper.buildOptionsConfig(CustomExecuteRequest.builder()
+                .strategyType("PUT_CREDIT_SPREAD")
+                .securitiesFile("top100")
+                .filter(Map.of("excludeIf", List.of("TSLA", "nvda")))
+                .build());
+        assertEquals(excluded.getSecurities(), List.of("AAPL", "MSFT"));
+
+        OptionsConfig included = mapper.buildOptionsConfig(CustomExecuteRequest.builder()
+                .strategyType("PUT_CREDIT_SPREAD")
+                .securitiesFile("top100")
+                .filter(Map.of("includeOnly", "MSFT, AAPL, GOOG", "excludeIf", "MSFT"))
+                .build());
+        assertEquals(included.getSecurities(), List.of("AAPL"));
+
+        OptionsConfig standaloneInclude = mapper.buildOptionsConfig(CustomExecuteRequest.builder()
+                .strategyType("PUT_CREDIT_SPREAD")
+                .filter(Map.of("includeOnly", List.of("AMD", "NVDA")))
+                .build());
+        assertEquals(standaloneInclude.getSecurities(), List.of("AMD", "NVDA"));
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class, expectedExceptionsMessageRegExp = ".*No target securities remain.*")
+    public void testBuildOptionsConfig_AllSymbolsExcluded() throws IOException {
+        when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Map.of("top100", List.of("TSLA", "NVDA")));
+        mapper.buildOptionsConfig(CustomExecuteRequest.builder()
+                .strategyType("PUT_CREDIT_SPREAD")
+                .securitiesFile("top100")
+                .filter(Map.of("excludeIf", List.of("TSLA", "NVDA")))
+                .build());
+    }
+
     @Test(expectedExceptions = IllegalArgumentException.class)
     public void testBuildOptionsConfig_EmptySymbols() throws IOException {
         when(securitiesResolver.loadSecuritiesMaps()).thenReturn(Collections.emptyMap());

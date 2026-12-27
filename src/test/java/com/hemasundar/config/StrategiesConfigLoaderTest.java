@@ -99,6 +99,17 @@ public class StrategiesConfigLoaderTest {
     }
 
     @Test
+    public void testLoad_AppliesIncludeOnlyAndExcludeIf() {
+        Map<String, List<String>> securitiesMap = new HashMap<>();
+        securitiesMap.put("top100", List.of("AAPL", "MSFT", "TSLA", "NVDA"));
+
+        List<OptionsConfig> configs = configLoader.load("test-strategies-symbol-filters.yml", securitiesMap);
+        assertEquals(configs.size(), 2);
+        assertEquals(configs.get(0).getSecurities(), List.of("AAPL", "MSFT"));
+        assertEquals(configs.get(1).getSecurities(), List.of("MSFT"));
+    }
+
+    @Test
     public void testGetGreeks_AllStrategyTypesConfigured() {
         Map<String, String> pcsGreeks = configLoader.getGreeks(StrategyType.PUT_CREDIT_SPREAD);
         assertNotNull(pcsGreeks);

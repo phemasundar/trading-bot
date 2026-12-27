@@ -1,7 +1,6 @@
 package com.hemasundar.technical;
 
 import lombok.Builder;
-import lombok.Getter;
 import lombok.Data;
 import org.ta4j.core.BarSeries;
 import org.ta4j.core.indicators.SMAIndicator;
@@ -91,12 +90,6 @@ public class BollingerBandsFilter implements TechnicalFilter {
     public boolean isPriceTouchingLowerBand(BarSeries series) {
         double currentPrice = series.getBar(series.getEndIndex()).getClosePrice().doubleValue();
         return currentPrice <= getLowerBand(series);
-    }
-
-    @Override
-    public boolean evaluate(BarSeries series) {
-        // Returns true if price is touching either band
-        return isPriceTouchingUpperBand(series) || isPriceTouchingLowerBand(series);
     }
 
     @Override

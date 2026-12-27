@@ -198,16 +198,6 @@ public class EarningsRepository {
     }
 
     /**
-     * Clears the in-memory Caffeine earnings cache so the next access re-hydrates from Supabase.
-     */
-    public synchronized void clearCache() {
-        symbolCache.invalidateAll();
-        symbolCache.cleanUp();
-        lastUpdated = null;
-        hydratedAt = null;
-    }
-
-    /**
      * Lazily hydrates the in-memory cache from Supabase when it is stale (older than the hydration TTL); double-checked under a lock. No-op if Supabase is not configured.
      */
     private void ensureHydrated() {

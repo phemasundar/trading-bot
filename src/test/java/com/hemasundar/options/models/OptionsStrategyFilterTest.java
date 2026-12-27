@@ -23,22 +23,13 @@ public class OptionsStrategyFilterTest {
 
         assertEquals(filter.getEffectiveMaxLossLimit(), 800.0);
 
+        OptionsStrategyFilter nonNumericRight = OptionsStrategyFilter.builder()
+                .filterExpressions(MathExpressionParser.parseRules(List.of("MAX_LOSS <= HV_RANK")))
+                .build();
+        assertNull(nonNumericRight.getEffectiveMaxLossLimit());
+
         OptionsStrategyFilter unconstrained = new OptionsStrategyFilter();
         assertNull(unconstrained.getEffectiveMaxLossLimit());
-    }
-
-    @Test
-    public void testEffectiveMinReturnOnRiskFromExpressions() {
-        OptionsStrategyFilter filter = OptionsStrategyFilter.builder()
-                .filterExpressions(MathExpressionParser.parseRules(List.of("RETURN_ON_RISK >= 12", "ROR >= 20")))
-                .build();
-
-        assertEquals(filter.getEffectiveMinReturnOnRisk(), 20.0);
-
-        OptionsStrategyFilter nonNumericRight = OptionsStrategyFilter.builder()
-                .filterExpressions(MathExpressionParser.parseRules(List.of("RETURN_ON_RISK >= HV_RANK")))
-                .build();
-        assertNull(nonNumericRight.getEffectiveMinReturnOnRisk());
     }
 
     @Test

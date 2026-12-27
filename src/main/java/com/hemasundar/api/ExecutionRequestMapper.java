@@ -62,8 +62,9 @@ public class ExecutionRequestMapper {
             throw e;
         }
 
-        List<String> symbols = resolveTargetSymbols(request.getSecuritiesFile(), request.getSecurities());
         OptionsStrategyFilter filter = FilterParser.buildFilter(type, request.getFilter());
+        List<String> symbols = resolveOptionsTargetSymbols(
+                request.getSecuritiesFile(), request.getSecurities(), filter);
         if (filter != null) {
             filter.setStrategyType(type.name());
             filter.setSecuritiesFile(request.getSecuritiesFile());
@@ -212,6 +213,41 @@ public class ExecutionRequestMapper {
             requests.add(req);
         }
         return requests;
+    }
+
+    /**
+     * Resolves option strategy symbols from watchlists/inline tickers and applies optional
+     * {@code includeOnly} whitelist and {@code excludeIf} blacklist filters from {@code filter}.
+     *
+     * @param securitiesFile   securities YAML file name, may be blank
+     * @param inlineSecurities inline ticker list, may be blank
+     * @param filter           parsed options strategy filter, may be null
+     * @return non-empty filtered list of target ticker symbols
+     * @throws IOException              if securities files cannot be loaded
+     * @throws IllegalArgumentException if no base symbols or includeOnly list is provided, or all symbols are filtered out
+     */
+    private List<String> resolveOptionsTargetSymbols(
+            String securitiesFile,
+            String inlineSecurities,
+            OptionsStrategyFilter filter) throws IOException {
+        Map<String, List<String>> securitiesMap = StringUtils.isNotBlank(securitiesFile)
+                ? securitiesResolver.loadSecuritiesMaps()
+                : Collections.emptyMap();
+        List<String> baseSymbols = SecuritiesResolver.resolveSymbols(
+                securitiesFile, inlineSecurities, securitiesMap, wikipediaFetcher);
+        List<String> includeOnly = filter != null ? filter.getIncludeOnly() : null;
+        List<String> excludeIf = filter != null ? filter.getExcludeIf() : null;
+        boolean hasIncludeOnly = !SecuritiesResolver.applySymbolFilters(
+                Collections.emptyList(), includeOnly, null).isEmpty();
+        if (CollectionUtils.isEmpty(baseSymbols) && !hasIncludeOnly) {
+            throw new IllegalArgumentException("Provide a securities file, inline tickers, or both");
+        }
+        List<String> filtered = SecuritiesResolver.applySymbolFilters(baseSymbols, includeOnly, excludeIf);
+        if (CollectionUtils.isEmpty(filtered)) {
+            throw new IllegalArgumentException(
+                    "No target securities remain after applying includeOnly/excludeIf filters");
+        }
+        return filtered;
     }
 
     /**
