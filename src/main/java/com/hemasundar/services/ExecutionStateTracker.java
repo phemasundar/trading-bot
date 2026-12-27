@@ -56,11 +56,6 @@ public class ExecutionStateTracker {
         return executionRunning.get();
     }
 
-    /** Returns {@code true} if the user has requested cancellation of the active execution. */
-    public boolean isCancellationRequested() {
-        return cancellationRequested.get();
-    }
-
     /** Flags the active execution for cooperative cancellation at the next checkpoint. */
     public void requestCancellation() {
         cancellationRequested.set(true);

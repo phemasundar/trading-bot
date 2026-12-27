@@ -92,7 +92,6 @@ public class TechnicalScreener {
         log.debug("\n{}", filterChain.getFiltersSummary());
 
         log.debug("Screening {} symbols in parallel", symbols.size());
-        long screenT0 = System.currentTimeMillis();
 
         List<ScreeningResult> parallelResults = schwabApiExecutor.executeParallel(symbols, symbol -> {
             return analyzeStock(symbol, filterChain.getIndicators(), filterChain.getConditions());

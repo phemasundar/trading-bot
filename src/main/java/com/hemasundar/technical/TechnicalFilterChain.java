@@ -1,36 +1,13 @@
 package com.hemasundar.technical;
 
 import lombok.Getter;
-import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Combines technical indicators with filter conditions for strategy evaluation.
- * 
- * Usage pattern:
- * 
- * <pre>
- * // Step 1: Define indicators (WHAT to measure)
- * TechnicalIndicators indicators = TechnicalIndicators.builder()
- *         .rsiFilter(RSIFilter.builder().period(14).oversoldThreshold(30.0).overboughtThreshold(70.0).build())
- *         .bollingerFilter(BollingerBandsFilter.builder().period(20).standardDeviations(2.0).build())
- *         .dollarVolumeFilter(DollarVolumeFilter.builder().minDollarVolume(50_000_000.0).build())
- *         .build();
- * 
- * // Step 2: Define conditions (WHAT CONDITIONS to look for)
- * FilterConditions oversoldConditions = FilterConditions.builder()
- *         .rsiCondition(RSICondition.OVERSOLD)
- *         .bollingerCondition(BollingerCondition.LOWER_BAND)
- *         .build();
- * 
- * // Step 3: Combine into filter chain
- * TechnicalFilterChain filterChain = TechnicalFilterChain.of(indicators, oversoldConditions);
- * </pre>
  */
-@Slf4j
 @Getter
 public class TechnicalFilterChain {
     private final TechnicalIndicators indicators;
@@ -52,9 +29,12 @@ public class TechnicalFilterChain {
         return new TechnicalFilterChain(indicators, conditions);
     }
 
-    /** Collects all configured filters (RSI, Bollinger, SMA, EMA, dollar volume) from the indicators. */
+    /** Collects all configured filters (RSI, Bollinger, SMA, EMA) from the indicators. */
     private List<TechnicalFilter> buildFilterList(TechnicalIndicators indicators) {
         List<TechnicalFilter> list = new ArrayList<>();
+        if (indicators == null) {
+            return list;
+        }
         if (indicators.getRsiFilter() != null) {
             list.add(indicators.getRsiFilter());
         }
@@ -67,57 +47,7 @@ public class TechnicalFilterChain {
         if (indicators.getEmaFilters() != null) {
             list.addAll(indicators.getEmaFilters().values());
         }
-        if (indicators.getDollarVolumeFilter() != null) {
-            list.add(indicators.getDollarVolumeFilter());
-        }
         return list;
-    }
-
-    /** Returns the configured RSI indicator settings, or {@code null} if absent. */
-    public RSIFilter getRsiFilter() {
-        return indicators != null ? indicators.getRsiFilter() : null;
-    }
-
-    /** Returns the configured Bollinger Bands indicator settings, or {@code null} if absent. */
-    public BollingerBandsFilter getBollingerFilter() {
-        return indicators != null ? indicators.getBollingerFilter() : null;
-    }
-
-    /** Returns the configured Dollar Volume settings, or {@code null} if absent. */
-    public DollarVolumeFilter getDollarVolumeFilter() {
-        return indicators != null ? indicators.getDollarVolumeFilter() : null;
-    }
-
-    /** Returns the configured RSI condition enum, or {@code null} if absent. */
-    public RSICondition getRsiCondition() {
-        return conditions != null ? conditions.getRsiCondition() : null;
-    }
-
-    /** Returns the configured Bollinger Band condition enum, or {@code null} if absent. */
-    public BollingerCondition getBollingerCondition() {
-        return conditions != null ? conditions.getBollingerCondition() : null;
-    }
-
-    /** Returns the map of configured SMA filters keyed by lookback period. */
-    public Map<Integer, MovingAverageFilter> getMaFilters() {
-        return indicators != null ? indicators.getMaFilters() : null;
-    }
-
-    /** Returns the map of configured EMA filters keyed by lookback period. */
-    public Map<Integer, ExponentialMovingAverageFilter> getEmaFilters() {
-        return indicators != null ? indicators.getEmaFilters() : null;
-    }
-
-    /**
-     * Gets a specific filter by its class type.
-     */
-    @SuppressWarnings("unchecked")
-    public <T extends TechnicalFilter> T getFilter(Class<T> filterClass) {
-        return filters.stream()
-                .filter(filterClass::isInstance)
-                .map(f -> (T) f)
-                .findFirst()
-                .orElse(null);
     }
 
     /**

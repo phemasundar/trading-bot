@@ -27,7 +27,6 @@ public class ExecutionStateTrackerTest {
     @Test
     public void testInitialState() {
         Assert.assertFalse(tracker.isExecutionRunning());
-        Assert.assertFalse(tracker.isCancellationRequested());
         Assert.assertFalse(tracker.isStopping());
         Assert.assertEquals(tracker.getCurrentExecutionTask(), "");
         Assert.assertEquals(tracker.getExecutionStartTimeMs(), 0L);
@@ -37,7 +36,6 @@ public class ExecutionStateTrackerTest {
     public void testStartGlobalExecution() {
         tracker.startGlobalExecution("Running Bullish ZEBRA");
         Assert.assertTrue(tracker.isExecutionRunning());
-        Assert.assertFalse(tracker.isCancellationRequested());
         Assert.assertFalse(tracker.isStopping());
         Assert.assertEquals(tracker.getCurrentExecutionTask(), "Running Bullish ZEBRA");
         Assert.assertTrue(tracker.getExecutionStartTimeMs() > 0);
@@ -53,7 +51,7 @@ public class ExecutionStateTrackerTest {
     @Test
     public void testRequestCancellation() {
         tracker.requestCancellation();
-        Assert.assertTrue(tracker.isCancellationRequested());
+        Assert.assertTrue(tracker.isStopping());
     }
 
     @Test
@@ -82,7 +80,7 @@ public class ExecutionStateTrackerTest {
 
         tracker.finishGlobalExecution();
         Assert.assertFalse(tracker.isExecutionRunning());
-        Assert.assertFalse(tracker.isCancellationRequested());
+        Assert.assertFalse(tracker.isStopping());
         Assert.assertEquals(tracker.getCurrentExecutionTask(), "");
     }
 
@@ -129,7 +127,7 @@ public class ExecutionStateTrackerTest {
     public void testAlertsStatusSnapshotAndCancelExecution() {
         Assert.assertFalse(tracker.isStopping());
         tracker.cancelExecution();
-        Assert.assertFalse(tracker.isCancellationRequested());
+        Assert.assertFalse(tracker.isStopping());
 
         Map<String, Object> idle = tracker.buildStatusSnapshot();
         Assert.assertEquals(idle.get("running"), false);
@@ -152,7 +150,6 @@ public class ExecutionStateTrackerTest {
         Assert.assertTrue(grouped.getSource().contains("(+1 more)"));
 
         tracker.cancelExecution();
-        Assert.assertTrue(tracker.isCancellationRequested());
         Assert.assertTrue(tracker.isStopping());
 
         tracker.clearAlerts();

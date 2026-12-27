@@ -31,6 +31,5 @@ public class AverageTrueRangeFilterTest {
 
         double currentATR = atr3.getCurrentATR(series);
         assertTrue(currentATR > 0);
-        assertTrue(atr3.evaluate(series));
     }
 }

@@ -1,7 +1,6 @@
 package com.hemasundar.technical;
 
 import lombok.Builder;
-import lombok.Getter;
 import lombok.Data;
 import org.ta4j.core.BarSeries;
 import org.ta4j.core.indicators.RSIIndicator;
@@ -105,12 +104,6 @@ public class RSIFilter implements TechnicalFilter {
         double previousRSI = getPreviousRSI(series);
         double currentRSI = getCurrentRSI(series);
         return previousRSI > overboughtThreshold && currentRSI <= overboughtThreshold;
-    }
-
-    @Override
-    public boolean evaluate(BarSeries series) {
-        // Returns true if either oversold or overbought
-        return isOversold(series) || isOverbought(series);
     }
 
     @Override

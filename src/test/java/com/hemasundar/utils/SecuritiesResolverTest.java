@@ -180,6 +180,28 @@ public class SecuritiesResolverTest {
     }
 
     @Test
+    public void testApplySymbolFilters_IncludeExcludeAndPrecedence() {
+        List<String> watchlist = List.of("AAPL", "MSFT", "TSLA", "NVDA", "BRK/B");
+
+        assertEquals(
+                SecuritiesResolver.applySymbolFilters(watchlist, null, List.of("tsla, nvda", "brk/b")),
+                List.of("AAPL", "MSFT"));
+        assertEquals(
+                SecuritiesResolver.applySymbolFilters(watchlist, List.of("nvda, aapl, goog"), null),
+                List.of("AAPL", "NVDA"));
+        assertEquals(
+                SecuritiesResolver.applySymbolFilters(Collections.emptyList(), List.of("aapl, tsla"), List.of("TSLA")),
+                List.of("AAPL"));
+        assertEquals(
+                SecuritiesResolver.applySymbolFilters(watchlist, List.of("AAPL", "TSLA"), List.of("tsla")),
+                List.of("AAPL"));
+        assertEquals(
+                SecuritiesResolver.applySymbolFilters(watchlist, Collections.emptyList(), List.of("   ", "")),
+                List.of("AAPL", "MSFT", "TSLA", "NVDA", "BRK.B"));
+        assertTrue(SecuritiesResolver.applySymbolFilters(null, null, null).isEmpty());
+    }
+
+    @Test
     public void testLoadSecuritiesGroups_DiscoversClasspathYamlFiles() throws IOException {
         when(JavaUtils.convertYamlToPojo(anyString(), eq(Securities.class))).thenCallRealMethod();
         List<SecuritiesGroupDto> groups = resolver.loadSecuritiesGroups();

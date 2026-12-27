@@ -431,7 +431,6 @@ TechnicalIndicators indicators = TechnicalIndicators.builder()
         .period(20)
         .standardDeviations(2.0)
         .build())
-    .dollarVolumeFilter(DollarVolumeFilter.builder().build()) // Dollar Volume indicator is used
     .build();
 
 // STEP 2: Define WHAT CONDITIONS to look for (separate from indicators)
@@ -461,6 +460,7 @@ Options strategy filters are configured using declarative mathematical expressio
 - Percentage scaling: `* 90%` (e.g., `VOLUME_SMA20 >= VOLUME_SMA50 * 90%`)
 - Arithmetic offsets: `+ X`, `- X` (e.g., `EARNINGS_NEAREST_TO_DTE <= DTE - 10`)
 - Literal percentage values: `RETURN_ON_RISK >= 12%`, `IV_PERCENTILE >= 30%`
+- Ticker universe filtering under `filter:` via `includeOnly` (whitelist) and `excludeIf` (blacklist, always takes precedence) — e.g., run `top100` while excluding `["TSLA", "NVDA"]`
 
 #### Supported Variables
 

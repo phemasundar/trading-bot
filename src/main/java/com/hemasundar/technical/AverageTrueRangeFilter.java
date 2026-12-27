@@ -27,13 +27,6 @@ public class AverageTrueRangeFilter implements TechnicalFilter {
     }
 
     @Override
-    public boolean evaluate(BarSeries series) {
-        // ATR by itself is not typically a boolean filter (it's used as a variable in formulas),
-        // but we return true as a default implementation for the TechnicalFilter interface.
-        return true;
-    }
-
-    @Override
     public String getFilterName() {
         return String.format("ATR(%d)", period);
     }

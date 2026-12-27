@@ -6,7 +6,6 @@
 import { registerActions, showToast, initConditionSelectAutoResize } from '../core/dom-actions.js';
 import { initAuth, API } from '../core/auth-api.js';
 import * as executionStream from '../core/execution-stream.js';
-import { appState } from '../core/state.js';
 import { loadFilterDescriptions } from '../components/modals-help.js';
 import { loadCustomCardsList, reexecuteSingleCustomCard, executeAllCustomCards } from '../components/custom-cards.js';
 import { getTechnicalFiltersFromDOM, renderTechnicalFiltersPanel } from '../components/tech-filters-form.js';

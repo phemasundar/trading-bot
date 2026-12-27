@@ -3,8 +3,6 @@
  * Renders collapsible option, technical, and fundamental filter summaries inside cards.
  */
 
-import { appState } from '../core/state.js';
-
 // ── Filter Details Shared UI ──
 
 /**

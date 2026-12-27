@@ -28,32 +28,6 @@ public class ExponentialMovingAverageFilter implements TechnicalFilter {
         return ema.getValue(series.getEndIndex()).doubleValue();
     }
 
-    /**
-     * Gets the current close price.
-     *
-     * @param series The price data series
-     * @return Current close price
-     */
-    public double getCurrentPrice(BarSeries series) {
-        return series.getBar(series.getEndIndex()).getClosePrice().doubleValue();
-    }
-
-    /**
-     * Checks if current price is below the moving average.
-     *
-     * @param series The price data series
-     * @return true if price < EMA
-     */
-    public boolean isPriceBelowEMA(BarSeries series) {
-        return getCurrentPrice(series) < getCurrentEMA(series);
-    }
-
-    @Override
-    public boolean evaluate(BarSeries series) {
-        // Default evaluation: returns true if price is below EMA (bearish signal)
-        return isPriceBelowEMA(series);
-    }
-
     @Override
     public String getFilterName() {
         return String.format("EMA(%d)", period);

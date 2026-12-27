@@ -81,7 +81,6 @@ public class StockIndicatorCalculatorTest {
                         100, MovingAverageFilter.builder().period(100).build(),
                         200, MovingAverageFilter.builder().period(200).build()))
                 .emaFilters(Map.of(9, ExponentialMovingAverageFilter.builder().period(9).build()))
-                .dollarVolumeFilter(DollarVolumeFilter.builder().build())
                 .build();
         TechFilterConditions conditions = TechFilterConditions.builder()
                 .hvPeriod(20)

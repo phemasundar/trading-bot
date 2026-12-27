@@ -1,41 +1,16 @@
 package com.hemasundar.technical;
 
-import org.ta4j.core.BarSeries;
-
 /**
- * Bollinger Band condition to check for.
- * Each condition knows how to evaluate itself against a BollingerBandsFilter.
+ * Bollinger Band condition identifier configured in YAML/UI and compiled into math expressions.
  */
 public enum BollingerCondition {
     /**
-     * Check if price is touching or below the lower Bollinger Band.
-     * Combined with RSI OVERSOLD indicates bullish signal.
+     * Price is touching or below the lower Bollinger Band.
      */
-    LOWER_BAND {
-        @Override
-        public boolean evaluate(BollingerBandsFilter filter, BarSeries series) {
-            return filter.isPriceTouchingLowerBand(series);
-        }
-    },
+    LOWER_BAND,
 
     /**
-     * Check if price is touching or above the upper Bollinger Band.
-     * Combined with RSI OVERBOUGHT indicates bearish signal.
+     * Price is touching or above the upper Bollinger Band.
      */
-    UPPER_BAND {
-        @Override
-        public boolean evaluate(BollingerBandsFilter filter, BarSeries series) {
-            return filter.isPriceTouchingUpperBand(series);
-        }
-    };
-
-    /**
-     * Evaluates this condition against the given Bollinger Bands filter and price
-     * series.
-     *
-     * @param filter The Bollinger Bands filter with period/SD settings
-     * @param series The price data series
-     * @return true if the condition is met
-     */
-    public abstract boolean evaluate(BollingerBandsFilter filter, BarSeries series);
+    UPPER_BAND
 }

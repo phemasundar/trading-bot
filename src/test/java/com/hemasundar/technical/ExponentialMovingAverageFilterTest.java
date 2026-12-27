@@ -31,17 +31,13 @@ public class ExponentialMovingAverageFilterTest {
 
         // Initial EMA
         assertTrue(ema3.getCurrentEMA(series) > 0);
-        assertEquals(ema3.getCurrentPrice(series), 100.0);
 
         // Add a higher price bar
         series.addBar(now.plusDays(6), 120, 120, 120, 120, 1000);
-        assertFalse(ema3.isPriceBelowEMA(series));
+        assertTrue(ema3.getCurrentEMA(series) > 100.0);
 
         // Add a lower price bar
         series.addBar(now.plusDays(7), 50, 50, 50, 50, 1000);
-        assertTrue(ema3.isPriceBelowEMA(series));
-
-        // Default evaluate calls isPriceBelowEMA
-        assertTrue(ema3.evaluate(series));
+        assertTrue(ema3.getCurrentEMA(series) < 100.0);
     }
 }

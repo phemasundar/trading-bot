@@ -6,7 +6,7 @@
 import { registerActions, showToast, initConditionSelectAutoResize } from '../core/dom-actions.js';
 import { initAuth, fetchAndRenderMarketStatus, API } from '../core/auth-api.js';
 import * as executionStream from '../core/execution-stream.js';
-import { appState, uiHooks } from '../core/state.js';
+import { uiHooks } from '../core/state.js';
 import { loadFilterDescriptions } from '../components/modals-help.js';
 import { STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG } from '../components/filter-schemas.js';
 import * as tradeTable from '../components/trade-table.js';
@@ -140,7 +140,9 @@ function getCustomStrategyPayload(customResultId = null) {
 
     const hasFile = securitiesFileEl && securitiesFileEl.value.trim();
     const hasTickers = securitiesEl && securitiesEl.value.trim();
-    if (!hasFile && !hasTickers) {
+    const includeOnlyEl = document.querySelector('[data-filter="includeOnly"]');
+    const hasIncludeOnly = includeOnlyEl && includeOnlyEl.value.trim();
+    if (!hasFile && !hasTickers && !hasIncludeOnly) {
         return null;
     }
 
@@ -154,7 +156,8 @@ function getCustomStrategyPayload(customResultId = null) {
         if (input.type === 'checkbox') {
             value = input.checked;
         } else if (input.value.trim()) {
-            if (key === 'relaxationPriority' || key === 'sortPriority' || key === 'earningsFilters.conditions') {
+            if (key === 'relaxationPriority' || key === 'sortPriority' || key === 'earningsFilters.conditions'
+                || key === 'includeOnly' || key === 'excludeIf') {
                 value = input.value.split(',').map(s => s.trim()).filter(Boolean);
             } else if (input.type === 'number') {
                 value = parseFloat(input.value);
@@ -236,7 +239,9 @@ async function executeCustom(customResultId = null, isBatch = false) {
 
     const hasFile = securitiesFileEl && securitiesFileEl.value.trim();
     const hasTickers = securitiesEl && securitiesEl.value.trim();
-    if (!hasFile && !hasTickers) {
+    const includeOnlyEl = document.querySelector('[data-filter="includeOnly"]');
+    const hasIncludeOnly = includeOnlyEl && includeOnlyEl.value.trim();
+    if (!hasFile && !hasTickers && !hasIncludeOnly) {
         showToast('Provide a securities file, inline tickers, or both', 'error');
         return false;
     }

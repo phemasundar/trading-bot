@@ -198,7 +198,7 @@ public class EarningsRepositoryTest {
     }
 
     @Test
-    public void testHydrationAndUpsertErrorResilience_AndClearCache() {
+    public void testHydrationAndUpsertErrorResilience() {
         when(mockClient.isConfigured()).thenReturn(true);
         when(mockClient.post(eq(EarningsRepository.GET_ALL_EARNINGS_RPC_PATH), isNull(), eq("{}")))
                 .thenReturn(new SupabaseResponse(500, "db down"))
@@ -218,10 +218,7 @@ public class EarningsRepositoryTest {
 
         verify(mockClient, times(3))
                 .post(eq(EarningsRepository.UPSERT_EARNINGS_RPC_PATH), isNull(), any());
-
-        repository.clearCache();
-        assertNotNull(repository.getEarningsCache());
-        verify(mockClient, times(4))
+        verify(mockClient, times(3))
                 .post(eq(EarningsRepository.GET_ALL_EARNINGS_RPC_PATH), isNull(), eq("{}"));
     }
 

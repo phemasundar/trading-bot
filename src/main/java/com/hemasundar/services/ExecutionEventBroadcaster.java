@@ -89,11 +89,6 @@ public class ExecutionEventBroadcaster {
         }
     }
 
-    /** Returns the number of currently connected SSE subscribers. */
-    int getSubscriberCount() {
-        return emitters.size();
-    }
-
     /** Sends a named event to every subscriber; failed subscribers are removed. */
     private void broadcastEvent(String eventName, Object data) {
         for (SseEmitter emitter : emitters) {

@@ -348,27 +348,6 @@ public class StrategiesConfig {
     }
 
     /**
-     * POJO for an Exponential Moving Average filter entry within a {@code technicalFilters} map.
-     * Key: {@code "EXP_MOVING_AVERAGE"}.
-     *
-     * Example:
-     * 
-     * <pre>
-     * "EXP_MOVING_AVERAGE": {
-     *     "conditions": ["PRICE >= EMA9", "EMA9 >= EMA21"]
-     * }
-     * </pre>
-     */
-    @Data
-    @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class ExponentialMovingAverageFilterEntry {
-        private Object conditions;
-    }
-
-
-
-    /**
      * POJO for a Price Drop filter entry within a {@code technicalFilters} map.
      * Key: {@code "PRICE_DROP"}.
      *

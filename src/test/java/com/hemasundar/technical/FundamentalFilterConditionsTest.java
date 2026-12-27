@@ -9,18 +9,18 @@ import java.util.List;
 public class FundamentalFilterConditionsTest {
 
     @Test
-    public void testEmptySummary() {
+    public void testEmptyExpressions() {
         FundamentalFilterConditions conditions = FundamentalFilterConditions.builder().build();
-        Assert.assertEquals(conditions.getSummary(), "No fundamental conditions set");
+        Assert.assertTrue(conditions.getFilterExpressions().isEmpty());
 
         FundamentalFilterConditions emptyConditions = FundamentalFilterConditions.builder()
                 .filterExpressions(Collections.emptyList())
                 .build();
-        Assert.assertEquals(emptyConditions.getSummary(), "No fundamental conditions set");
+        Assert.assertTrue(emptyConditions.getFilterExpressions().isEmpty());
     }
 
     @Test
-    public void testSummaryWithExpressions() {
+    public void testPopulatedExpressions() {
         MathExpression expr1 = MathExpression.builder()
                 .leftVariable("MARKET_CAP_B")
                 .operator(RelationalOperator.GREATER_THAN_OR_EQUAL)
@@ -37,9 +37,8 @@ public class FundamentalFilterConditionsTest {
                 .filterExpressions(List.of(expr1, expr2))
                 .build();
 
-        String summary = conditions.getSummary();
-        Assert.assertTrue(summary.contains("MARKET_CAP_B >= 10"));
-        Assert.assertTrue(summary.contains("PE_RATIO < 25"));
-        Assert.assertTrue(summary.contains(" | "));
+        Assert.assertEquals(conditions.getFilterExpressions().size(), 2);
+        Assert.assertEquals(conditions.getFilterExpressions().get(0).getLeftVariable(), "MARKET_CAP_B");
+        Assert.assertEquals(conditions.getFilterExpressions().get(1).getLeftVariable(), "PE_RATIO");
     }
 }

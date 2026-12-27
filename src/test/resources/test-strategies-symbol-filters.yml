@@ -1,0 +1,21 @@
+---
+optionsStrategies:
+- strategyType: "PUT_CREDIT_SPREAD"
+  alias: "Excluded Blacklist"
+  enabled: true
+  securitiesFile: "top100"
+  filter:
+    excludeIf:
+      - "TSLA"
+      - "nvda"
+- strategyType: "PUT_CREDIT_SPREAD"
+  alias: "Whitelist Plus Blacklist"
+  enabled: true
+  securitiesFile: "top100"
+  filter:
+    includeOnly:
+      - "AAPL"
+      - "MSFT"
+    excludeIf:
+      - "AAPL"
+technicalScreeners: []

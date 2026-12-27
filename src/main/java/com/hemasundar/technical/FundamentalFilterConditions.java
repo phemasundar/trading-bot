@@ -2,7 +2,6 @@ package com.hemasundar.technical;
 
 import lombok.Builder;
 import lombok.Getter;
-import org.apache.commons.collections4.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,19 +42,4 @@ public class FundamentalFilterConditions {
      */
     @Builder.Default
     private final List<MathExpression> filterExpressions = new ArrayList<>();
-
-    /**
-     * Returns a readable summary of the fundamental conditions.
-     */
-    public String getSummary() {
-        if (CollectionUtils.isEmpty(filterExpressions)) {
-            return "No fundamental conditions set";
-        }
-        StringBuilder sb = new StringBuilder();
-        for (MathExpression expression : filterExpressions) {
-            sb.append(expression.toString()).append(" | ");
-        }
-        String result = sb.toString();
-        return result.endsWith(" | ") ? result.substring(0, result.length() - 3) : result;
-    }
 }

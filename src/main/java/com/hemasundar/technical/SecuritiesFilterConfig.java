@@ -120,11 +120,6 @@ public class SecuritiesFilterConfig {
                 builder.emaFilters(emaMap);
             }
 
-            // Dollar Volume
-            if (filters.getVolume() != null && filters.getVolume().isEnabled()) {
-                builder.dollarVolumeFilter(DollarVolumeFilter.builder().build());
-            }
-
             // ATR
             if (filters.getVolatility() != null && filters.getVolatility().isEnabled()) {
                 builder.atrFilter(AverageTrueRangeFilter.builder().period(filters.getVolatility().getAtrPeriod()).build());

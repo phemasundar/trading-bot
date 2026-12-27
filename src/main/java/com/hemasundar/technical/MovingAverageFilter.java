@@ -28,32 +28,6 @@ public class MovingAverageFilter implements TechnicalFilter {
         return sma.getValue(series.getEndIndex()).doubleValue();
     }
 
-    /**
-     * Gets the current close price.
-     *
-     * @param series The price data series
-     * @return Current close price
-     */
-    public double getCurrentPrice(BarSeries series) {
-        return series.getBar(series.getEndIndex()).getClosePrice().doubleValue();
-    }
-
-    /**
-     * Checks if current price is below the moving average.
-     *
-     * @param series The price data series
-     * @return true if price < SMA
-     */
-    public boolean isPriceBelowSMA(BarSeries series) {
-        return getCurrentPrice(series) < getCurrentSMA(series);
-    }
-
-    @Override
-    public boolean evaluate(BarSeries series) {
-        // Default evaluation: returns true if price is below SMA (bearish signal)
-        return isPriceBelowSMA(series);
-    }
-
     @Override
     public String getFilterName() {
         return String.format("SMA(%d)", period);

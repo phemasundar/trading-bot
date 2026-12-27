@@ -243,7 +243,7 @@ public class StrategyExecutionServiceTest {
         // Strategy 1 should finish, but Strategy 2 should be skipped due to
         // cancellation
         assertEquals(result.getResults().size(), 1, "Should have cancelled after first strategy");
-        assertTrue(executionStateTracker.isCancellationRequested());
+        assertTrue(executionStateTracker.isStopping());
     }
 
     @Test

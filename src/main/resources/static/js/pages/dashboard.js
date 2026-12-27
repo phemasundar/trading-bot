@@ -6,7 +6,7 @@
 import { registerActions, setDashboardBusy, showToast, updateToggleAllTermsButtonState } from '../core/dom-actions.js';
 import { initAuth, fetchAndRenderMarketStatus, API } from '../core/auth-api.js';
 import * as executionStream from '../core/execution-stream.js';
-import { appState, uiHooks } from '../core/state.js';
+import { uiHooks } from '../core/state.js';
 import { renderDocInfoBtn, loadFilterDescriptions } from '../components/modals-help.js';
 import * as resultsFilterBar from '../components/results-filter-bar.js';
 import * as tradeTable from '../components/trade-table.js';
