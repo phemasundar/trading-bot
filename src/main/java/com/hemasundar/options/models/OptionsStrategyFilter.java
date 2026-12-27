@@ -2,6 +2,7 @@ package com.hemasundar.options.models;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.hemasundar.technical.MathExpression;
 import com.hemasundar.technical.RelationalOperator;
 import lombok.AllArgsConstructor;
@@ -29,6 +30,7 @@ import java.util.function.BiConsumer;
 @NoArgsConstructor
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class OptionsStrategyFilter {
 
     private String strategyType;
@@ -75,9 +77,6 @@ public class OptionsStrategyFilter {
     /** Interest rates (percentage) used for Long Call LEAP cost-of-carry comparison. */
     private Double marginInterestRate;
     private Double savingsInterestRate;
-
-    /** Human-readable summary of active technical filter conditions persisted into filterConfig. */
-    private String technicalFilterSummary;
 
     /** Structured technical filter configuration persisted into filterConfig for UI restoration. */
     private Map<String, Object> technicalFilters;

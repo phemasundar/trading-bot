@@ -90,8 +90,7 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
         await renderStrategyTemplates('PUT_CREDIT_SPREAD');
         expect(document.getElementById('strategy-templates').innerHTML).toContain('PCS Template');
 
-        const strategyData = JSON.stringify(appState.appConfig.optionsStrategies[0]);
-        loadTemplateParams(escapeAttr(strategyData));
+        loadTemplateParams(appState.appConfig.optionsStrategies[0]);
         expect(document.getElementById('alias-input').value).toContain('PCS Template (Custom)');
         expect(document.querySelector('[data-filter="minDTE"]').value).toBe('30');
     });
@@ -125,8 +124,7 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
         expect(containerHtml).toContain('Short Put - Short Term');
         expect(containerHtml).toContain('Short Put - Medium Term');
 
-        const strategyData = JSON.stringify(appState.appConfig.optionsStrategies[0]);
-        loadTemplateParams(escapeAttr(strategyData));
+        loadTemplateParams(appState.appConfig.optionsStrategies[0]);
         expect(document.getElementById('alias-input').value).toBe('Short Put - Short Term (Custom)');
     });
 
@@ -266,7 +264,7 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
             }
         };
 
-        loadTemplateParams(escapeAttr(JSON.stringify(template)));
+        loadTemplateParams(template);
 
         expect(document.getElementById('alias-input').value).toBe('PCS Conditions Template (Custom)');
         expect(document.getElementById('securities-input').value).toBe('AAPL, MSFT');

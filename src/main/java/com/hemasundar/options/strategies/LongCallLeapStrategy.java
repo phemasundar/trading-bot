@@ -221,9 +221,9 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
             return new ArrayList<>();
         }
 
-        boolean relaxCAGR = filtersToRelax.contains("maxCAGRForBreakEven") || filtersToRelax.contains("BREAKEVEN_CAGR");
-        boolean relaxOptionPrice = filtersToRelax.contains("maxOptionPricePercent") || filtersToRelax.contains("OPTION_PRICE_PCT");
-        boolean relaxCostSavings = filtersToRelax.contains("minCostSavingsPercent") || filtersToRelax.contains("COST_SAVINGS_PCT");
+        boolean relaxCAGR = filtersToRelax.contains("BREAKEVEN_CAGR");
+        boolean relaxOptionPrice = filtersToRelax.contains("OPTION_PRICE_PCT");
+        boolean relaxCostSavings = filtersToRelax.contains("COST_SAVINGS_PCT");
 
         List<MathExpression> relaxedExprs = originalFilter.getFilterExpressions() == null ? new ArrayList<>() :
                 originalFilter.getFilterExpressions().stream()

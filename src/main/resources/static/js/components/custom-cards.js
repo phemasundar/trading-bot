@@ -8,10 +8,8 @@ import * as authApi from '../core/auth-api.js';
 import * as executionStream from '../core/execution-stream.js';
 import * as resultsFilterBar from './results-filter-bar.js';
 import {
-    renderCardActionButtons,
     showDeleteConfirmationModal,
-    deleteCardWithAnimation,
-    renderTemplateAccordionList
+    deleteCardWithAnimation
 } from './card-dialogs-templates.js';
 
 /** Opens a deletion confirmation modal for a custom strategy result card. */
@@ -272,9 +270,6 @@ async function executeAllCustomCards({
 }
 
 export {
-    renderCardActionButtons,
-    showDeleteConfirmationModal,
-    deleteCardWithAnimation,
     deleteCustomCardAndRefreshCount,
     confirmDeleteCustomResult,
     deleteCustomResult,
@@ -282,7 +277,6 @@ export {
     deleteCustomScreenerResult,
     loadCustomCardsList,
     reexecuteSingleCustomCard,
-    renderTemplateAccordionList,
     updateExecuteAllButtonState,
     executeAllCustomCards
 };

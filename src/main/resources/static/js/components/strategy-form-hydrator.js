@@ -3,13 +3,13 @@
  * Hydrates scalar inputs, earnings presets, strategy leg sections, saved templates, and past result configs.
  */
 
-import { decodeAttr, escapeHtml } from '../core/formatters.js';
+import { escapeHtml } from '../core/formatters.js';
 import { showToast } from '../core/dom-actions.js';
 import { CardStore } from '../core/state.js';
 import { renderFilterHelpBtn } from './modals-help.js';
 import { STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS, EARNINGS_PRESETS } from './filter-schemas.js';
 import { renderFilterGrid, renderTechFiltersGrid } from './filter-panel.js';
-import { renderTemplateAccordionList } from './custom-cards.js';
+import { renderTemplateAccordionList } from './card-dialogs-templates.js';
 import { addConditionRow } from './condition-builder.js';
 import { fillTechFiltersForm } from './tech-filters-form.js';
 
@@ -126,9 +126,11 @@ async function renderStrategyTemplates(strategyType) {
 }
 
 /** Loads a predefined strategy template's parameters into the Custom Execute form. */
-function loadTemplateParams(strategyOrJson) {
+function loadTemplateParams(strategy) {
     try {
-        const strategy = typeof strategyOrJson === 'string' ? JSON.parse(decodeAttr(strategyOrJson)) : strategyOrJson;
+        if (!strategy || typeof strategy !== 'object') {
+            throw new Error('Invalid strategy template');
+        }
 
         const baseName = strategy.alias || strategy.name || (STRATEGY_TYPES.find(t => t.value === strategy.strategyType)?.label || strategy.strategyType || '');
         const detailedName = (strategy.termType && !baseName.toLowerCase().includes(strategy.termType.toLowerCase()))

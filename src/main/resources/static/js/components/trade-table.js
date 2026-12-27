@@ -9,8 +9,6 @@ import { API } from '../core/auth-api.js';
 import { initResultsFilterBars, getActiveFilterForElement, applyFilterToCardRows } from './results-filter-bar.js';
 import { appState, CardStore, uiHooks } from '../core/state.js';
 import {
-    TABLE_SORT_COLLATOR,
-    SCREENER_SORT_EXTRACTORS,
     createSortableHeaderFn,
     computeTradeRorCagr,
     getTradeCostSavings,
@@ -36,8 +34,7 @@ const AVAILABLE_TRADE_COLUMNS = {
         header: 'Price',
         sortable: false,
         mobileZone: 'identity',
-        render: (t) => `<td class="text-mono">$${(t.underlyingPrice || 0).toFixed(2)}</td>`,
-        getSortVal: (t) => t.currentPrice || t.underlyingPrice || 0
+        render: (t) => `<td class="text-mono">$${(t.underlyingPrice || 0).toFixed(2)}</td>`
     },
     todayPct: {
         header: 'Today',
@@ -111,7 +108,7 @@ const AVAILABLE_TRADE_COLUMNS = {
         getSortVal: (t) => {
             const c = computeTradeRorCagr(t);
             if (c == null || isNaN(c) || !isFinite(c)) {
-                return t.maxReturnOnRiskPercentage || t.returnOnRisk || 0;
+                return t.returnOnRisk || 0;
             }
             return c;
         }
@@ -341,8 +338,7 @@ registerActions({
 });
 
 export {
-    TABLE_SORT_COLLATOR, SCREENER_SORT_EXTRACTORS,
-    computeTradeRorCagr, compareTableRows, reorderExistingTableRows, AVAILABLE_TRADE_COLUMNS,
-    DEFAULT_STRATEGY_COLUMNS, loadStrategyColumnsConfig, getTradeColumns, getTradeCostSavings,
+    AVAILABLE_TRADE_COLUMNS,
+    DEFAULT_STRATEGY_COLUMNS, loadStrategyColumnsConfig, getTradeColumns,
     buildTradeTable, handleTableSort, injectTodayPerformance, fetchAndInjectTodayPerformance
 };

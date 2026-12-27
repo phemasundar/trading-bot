@@ -6,17 +6,15 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.hemasundar.config.properties.SupabaseConfig;
 import com.hemasundar.pojos.IVDataPoint;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.ListUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -44,15 +42,16 @@ public class IVDataRepository {
     private static final int BATCH_SIZE = 500;
 
     private final SupabaseClient client;
+    private final SupabaseConfig supabaseConfig;
     private final Cache<String, Map<String, Object>> ivStatsCache = Caffeine.newBuilder()
             .maximumSize(2_000)
             .expireAfterWrite(Duration.ofHours(6))
             .build();
 
-    @Getter
-    @Setter
-    @Value("${supabase.iv-min-records:0}")
-    private int minIVRecords;
+    /** Returns the configured minimum historical IV record threshold from {@link SupabaseConfig}. */
+    public int getMinIVRecords() {
+        return supabaseConfig != null ? supabaseConfig.getIvMinRecords() : 0;
+    }
 
     /**
      * Verifies that {@code supabase.iv-min-records} is configured with a positive value.
@@ -60,7 +59,7 @@ public class IVDataRepository {
      * @throws IllegalStateException if the property is missing or not positive
      */
     private void validateConfig() {
-        if (minIVRecords <= 0) {
+        if (getMinIVRecords() <= 0) {
             throw new IllegalStateException("Required configuration 'supabase.iv-min-records' is not configured or invalid in application.properties");
         }
     }
@@ -294,7 +293,7 @@ public class IVDataRepository {
             ObjectNode requestBody = client.getObjectMapper().createObjectNode();
             ArrayNode symbolsNode = requestBody.putArray("p_symbols");
             symbols.forEach(symbolsNode::add);
-            requestBody.put("p_min_records", minIVRecords);
+            requestBody.put("p_min_records", getMinIVRecords());
 
             String payload = client.getObjectMapper().writeValueAsString(requestBody);
             SupabaseResponse response = client.post(IV_STATS_BULK_RPC_PATH, null, payload);

@@ -33,8 +33,6 @@ public class ScreeningResult {
     private String allTechnicalIndicatorsSummary;
     private String updatedAt;
     private Double atr;
-    private Double volumeSmaShort;
-    private Double volumeSmaLong;
 
     @Builder.Default
     private Map<Integer, Double> highValues = new HashMap<>();

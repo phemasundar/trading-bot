@@ -130,7 +130,7 @@ describe('Custom Options Execute Tests', () => {
             <input id="securities-file-input" value="">
             <input id="alias-input" value="My PCS">
             <input data-filter="shortLeg.minDelta" value="0.15" type="number">
-            <input data-filter="relaxationPriority" value="maxCAGRForBreakEven, maxOptionPricePercent">
+            <input data-filter="relaxationPriority" value="BREAKEVEN_CAGR, OPTION_PRICE_PCT">
             <div id="custom-progress"></div>
         `;
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Submitted' });
@@ -140,7 +140,7 @@ describe('Custom Options Execute Tests', () => {
             alias: 'My PCS',
             filter: expect.objectContaining({
                 shortLeg: { minDelta: 0.15 },
-                relaxationPriority: ['maxCAGRForBreakEven', 'maxOptionPricePercent']
+                relaxationPriority: ['BREAKEVEN_CAGR', 'OPTION_PRICE_PCT']
             })
         }));
     });

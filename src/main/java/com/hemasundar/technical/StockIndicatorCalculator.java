@@ -161,7 +161,7 @@ public class StockIndicatorCalculator {
         return builder.build();
     }
 
-    /** Computes volume SMAs for every {@code VOLUME_SMA<period>} variable referenced in the filter expressions and stores them on the builder (periods <= 20 as short, >= 50 as long). */
+    /** Computes volume SMAs for every {@code VOLUME_SMA<period>} variable referenced in the filter expressions and stores them on the builder. */
     private static void applyVolumeSmaPeriods(
             BarSeries series,
             TechFilterConditions conditions,
@@ -180,12 +180,6 @@ public class StockIndicatorCalculator {
             SMAIndicator sma = new SMAIndicator(volumeInd, period);
             double value = sma.getValue(series.getEndIndex()).doubleValue();
             volumeMaValues.put(period, value);
-            if (period <= 20) {
-                builder.volumeSmaShort(value);
-            }
-            if (period >= 50) {
-                builder.volumeSmaLong(value);
-            }
         }
         builder.volumeMaValues(volumeMaValues);
     }

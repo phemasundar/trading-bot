@@ -357,9 +357,9 @@ optionsStrategies:
           - "DELTA >= 0.3"
           - "OPEN_INTEREST >= 1"
       relaxationPriority1:
-        - "maxCAGRForBreakEven"
-        - "maxOptionPricePercent"
-        - "minCostSavingsPercent"
+        - "BREAKEVEN_CAGR"
+        - "OPTION_PRICE_PCT"
+        - "COST_SAVINGS_PCT"
       sortPriority:
         - "daysToExpiration"
         - "costSavingsPercent"

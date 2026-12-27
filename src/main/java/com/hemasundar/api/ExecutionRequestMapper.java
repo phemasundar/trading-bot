@@ -14,7 +14,6 @@ import com.hemasundar.technical.ScreenerType;
 import com.hemasundar.technical.TechnicalFilterChain;
 import com.hemasundar.utils.FilterParser;
 import com.hemasundar.utils.SecuritiesResolver;
-import com.hemasundar.utils.WikipediaSecuritiesFetcher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -40,7 +39,6 @@ public class ExecutionRequestMapper {
 
     private final StrategiesConfigLoader strategiesConfigLoader;
     private final SecuritiesResolver securitiesResolver;
-    private final WikipediaSecuritiesFetcher wikipediaFetcher;
     private final TechnicalFilterChainParser technicalFilterChainParser;
 
     /**
@@ -230,11 +228,7 @@ public class ExecutionRequestMapper {
             String securitiesFile,
             String inlineSecurities,
             OptionsStrategyFilter filter) throws IOException {
-        Map<String, List<String>> securitiesMap = StringUtils.isNotBlank(securitiesFile)
-                ? securitiesResolver.loadSecuritiesMaps()
-                : Collections.emptyMap();
-        List<String> baseSymbols = SecuritiesResolver.resolveSymbols(
-                securitiesFile, inlineSecurities, securitiesMap, wikipediaFetcher);
+        List<String> baseSymbols = securitiesResolver.resolveTargetSymbols(securitiesFile, inlineSecurities);
         List<String> includeOnly = filter != null ? filter.getIncludeOnly() : null;
         List<String> excludeIf = filter != null ? filter.getExcludeIf() : null;
         boolean hasIncludeOnly = !SecuritiesResolver.applySymbolFilters(
@@ -260,11 +254,7 @@ public class ExecutionRequestMapper {
      * @throws IllegalArgumentException if neither source yields any symbols
      */
     private List<String> resolveTargetSymbols(String securitiesFile, String inlineSecurities) throws IOException {
-        Map<String, List<String>> securitiesMap = StringUtils.isNotBlank(securitiesFile)
-                ? securitiesResolver.loadSecuritiesMaps()
-                : Collections.emptyMap();
-        List<String> symbols = SecuritiesResolver.resolveSymbols(
-                securitiesFile, inlineSecurities, securitiesMap, wikipediaFetcher);
+        List<String> symbols = securitiesResolver.resolveTargetSymbols(securitiesFile, inlineSecurities);
         if (CollectionUtils.isEmpty(symbols)) {
             throw new IllegalArgumentException("Provide a securities file, inline tickers, or both");
         }

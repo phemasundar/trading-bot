@@ -205,12 +205,10 @@ describe('UI Builder Functions', () => {
             securitiesFile: 'portfolio, tracking',
             securities: 'AAPL, MSFT',
             nestedObject: { innerKey: 'Inner Value' },
-            technicalFilters: 'Strong Buy',
-            technicalFilterSummary: 'Ignored Summary'
+            technicalFilters: 'Strong Buy'
         });
         expect(html).toContain('Min Return On Risk');
         expect(html).toContain('Tech Filters (Preset)');
-        expect(html).not.toContain('Ignored Summary');
 
         expect(renderTechFiltersGrid('PresetName')).toContain('PresetName');
         expect(renderTechFiltersGrid({ RSI: { condition: 'RSI < 30' }, SMA: ['SMA_50', 'SMA_200'] })).toContain('SMA_50, SMA_200');

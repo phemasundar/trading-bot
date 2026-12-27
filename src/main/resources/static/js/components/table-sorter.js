@@ -8,13 +8,10 @@ import { escapeAttr } from '../core/formatters.js';
 const TABLE_SORT_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 const SCREENER_SORT_EXTRACTORS = {
-    volume: a => a.volume || a.totalVolume || 0,
+    price: a => a.currentPrice || 0,
+    volume: a => a.volume || 0,
     marketCapB: a => a.marketCapB || 0,
     rsi: a => a.rsi || 0,
-    ma200: a => a.ma200 || 0,
-    ma100: a => a.ma100 || 0,
-    ma50: a => a.ma50 || 0,
-    ma20: a => a.ma20 || 0,
     refPrice: a => a.referencePrice || 0,
     dropPct: a => a.dropPercent || 0
 };
@@ -41,15 +38,9 @@ function getTradeCostSavings(t) {
     return typeof t.costSavingsPercent === 'number' ? t.costSavingsPercent : null;
 }
 
-/** Computes or parses a trade's annualized Return-on-Risk (CAGR) percentage. */
+/** Returns a trade's backend-calculated annualized Return-on-Risk (CAGR) percentage, or null if absent. */
 function computeTradeRorCagr(t) {
-    let rorCagr = t.returnOnRiskCAGR;
-    if (typeof rorCagr === 'string') rorCagr = parseFloat(rorCagr);
-    if (rorCagr == null && t.returnOnRisk != null && t.dte > 0 && t.maxLoss > 0) {
-        const rawRoR = t.returnOnRisk / 100.0;
-        rorCagr = (Math.pow(1.0 + rawRoR, 365.0 / t.dte) - 1.0) * 100.0;
-    }
-    return rorCagr;
+    return typeof t.returnOnRiskCAGR === 'number' ? t.returnOnRiskCAGR : null;
 }
 
 /**

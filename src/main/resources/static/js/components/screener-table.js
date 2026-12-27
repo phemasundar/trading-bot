@@ -8,7 +8,8 @@ import { registerActions, toggleCard } from '../core/dom-actions.js';
 import { renderFilterDetailsSection, attachFilterDetailsToggle } from './filter-panel.js';
 import { createSortableHeaderFn } from './table-sorter.js';
 import './trade-details-modal.js';
-import { renderCardActionButtons, confirmDeleteCustomScreenerResult } from './custom-cards.js';
+import { renderCardActionButtons } from './card-dialogs-templates.js';
+import { confirmDeleteCustomScreenerResult } from './custom-cards.js';
 import { appState, CardStore, uiHooks } from '../core/state.js';
 
 /**
