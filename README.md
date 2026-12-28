@@ -381,9 +381,7 @@ A dedicated educational and strategy guide portal accessible under the **Learnin
 
 7. **REST Endpoints**:
    - `GET /api/learning/strategies`: Returns catalog metadata for all option strategies.
-   - `GET /api/learning/strategies/{id}`: Returns parsed metadata for a single strategy by filename or ID.
    - `GET /api/learning/greeks`: Returns catalog metadata for all Option Greeks.
-   - `GET /api/learning/greeks/{id}`: Returns parsed metadata for a single Greek by ID or filename.
 
 ## Technical Indicator Strategies
 
@@ -470,6 +468,7 @@ Options strategy filters are configured using declarative mathematical expressio
 | | `IV_RANK` | Implied Volatility rank (0–100) from historical IV cache |
 | | `IV_PERCENTILE` | Implied Volatility percentile (0–100) from historical IV cache |
 | | `CURRENT_IV` | Saved 30-day constant-maturity ATM implied volatility (`%`) |
+| | `HISTORICAL_VOLATILITY` | 20-day realized annualized Historical Volatility (`%`) |
 | | `HV_RANK` | 20-day realized Historical Volatility rank (0–100) |
 | **Earnings** | `DAYS_TO_NEXT_EARNINGS` | Calendar days until the company's next earnings announcement |
 | | `EARNINGS_NEAREST_TO_DTE` | Days until the earnings event closest to the expiry date |

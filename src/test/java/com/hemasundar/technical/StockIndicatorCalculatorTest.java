@@ -91,10 +91,12 @@ public class StockIndicatorCalculatorTest {
                 .build();
 
         ScreeningResult result = StockIndicatorCalculator.calculateIndicators(
-                "TEST", series, 45.0, indicators, conditions, quoteData);
+                "TEST", series, 28.5, 45.0, indicators, conditions, quoteData);
         assertNotNull(result);
         assertEquals(result.getSymbol(), "TEST");
         assertEquals(result.getCompanyName(), "Test Corp");
+        assertEquals(result.getHistoricalVolatility(), 28.5);
+        assertEquals(result.getIndicatorValue("HISTORICAL_VOLATILITY"), 28.5);
         assertTrue(result.getRsi() > 0);
         assertTrue(result.getMaValues().get(200) > 0);
         assertNotNull(result.getAtr());

@@ -10,7 +10,6 @@ import com.hemasundar.pojos.EarningsCache;
 import com.hemasundar.pojos.EarningsCalendarResponse.EarningCalendar;
 import com.hemasundar.services.supabase.SupabaseClient.SupabaseResponse;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -50,7 +49,6 @@ public class EarningsRepository {
     private final SupabaseClient client;
 
     @Getter
-    @Setter
     private volatile int cacheValidityDays;
 
     private final Cache<String, EarningsCache.CacheEntry> symbolCache = Caffeine.newBuilder()
@@ -108,16 +106,6 @@ public class EarningsRepository {
 
         log.debug("Using cached earnings for {}", normSym);
         return entry.getEarnings() != null ? entry.getEarnings() : Collections.emptyList();
-    }
-
-    /**
-     * Updates the symbol cache using the default 30-day lookback window and persists to Supabase.
-     *
-     * @param symbol   the stock ticker symbol
-     * @param earnings newly fetched earnings events
-     */
-    public void updateCache(String symbol, List<EarningCalendar> earnings) {
-        updateCache(symbol, LocalDate.now(CDT_ZONE).minusDays(DEFAULT_LOOKBACK_DAYS), earnings);
     }
 
     /**

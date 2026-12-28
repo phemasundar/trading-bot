@@ -13,7 +13,12 @@ const SCREENER_SORT_EXTRACTORS = {
     marketCapB: a => a.marketCapB || 0,
     rsi: a => a.rsi || 0,
     refPrice: a => a.referencePrice || 0,
-    dropPct: a => a.dropPercent || 0
+    dropPct: a => a.dropPercent || 0,
+    atr: a => a.atr || 0,
+    natr: a => (a.atr && a.currentPrice > 0) ? (a.atr / a.currentPrice) * 100 : 0,
+    hv: a => a.historicalVolatility ?? -1,
+    hvRank: a => a.historicalVolatilityRank ?? -1,
+    ivPercentile: a => a.ivPercentile ?? -1
 };
 
 /** Shared builder for sortable table column headers with `aria-sort` synchronization. */

@@ -126,16 +126,8 @@ public class WikipediaSecuritiesFetcherTest {
             when(mockResponse.body()).thenReturn(mockHtml);
 
             fetcher.fetch("SPY");
-
-            fetcher.evict("SPY");
             fetcher.fetch("SPY");
-            // Jsoup.connect called twice now
-            mockedJsoup.verify(() -> Jsoup.connect(anyString()), times(2));
-
-            fetcher.evictAll();
-            fetcher.fetch("SPY");
-            // Jsoup.connect called three times now
-            mockedJsoup.verify(() -> Jsoup.connect(anyString()), times(3));
+            mockedJsoup.verify(() -> Jsoup.connect(anyString()), times(1));
         }
     }
 

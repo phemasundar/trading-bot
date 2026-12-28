@@ -179,7 +179,6 @@ function initDelegatedEvents() {
 
 registerActions({
     'toggle-sidebar': () => toggleSidebar(),
-    'toggle-card': (el) => toggleCard(el.dataset.target),
     'toggle-card-accordion': (el) => {
         if (el.nextElementSibling) el.nextElementSibling.classList.toggle('open');
         const arrow = el.querySelector('.card-arrow');

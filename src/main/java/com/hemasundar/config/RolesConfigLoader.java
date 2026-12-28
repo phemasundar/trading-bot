@@ -61,13 +61,6 @@ public class RolesConfigLoader {
     }
 
     /**
-     * Force-reloads the configuration immediately.
-     */
-    public synchronized void reload() {
-        load();
-    }
-
-    /**
      * Returns the RolesConfig, reloading if changed on disk.
      */
     public synchronized RolesConfig getConfig() {

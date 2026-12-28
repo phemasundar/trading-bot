@@ -1,6 +1,5 @@
 package com.hemasundar.options.models;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.function.BiConsumer;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,7 +17,6 @@ import lombok.experimental.SuperBuilder;
 @Setter
 @SuperBuilder
 @NoArgsConstructor
-@JsonIgnoreProperties(ignoreUnknown = true)
 public class BrokenWingButterflyFilter extends OptionsStrategyFilter {
     private LegFilter leg1Long; // First long option at lower strike (optional)
     private LegFilter leg2Short; // Middle short options (optional)

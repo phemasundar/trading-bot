@@ -48,7 +48,6 @@ public class PriceDropScreenerTest {
                 new com.hemasundar.cache.QuotesCache(),
                 new com.hemasundar.cache.TechnicalIndicatorCache(),
                 new com.hemasundar.services.FilterLogStore());
-        priceDropScreener.getPriceHistoryCache().clear();
     }
 
     @Test

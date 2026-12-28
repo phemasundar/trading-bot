@@ -1,6 +1,5 @@
 package com.hemasundar.options.models;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.function.BiConsumer;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -15,7 +14,6 @@ import lombok.experimental.SuperBuilder;
 @Setter
 @SuperBuilder
 @NoArgsConstructor
-@JsonIgnoreProperties(ignoreUnknown = true)
 public class CreditSpreadFilter extends OptionsStrategyFilter {
     private LegFilter shortLeg; // The option being sold (optional)
     private LegFilter longLeg; // The option being bought for protection (optional)

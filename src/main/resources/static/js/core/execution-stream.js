@@ -383,14 +383,6 @@ async function syncActiveExecutionStatus({ beforeCheckFn = null, onRunning = nul
     } catch (e) { /* ignore */ }
 }
 
-/**
- * Stops both active execution polling/SSE streams and elapsed timers (test cleanup hook).
- */
-function resetPollingAndStreams() {
-    stopPolling();
-    stopTimer();
-}
-
 registerActions({
     'dismiss-error-panel': () => dismissErrorPanel(),
     'dismiss-single-alert': (el) => dismissSingleAlert(el),
@@ -400,5 +392,5 @@ registerActions({
 export {
     startTimer, stopTimer, cancelExecution, showErrorPanel, dismissErrorPanel, dismissSingleAlert,
     parseSseFrames, openEventStream, stopPolling, startPolling, pollUntilComplete,
-    syncActiveExecutionStatus, resetPollingAndStreams
+    syncActiveExecutionStatus
 };

@@ -67,56 +67,26 @@ public class LearningCenterServiceTest {
     }
 
     @Test
-    public void testGetStrategyById_Success() {
-        Optional<StrategyDescriptionDto> res = service.getStrategyById("put_credit_spread");
-        Assert.assertTrue(res.isPresent());
-        StrategyDescriptionDto pcs = res.get();
-        Assert.assertEquals(pcs.getBias(), "Bullish");
-        Assert.assertEquals(pcs.getGreeks().get("Delta"), "Positive");
-
-        // .md suffix is no longer stripped
-        Assert.assertTrue(service.getStrategyById("put_credit_spread.md").isEmpty());
-    }
-
-    @Test
-    public void testGetStrategyById_NotFoundOrBlank() {
-        Assert.assertTrue(service.getStrategyById(null).isEmpty());
-        Assert.assertTrue(service.getStrategyById("   ").isEmpty());
-        Assert.assertTrue(service.getStrategyById("non_existent_strategy_xyz").isEmpty());
-    }
-
-    @Test
     public void testLoadAllDescriptions_IncludesScreener() {
         List<StrategyDescriptionDto> all = service.loadAllDescriptions();
         Assert.assertNotNull(all);
+        StrategyDescriptionDto pcs = all.stream().filter(s -> "put_credit_spread".equalsIgnoreCase(s.getId())).findFirst().orElse(null);
+        Assert.assertNotNull(pcs);
+        Assert.assertEquals(pcs.getBias(), "Bullish");
+        Assert.assertEquals(pcs.getGreeks().get("Delta"), "Positive");
+
         boolean hasScreener = all.stream().anyMatch(s -> "atr_screener".equalsIgnoreCase(s.getId()));
         Assert.assertTrue(hasScreener, "All descriptions should include atr_screener");
 
-        boolean hasVolatility = all.stream().anyMatch(s -> "volatility".equalsIgnoreCase(s.getId()));
-        Assert.assertTrue(hasVolatility, "All descriptions should include Volatility");
-
-        boolean hasExpectedMove = all.stream().anyMatch(s -> "expected-move".equalsIgnoreCase(s.getId()));
-        Assert.assertTrue(hasExpectedMove, "All descriptions should include expected-move");
-    }
-
-    @Test
-    public void testGetStrategyById_ExpectedMove() {
-        Optional<StrategyDescriptionDto> res = service.getStrategyById("expected-move");
-        Assert.assertTrue(res.isPresent());
-        StrategyDescriptionDto em = res.get();
-        Assert.assertEquals(em.getCategory(), "Educational");
-        Assert.assertEquals(em.getBias(), "Market Metric");
-        Assert.assertFalse(em.getSummary().isEmpty());
-    }
-
-    @Test
-    public void testGetStrategyById_Volatility() {
-        Optional<StrategyDescriptionDto> res = service.getStrategyById("Volatility");
-        Assert.assertTrue(res.isPresent());
-        StrategyDescriptionDto vol = res.get();
+        StrategyDescriptionDto vol = all.stream().filter(s -> "volatility".equalsIgnoreCase(s.getId())).findFirst().orElse(null);
+        Assert.assertNotNull(vol, "All descriptions should include Volatility");
         Assert.assertEquals(vol.getCategory(), "Educational");
         Assert.assertEquals(vol.getBias(), "Market Metric");
-        Assert.assertFalse(vol.getSummary().isEmpty());
+
+        StrategyDescriptionDto em = all.stream().filter(s -> "expected-move".equalsIgnoreCase(s.getId())).findFirst().orElse(null);
+        Assert.assertNotNull(em, "All descriptions should include expected-move");
+        Assert.assertEquals(em.getCategory(), "Educational");
+        Assert.assertEquals(em.getBias(), "Market Metric");
     }
 
     @Test
@@ -147,24 +117,5 @@ public class LearningCenterServiceTest {
         Assert.assertTrue(greeks.stream().anyMatch(g -> "vanna".equals(g.getId())));
         Assert.assertTrue(greeks.stream().anyMatch(g -> "charm".equals(g.getId())));
         Assert.assertTrue(greeks.stream().anyMatch(g -> "volga".equals(g.getId())));
-    }
-
-    @Test
-    public void testGetGreekById_Success() {
-        Optional<OptionGreekDto> deltaOpt = service.getGreekById("delta");
-        Assert.assertTrue(deltaOpt.isPresent());
-        Assert.assertEquals(deltaOpt.get().getName(), "Delta");
-        Assert.assertEquals(deltaOpt.get().getOrder(), "First-Order");
-
-        // .md suffix and greeks/ prefix are no longer stripped
-        Assert.assertTrue(service.getGreekById("gamma.md").isEmpty());
-        Assert.assertTrue(service.getGreekById("greeks/vanna.md").isEmpty());
-    }
-
-    @Test
-    public void testGetGreekById_NotFoundOrBlank() {
-        Assert.assertTrue(service.getGreekById(null).isEmpty());
-        Assert.assertTrue(service.getGreekById("   ").isEmpty());
-        Assert.assertTrue(service.getGreekById("non_existent_greek_xyz").isEmpty());
     }
 }

@@ -74,6 +74,12 @@ test.describe('Technical Screeners & Custom Execute Screener E2E', () => {
         await expect(page.locator('#sc-lookbackDays-group')).toBeVisible();
         await expect(page.locator('#priceDrop-conditions .condition-row')).toHaveCount(1);
 
+        await page.locator('#screener-type').selectOption('ATR');
+        await expect(page.locator('#atr-conditions .condition-row')).toHaveCount(1);
+
+        await page.locator('#screener-type').selectOption('VOLATILITY');
+        await expect(page.locator('#hv-conditions .condition-row')).toHaveCount(1);
+
         await page.locator('button[data-action="execute-custom-screener"]').click();
         await expect(page.locator('.toast.toast-error')).toBeVisible();
         expect(capturedScreenerPayload).toBeNull();
@@ -81,7 +87,7 @@ test.describe('Technical Screeners & Custom Execute Screener E2E', () => {
         await page.locator('#screener-securities-input').fill('AAPL, MSFT');
         await page.locator('button[data-action="execute-custom-screener"]').click();
         await expect.poll(() => capturedScreenerPayload).not.toBeNull();
-        expect(capturedScreenerPayload.screenerType).toBe('PRICE_DROP');
+        expect(capturedScreenerPayload.screenerType).toBe('VOLATILITY');
         expect(capturedScreenerPayload.securities).toBe('AAPL, MSFT');
     });
 
@@ -141,5 +147,20 @@ test.describe('Technical Screeners & Custom Execute Screener E2E', () => {
 
         await expect.poll(() => deletedId).toBe('201');
         await expect(page.locator('#screener-custom-results .card')).toHaveCount(0);
+    });
+
+    test('execute screener page surfaces HTTP 400 validation error toast on fail-fast backend rejection', async ({ page }) => {
+        await mockBaseApis(page);
+        await page.route('/api/execute/custom-screener', route => route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: "Unsupported technical filter: 'VOLUME'" })
+        }));
+
+        await page.goto('/execute-screener.html');
+        await page.locator('#screener-type').selectOption('ATR');
+        await page.locator('#screener-securities-input').fill('AAPL');
+        await page.locator('button[data-action="execute-custom-screener"]').click();
+        await expect(page.locator('.toast.toast-error')).toContainText("Unsupported technical filter: 'VOLUME'");
     });
 });

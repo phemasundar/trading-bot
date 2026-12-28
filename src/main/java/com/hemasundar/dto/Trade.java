@@ -178,17 +178,6 @@ public class Trade {
     private String techIndicators;
 
     /**
-     * Converts a {@link TradeSetup} to a {@link Trade} DTO without an external company name lookup.
-     *
-     * @param setup  the {@link TradeSetup} from strategy execution
-     * @param symbol stock symbol to assign
-     * @return {@link Trade} DTO ready for persistence/display
-     */
-    public static Trade fromTradeSetup(TradeSetup setup, String symbol) {
-        return fromTradeSetup(setup, symbol, null);
-    }
-
-    /**
      * Converts a {@link TradeSetup} to a {@link Trade} DTO with an optional resolved company name.
      *
      * @param setup       the {@link TradeSetup} from strategy execution

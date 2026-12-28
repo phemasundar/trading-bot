@@ -82,11 +82,6 @@ public class BearerTokenFilter implements Filter {
         this.rolesConfigLoader = rolesConfigLoader;
     }
 
-    /** Allows test code to inject a mock JwkProvider without network access. */
-    void setJwkProvider(JwkProvider jwkProvider) {
-        this.jwkProvider = jwkProvider;
-    }
-
     /**
      * Builds a cached, rate-limited JWKS provider from the configured Supabase URL at startup.
      * Does nothing when the URL is blank; initialization errors are logged and leave JWT verification failing.

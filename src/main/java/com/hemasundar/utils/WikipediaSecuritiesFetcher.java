@@ -121,18 +121,6 @@ public class WikipediaSecuritiesFetcher {
         return tickers;
     }
 
-    /** Evicts the cached entry for the given keyword, forcing a re-fetch on next call. */
-    public void evict(String keyword) {
-        cache.remove(keyword);
-        log.debug("Evicted Wikipedia cache for '{}'", keyword);
-    }
-
-    /** Evicts all cached entries. */
-    public void evictAll() {
-        cache.clear();
-        log.debug("Evicted all Wikipedia securities cache entries");
-    }
-
     // ── Private fetch methods ───────────────────────────────────────────────────
 
     /**

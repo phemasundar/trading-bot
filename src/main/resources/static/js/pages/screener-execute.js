@@ -63,13 +63,8 @@ function getCustomScreenerPayload(customResultId = null) {
 
     if (!securitiesFile && !securities) return null;
 
-    let technicalFilters;
-    try {
-        const container = document.getElementById('screener-tech-filters-container');
-        technicalFilters = getTechnicalFiltersFromDOM(container || document);
-    } catch (e) {
-        return null;
-    }
+    const container = document.getElementById('screener-tech-filters-container');
+    const technicalFilters = getTechnicalFiltersFromDOM(container || document);
 
     const payload = {
         screenerType: type,
@@ -103,13 +98,12 @@ async function executeCustomScreener(customResultId = null, isBatch = false) {
         return false;
     }
 
-    const payload = getCustomScreenerPayload(customResultId);
-    if (!payload) {
-        showToast('Failed to build screener parameters', 'error');
-        return false;
-    }
-
     try {
+        const payload = getCustomScreenerPayload(customResultId);
+        if (!payload) {
+            showToast('Failed to build screener parameters', 'error');
+            return false;
+        }
         setCustomScreenerBusy(true);
         const res = await API.post('/api/execute/custom-screener', payload);
         showToast(res.message);

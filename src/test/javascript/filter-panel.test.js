@@ -354,8 +354,8 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
                     config: 'default',
                     condition: 'LOWER_BAND'
                 },
-                VOLUME: {
-                    conditions: ['VOLUME >= 1000000']
+                DOLLAR_VOLUME: {
+                    conditions: ['DOLLAR_VOLUME >= 50000000']
                 }
             }
         };
@@ -370,8 +370,8 @@ describe('Filter Panel, Custom Cards & Dashboard Extra Coverage', () => {
         expect(html).toContain('Bullish Crossover (RSI ↑30)');
         expect(html).toContain('Bollinger Band');
         expect(html).toContain('At/below lower band');
-        expect(html).toContain('Volume Rules');
-        expect(html).toContain('VOLUME >= 1000000');
+        expect(html).toContain('Dollar Volume Rules');
+        expect(html).toContain('DOLLAR_VOLUME >= 50000000');
 
         // Duplicate summary item in rootHtml should be omitted when detailed technicalFilters exists
         expect(html).not.toContain('<span class="config-item-label" style="color:var(--accent)">🔬 Tech Filters</span>');

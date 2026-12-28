@@ -58,6 +58,9 @@ final class StrategyVolatilityResolver {
 
         ScreeningResult cached = technicalIndicatorCache != null ? technicalIndicatorCache.get(symbol) : null;
         if (cached != null) {
+            if (cached.getHistoricalVolatility() != null) {
+                ivVars.put("HISTORICAL_VOLATILITY", cached.getHistoricalVolatility());
+            }
             if (cached.getHistoricalVolatilityRank() != null) {
                 ivVars.put("HV_RANK", cached.getHistoricalVolatilityRank());
             }

@@ -75,17 +75,19 @@ public class StockIndicatorCalculator {
      * Computes all configured TA4J technical indicators (RSI, Bollinger, ATR, SMAs, EMAs,
      * volume SMAs, rolling highs) and enriches metadata from {@code quoteData}.
      *
-     * @param symbol     ticker symbol
-     * @param series     TA4J bar series built from historical price candles
-     * @param hvRank     pre-calculated historical volatility rank (nullable)
-     * @param indicators requested indicator definitions
-     * @param conditions optional filter conditions referencing dynamic periods
-     * @param quoteData  optional live quote metadata for market cap and company name
+     * @param symbol               ticker symbol
+     * @param series               TA4J bar series built from historical price candles
+     * @param historicalVolatility pre-calculated annualized historical volatility percentage (nullable)
+     * @param hvRank               pre-calculated historical volatility rank (nullable)
+     * @param indicators           requested indicator definitions
+     * @param conditions           optional filter conditions referencing dynamic periods
+     * @param quoteData            optional live quote metadata for market cap and company name
      * @return populated {@link ScreeningResult}
      */
     public static ScreeningResult calculateIndicators(
             String symbol,
             BarSeries series,
+            Double historicalVolatility,
             Double hvRank,
             TechnicalIndicators indicators,
             TechFilterConditions conditions,
@@ -95,6 +97,7 @@ public class StockIndicatorCalculator {
         ScreeningResult.ScreeningResultBuilder builder = ScreeningResult.builder()
                 .symbol(symbol)
                 .currentPrice(currentPrice)
+                .historicalVolatility(historicalVolatility)
                 .historicalVolatilityRank(hvRank);
 
         if (indicators.getRsiFilter() != null) {

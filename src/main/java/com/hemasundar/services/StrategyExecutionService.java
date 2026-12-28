@@ -6,12 +6,10 @@ import com.hemasundar.cache.QuotesCache;
 import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.dto.AlertMessages;
 import com.hemasundar.dto.ExecutionAlert;
-import com.hemasundar.dto.ExecutionResult;
 import com.hemasundar.dto.StrategyResult;
 import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.OptionsConfig;
 import com.hemasundar.options.models.OptionsStrategyFilter;
-import com.hemasundar.options.models.TradeSetup;
 import com.hemasundar.options.strategies.AbstractTradingStrategy;
 import com.hemasundar.services.supabase.IVDataRepository;
 import com.hemasundar.technical.ScreeningResult;
@@ -28,7 +26,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -114,10 +111,9 @@ public class StrategyExecutionService {
      * Executes selected predefined strategies using the micro-batched symbol-to-strategy streaming pipeline.
      *
      * @param strategyIndices set of 0-based strategy indices to execute
-     * @return {@link ExecutionResult} containing results from all executed strategies
      * @throws IOException if loading strategy configurations fails
      */
-    public ExecutionResult executeStrategies(Set<Integer> strategyIndices) throws IOException {
+    public void executeStrategies(Set<Integer> strategyIndices) throws IOException {
         long startTime = executionStateTracker.getExecutionStartTimeMs() > 0
                 ? executionStateTracker.getExecutionStartTimeMs()
                 : System.currentTimeMillis();
@@ -136,43 +132,16 @@ public class StrategyExecutionService {
 
         if (selectedStrategies.isEmpty()) {
             log.warn("No valid strategies selected for execution");
-            return ExecutionResult.builder()
-                    .executionId(executionId)
-                    .timestamp(LocalDateTime.now(JavaUtils.APP_ZONE))
-                    .results(Collections.emptyList())
-                    .totalTradesFound(0)
-                    .totalExecutionTimeMs(System.currentTimeMillis() - startTime)
-                    .telegramSent(false)
-                    .build();
+            return;
         }
 
         OptionChainCache cache = new OptionChainCache(thinkOrSwimAPIs);
         List<StrategyResult> results = executeStrategyBatch(selectedStrategies, null, cache, false);
         int totalTrades = results.stream().mapToInt(StrategyResult::getTradesFound).sum();
 
-        ExecutionResult executionResult = ExecutionResult.builder()
-                .executionId(executionId)
-                .timestamp(LocalDateTime.now(JavaUtils.APP_ZONE))
-                .results(results)
-                .totalTradesFound(totalTrades)
-                .totalExecutionTimeMs(System.currentTimeMillis() - startTime)
-                .telegramSent(true)
-                .build();
-
         cache.printStats();
         log.info("Execution completed: {} strategies, {} total trades, {}ms",
-                results.size(), totalTrades, executionResult.getTotalExecutionTimeMs());
-        return executionResult;
-    }
-
-    /**
-     * Executes a single custom strategy with an inline {@link OptionsConfig}.
-     *
-     * @param config resolved strategy configuration
-     * @return {@link ExecutionResult} containing the single custom result
-     */
-    public ExecutionResult executeCustomStrategy(OptionsConfig config) {
-        return executeCustomStrategy(config, null);
+                results.size(), totalTrades, System.currentTimeMillis() - startTime);
     }
 
     /**
@@ -180,10 +149,9 @@ public class StrategyExecutionService {
      *
      * @param config         strategy configuration to execute
      * @param customResultId optional database ID of existing custom result to update in-place
-     * @return {@link ExecutionResult} containing the single custom result
      */
-    public ExecutionResult executeCustomStrategy(OptionsConfig config, Long customResultId) {
-        return executeCustomStrategies(
+    public void executeCustomStrategy(OptionsConfig config, Long customResultId) {
+        executeCustomStrategies(
                 List.of(config),
                 customResultId != null ? List.of(customResultId) : Collections.emptyList()
         );
@@ -194,12 +162,11 @@ public class StrategyExecutionService {
      *
      * @param configs         list of resolved strategy configurations to execute
      * @param customResultIds corresponding list of database IDs to update in-place (or null/0 to save)
-     * @return {@link ExecutionResult} containing all custom strategy results
      */
-    public ExecutionResult executeCustomStrategies(List<OptionsConfig> configs, List<Long> customResultIds) {
+    public void executeCustomStrategies(List<OptionsConfig> configs, List<Long> customResultIds) {
         if (CollectionUtils.isEmpty(configs)) {
             log.warn("executeCustomStrategies called with empty configs list");
-            return null;
+            return;
         }
 
         String initialTask = configs.size() > 1
@@ -227,19 +194,8 @@ public class StrategyExecutionService {
             int totalTrades = results.stream().mapToInt(StrategyResult::getTradesFound).sum();
 
             cache.printStats();
-
-            ExecutionResult executionResult = ExecutionResult.builder()
-                    .executionId(executionId)
-                    .timestamp(LocalDateTime.now(JavaUtils.APP_ZONE))
-                    .results(results)
-                    .totalTradesFound(totalTrades)
-                    .totalExecutionTimeMs(System.currentTimeMillis() - startTime)
-                    .telegramSent(true)
-                    .build();
-
             log.info("Custom execution completed: {} total trades, {}ms",
-                    executionResult.getTotalTradesFound(), executionResult.getTotalExecutionTimeMs());
-            return executionResult;
+                    totalTrades, System.currentTimeMillis() - startTime);
         } finally {
             if (ownsLifecycle) {
                 executionStateTracker.finishGlobalExecution();

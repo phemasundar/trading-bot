@@ -6,7 +6,7 @@
 import { registerActions } from '../core/dom-actions.js';
 import { appState } from '../core/state.js';
 import { hydrateFilterHelpButtons } from './modals-help.js';
-import { MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES } from './filter-schemas.js';
+import { MA_VARIABLES, VOLUME_VARIABLES, ATR_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES } from './filter-schemas.js';
 import { addConditionRow, getConditionsFromContainer } from './condition-builder.js';
 
 /**
@@ -15,9 +15,9 @@ import { addConditionRow, getConditionsFromContainer } from './condition-builder
  * @param {Object} opts - `{ val, containerId, variables }`
  */
 function populateTechConditionSection({ val, containerId, variables }) {
-    const conds = (val && typeof val === 'object' && val.conditions)
+    const conds = (val && typeof val === 'object' && Array.isArray(val.conditions))
         ? val.conditions
-        : (Array.isArray(val) ? val : null);
+        : null;
     const container = document.getElementById(containerId);
     if (container && Array.isArray(conds)) {
         conds.forEach(cond => {
@@ -29,9 +29,12 @@ function populateTechConditionSection({ val, containerId, variables }) {
 const TECH_SECTION_MAP = {
     SIMPLE_MOVING_AVERAGE: ['ma-conditions', MA_VARIABLES],
     EXP_MOVING_AVERAGE: ['ma-conditions', MA_VARIABLES],
-    VOLUME: ['volume-conditions', VOLUME_VARIABLES],
     DOLLAR_VOLUME: ['volume-conditions', VOLUME_VARIABLES],
+    VOLUME_SMA: ['volume-conditions', VOLUME_VARIABLES],
+    AVERAGE_TRUE_RANGE: ['atr-conditions', ATR_VARIABLES],
     HISTORICAL_VOLATILITY: ['hv-conditions', HV_VARIABLES],
+    VOLATILITY: ['hv-conditions', HV_VARIABLES],
+    IMPLIED_VOLATILITY: ['hv-conditions', HV_VARIABLES],
     PRICE_DROP: ['priceDrop-conditions', PRICE_DROP_VARIABLES]
 };
 
@@ -45,7 +48,7 @@ function fillTechFiltersForm(techFilters) {
         inp.value = '';
     });
 
-    ['ma-conditions', 'volume-conditions', 'hv-conditions', 'priceDrop-conditions'].forEach(id => {
+    ['ma-conditions', 'volume-conditions', 'atr-conditions', 'hv-conditions', 'priceDrop-conditions'].forEach(id => {
         const c = document.getElementById(id);
         if (c) c.replaceChildren();
     });
@@ -82,8 +85,11 @@ function fillTechFiltersForm(techFilters) {
                         }
                     }
                 } else if (fieldKey === 'config' && typeof fieldVal === 'object') {
+                    const domFilterKey = (filterKey === 'VOLATILITY' || filterKey === 'IMPLIED_VOLATILITY')
+                        ? 'HISTORICAL_VOLATILITY'
+                        : filterKey;
                     for (const [cfgKey, cfgVal] of Object.entries(fieldVal)) {
-                        const el = document.querySelector(`[data-tech-filter="${filterKey}"][data-tech-field="${cfgKey}"]`);
+                        const el = document.querySelector(`[data-tech-filter="${domFilterKey}"][data-tech-field="${cfgKey}"]`);
                         if (el) el.value = cfgVal;
                     }
                 }
@@ -152,7 +158,8 @@ function getTechnicalFiltersFromDOM(container = document) {
     };
 
     checkContainerConditions('ma-conditions', 'SIMPLE_MOVING_AVERAGE');
-    checkContainerConditions('volume-conditions', 'VOLUME');
+    checkContainerConditions('volume-conditions', 'DOLLAR_VOLUME');
+    checkContainerConditions('atr-conditions', 'AVERAGE_TRUE_RANGE');
     checkContainerConditions('hv-conditions', 'HISTORICAL_VOLATILITY');
     checkContainerConditions('priceDrop-conditions', 'PRICE_DROP');
 
@@ -172,11 +179,12 @@ function getTechnicalFiltersFromDOM(container = document) {
 const TECH_COND_SECTIONS = [
     { key: 'movingAverageRules', title: 'Moving Average Conditions', containerId: 'ma-conditions', varsExpr: 'MA_VARIABLES' },
     { key: 'volumeRules', title: 'Volume Conditions', containerId: 'volume-conditions', varsExpr: 'VOLUME_VARIABLES' },
+    { key: 'atrRules', title: 'Average True Range Conditions', containerId: 'atr-conditions', varsExpr: 'ATR_VARIABLES', compactLabel: 'Period (Days):', compactFilter: 'AVERAGE_TRUE_RANGE', compactField: 'period', compactPlaceholder: '14', compactStep: '1' },
     { key: 'hvRules', title: 'Historical Volatility Conditions', containerId: 'hv-conditions', varsExpr: 'HV_VARIABLES', compactLabel: 'Period (Days):', compactFilter: 'HISTORICAL_VOLATILITY', compactField: 'period', compactPlaceholder: '20', compactStep: '1' },
     { key: 'priceDropRules', title: 'Price Drop Conditions', containerId: 'priceDrop-conditions', varsExpr: 'PRICE_DROP_VARIABLES', id: 'sc-priceDropRules-group', controlsId: 'sc-lookbackDays-group', compactLabel: 'Lookback Days:', compactFilter: 'PRICE_DROP', compactField: 'lookbackDays', compactId: 'sc-lookbackDays', compactPlaceholder: '0', compactMin: '0' }
 ];
 
-const CONDITION_VARS_MAP = { MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES };
+const CONDITION_VARS_MAP = { MA_VARIABLES, VOLUME_VARIABLES, ATR_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES };
 
 /**
  * Populates declarative `[data-tech-filters]` cards with the shared Technical Filters UI.

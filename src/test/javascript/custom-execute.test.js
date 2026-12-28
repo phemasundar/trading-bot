@@ -145,6 +145,22 @@ describe('Custom Options Execute Tests', () => {
         }));
     });
 
+    test('executeCustom surfaces technical filter validation error toast instead of generic message', async () => {
+        document.body.innerHTML = `
+            <select id="strategy-type"><option value="PUT_CREDIT_SPREAD" selected>PCS</option></select>
+            <input id="securities-input" value="AAPL">
+            <input id="securities-file-input" value="">
+            <input data-tech-filter="RSI" data-tech-field="condition" value="CUSTOM_RANGE">
+            <input data-tech-filter="RSI" data-tech-field="min" value="40">
+            <div id="custom-progress"></div>
+        `;
+        API.post = jest.fn();
+        const ok = await executeCustom();
+        expect(ok).toBe(false);
+        expect(API.post).not.toHaveBeenCalled();
+        expect(document.querySelector('.toast-error').textContent).toContain('Min RSI and Max RSI are mandatory');
+    });
+
     test('loadCustomResults error and populated paths', async () => {
         document.body.innerHTML = '<div id="custom-results"></div>';
         API.get = jest.fn().mockResolvedValueOnce([
@@ -364,7 +380,7 @@ describe('Custom Options Execute Tests', () => {
         `;
 
         addConditionRow('ma-conditions', MA_VARIABLES, 'PRICE >= SMA50');
-        addConditionRow('volume-conditions', VOLUME_VARIABLES, 'VOLUME >= 1000000');
+        addConditionRow('volume-conditions', VOLUME_VARIABLES, 'DOLLAR_VOLUME >= 50000000');
 
         API.post = jest.fn().mockResolvedValueOnce({ message: 'Execution started' });
 
@@ -374,7 +390,7 @@ describe('Custom Options Execute Tests', () => {
             strategyType: 'PUT_CREDIT_SPREAD',
             technicalFilters: expect.objectContaining({
                 SIMPLE_MOVING_AVERAGE: { conditions: ['PRICE >= SMA50'] },
-                VOLUME: { conditions: ['VOLUME >= 1000000'] }
+                DOLLAR_VOLUME: { conditions: ['DOLLAR_VOLUME >= 50000000'] }
             })
         }));
     });

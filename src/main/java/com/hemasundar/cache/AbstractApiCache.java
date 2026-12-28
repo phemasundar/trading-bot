@@ -36,11 +36,6 @@ public abstract class AbstractApiCache<T> {
     @Getter
     protected final AtomicInteger misses = new AtomicInteger(0);
 
-    /** Creates an unbounded cache with the default 6-hour TTL. */
-    protected AbstractApiCache() {
-        this(0, DEFAULT_TTL);
-    }
-
     /**
      * Creates a cache with the default 6-hour TTL.
      *
@@ -141,17 +136,6 @@ public abstract class AbstractApiCache<T> {
     }
 
     /**
-     * Evicts a single symbol from the cache.
-     *
-     * @param symbol stock ticker
-     */
-    public void evict(String symbol) {
-        if (symbol != null) {
-            cache.invalidate(symbol);
-        }
-    }
-
-    /**
      * Evicts a collection of symbols from the cache.
      *
      * @param symbols stock tickers to remove
@@ -187,18 +171,6 @@ public abstract class AbstractApiCache<T> {
     public int size() {
         cache.cleanUp();
         return (int) cache.estimatedSize();
-    }
-
-    /**
-     * Clears all cached data and resets counters.
-     */
-    public void clear() {
-        cache.invalidateAll();
-        cache.cleanUp();
-        apiCallCounter.set(0);
-        hits.set(0);
-        misses.set(0);
-        log.debug("[Cache] Cleared");
     }
 
     /**

@@ -70,7 +70,7 @@ public class BearerTokenFilterTest {
         when(mockRolesConfigLoader.getReadonlyAllowedPages()).thenReturn(List.of("/", "/index.html", "/screeners.html"));
 
         filter = new BearerTokenFilter(mockEnv, mockSupabaseConfig, mockSecurityConfig, mockRolesConfigLoader);
-        filter.setJwkProvider(mockJwkProvider);
+        org.springframework.test.util.ReflectionTestUtils.setField(filter, "jwkProvider", mockJwkProvider);
     }
 
     private String validToken(String email) {

@@ -48,9 +48,6 @@ public class TechnicalScreenerTest {
                 new com.hemasundar.cache.QuotesCache(),
                 new com.hemasundar.cache.TechnicalIndicatorCache(),
                 new com.hemasundar.services.FilterLogStore());
-        technicalScreener.getPriceHistoryCache().clear();
-        technicalScreener.getQuotesCache().clear();
-        technicalScreener.getTechnicalIndicatorCache().clear();
     }
 
     @Test
@@ -95,7 +92,7 @@ public class TechnicalScreenerTest {
                         .rightVariable("100000000")
                         .build()))
                 .build();
-        assertEquals(technicalScreener.screenStocks(List.of("NVDA"), TechnicalFilterChain.of(indicators, notMet), null).size(), 0);
+        assertEquals(technicalScreener.screenStocks(List.of("NVDA"), TechnicalFilterChain.of(indicators, notMet), null, "DollarVol").size(), 0);
 
         TechFilterConditions met = TechFilterConditions.builder()
                 .filterExpressions(List.of(MathExpression.builder()
@@ -105,7 +102,7 @@ public class TechnicalScreenerTest {
                         .build()))
                 .build();
         List<ScreeningResult> results = technicalScreener.screenStocks(
-                Arrays.asList("GOOGL"), TechnicalFilterChain.of(indicators, met), null);
+                Arrays.asList("GOOGL"), TechnicalFilterChain.of(indicators, met), null, "DollarVol");
         assertEquals(results.size(), 1);
         assertEquals(results.get(0).getSymbol(), "GOOGL");
     }
@@ -127,7 +124,7 @@ public class TechnicalScreenerTest {
                         .rightVariable("30")
                         .build()))
                 .build();
-        assertNotNull(technicalScreener.screenStocks(List.of("T"), TechnicalFilterChain.of(indicators, conditions), null));
+        assertNotNull(technicalScreener.screenStocks(List.of("T"), TechnicalFilterChain.of(indicators, conditions), null, "RSI"));
 
         conditions = TechFilterConditions.builder()
                 .filterExpressions(List.of(MathExpression.builder()
@@ -136,7 +133,7 @@ public class TechnicalScreenerTest {
                         .rightVariable("SMA200")
                         .build()))
                 .build();
-        assertNotNull(technicalScreener.screenStocks(List.of("T"), TechnicalFilterChain.of(indicators, conditions), null));
+        assertNotNull(technicalScreener.screenStocks(List.of("T"), TechnicalFilterChain.of(indicators, conditions), null, "SMA"));
     }
 
     @Test

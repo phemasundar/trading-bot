@@ -30,6 +30,7 @@ function createSecurityCardHtml(symbol, data) {
     const volume = data.volume ?? 0;
     const volSma20 = data.volumeMaValues?.[20] ?? null;
     const atr = data.atr ?? null;
+    const hvValue = data.historicalVolatility ?? null;
     const hvRank = data.historicalVolatilityRank ?? null;
     const ivPercentile = data.ivPercentile ?? null;
     const ivRank = data.ivRank ?? null;
@@ -212,10 +213,10 @@ function createSecurityCardHtml(symbol, data) {
                             <span class="sec-metric-values">${formatVolume(volume)} / ${volSma20 ? formatVolume(volSma20) : '—'}</span>
                         </div>` : ''}
 
-                        ${(atr != null || hvRank != null) ? `
+                        ${(atr != null || hvValue != null || hvRank != null) ? `
                         <div class="sec-metric-row">
-                            <span class="sec-metric-label">ATR (14) / HV Rank</span>
-                            <span class="sec-metric-values">${atr ? '$' + atr.toFixed(2) : '—'} / ${hvRank != null ? hvRank.toFixed(1) + '%' : '—'}</span>
+                            <span class="sec-metric-label">${hvValue != null ? 'ATR (14) / HV / HV Rank' : 'ATR (14) / HV Rank'}</span>
+                            <span class="sec-metric-values">${atr ? '$' + atr.toFixed(2) : '—'} / ${hvValue != null ? hvValue.toFixed(1) + '% / ' : ''}${hvRank != null ? hvRank.toFixed(1) + '%' : '—'}</span>
                         </div>` : ''}
 
                         <div class="sec-metric-row">

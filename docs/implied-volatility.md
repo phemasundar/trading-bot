@@ -272,6 +272,7 @@ Both **IV** (Implied Volatility Rank / Percentile / Current 30-day IV) and **HV*
 | `IV_PERCENTILE` | 1-year IV Percentile (0–100) | Supabase `iv_data` |
 | `IV_RANK` | 52-week IV Rank (0–100) | Supabase `iv_data` |
 | `CURRENT_IV` | Current 30-day ATM implied volatility % | Supabase `iv_data` |
+| `HISTORICAL_VOLATILITY` | 20-day annualized realized historical volatility % | Price history log-returns |
 | `HV_RANK` | 20-day historical volatility rank (0–100) | Price history log-returns |
 
 ### Usage in Technical Screeners
@@ -301,8 +302,9 @@ Both **IV** (Implied Volatility Rank / Percentile / Current 30-day IV) and **HV*
 ```
 
 ### Execution Flow & Fail-Open Semantics
-- In technical screening, `TechnicalScreener.ScreeningResult.getIndicatorValue()` dynamically resolves `IV_PERCENTILE`, `IV_RANK`, `CURRENT_IV`, and `HV_RANK`.
-- In options strategy execution, `AbstractTradingStrategy` injects `HV_RANK` and `CURRENT_IV` from `TechnicalIndicatorCache` into the IV evaluation map (`ivVars`).
+- In technical screening, `ScreeningResult.getIndicatorValue()` dynamically resolves `IV_PERCENTILE`, `IV_RANK`, `CURRENT_IV`, `HISTORICAL_VOLATILITY`, and `HV_RANK`.
+- In options strategy execution, `StrategyVolatilityResolver` injects `HISTORICAL_VOLATILITY`, `HV_RANK`, and `CURRENT_IV` from `TechnicalIndicatorCache` into the IV evaluation map (`ivVars`).
+- `SecurityIndicatorsRepository` persists and reloads both `historicalVolatility.value` (`HISTORICAL_VOLATILITY` %) and `historicalVolatility.hvRank` (`HV_RANK`) in `latest_security_indicators`.
 - If either IV or HV historical data is unavailable for a symbol, evaluation preserves fail-open behavior to prevent unwarranted trade candidate rejections.
 
 ---

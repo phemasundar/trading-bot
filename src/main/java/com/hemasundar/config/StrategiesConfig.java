@@ -33,11 +33,11 @@ import java.util.Map;
  *         "config": { "period": 20, "stdDev": 2.0 },  // inline config object
  *         "condition": "LOWER_BAND"
  *     },
- *     "VOLUME": { "config": { "min": 1000000 } },
- *     "SIMPLE_MOVING_AVERAGE": { "config": { "requirePriceBelowMA200": true } },
+ *     "DOLLAR_VOLUME": { "conditions": [ "DOLLAR_VOLUME >= 50000000" ] },
+ *     "SIMPLE_MOVING_AVERAGE": { "conditions": [ "PRICE >= SMA50" ] },
  *     "EXP_MOVING_AVERAGE": { "conditions": [ "EMA9 >= EMA21" ] },
- *     "PRICE_DROP": { "config": { "minDropPercent": 5.0, "lookbackDays": 5 } },
- *     "AVERAGE_TRUE_RANGE": { "config": { "period": 14 } }
+ *     "PRICE_DROP": { "config": { "lookbackDays": 5 }, "conditions": [ "DROP_PCT >= 5.0" ] },
+ *     "AVERAGE_TRUE_RANGE": { "config": { "period": 14 }, "conditions": [ "NATR >= 1.5" ] }
  * }
  * </pre>
  * 
@@ -145,14 +145,6 @@ public class StrategiesConfig {
          */
         private Object technicalFilters;
 
-        /**
-         * Fundamental filters for this strategy (e.g. Market Cap).
-         * Uses a map with keys like "MARKET_CAP", each containing a
-         * {@code conditions} list of math expressions (in Billions for Market Cap).
-         * e.g. {@code "MARKET_CAP": {"conditions": ["MARKET_CAP_B >= 10"]}}
-         */
-        private Map<String, Object> fundamentalFilters;
-
         /** Returns {@code true} if a technical filter (preset name or inline map) is configured. */
         public boolean hasTechnicalFilter() {
             return technicalFilters != null;
@@ -214,7 +206,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class FundamentalFilterEntry {
         /**
          * List of math expression strings (values in Billions for MARKET_CAP_B).
@@ -239,7 +230,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class RSIFilterEntry {
         /**
          * Either a string reference (e.g. "default") to a named
@@ -255,7 +245,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class RSIFilterConditionParams {
         private RSICondition type;
         private Double min;
@@ -277,7 +266,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class RSIConfigParams {
         private int period = 14;
         private double oversoldThreshold = 30.0;
@@ -300,7 +288,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class BollingerFilterEntry {
         /**
          * Either a string reference or an inline {@code BollingerConfigParams} object.
@@ -322,7 +309,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class BollingerConfigParams {
         private int bollingerPeriod = 20;
         private double bollingerStdDev = 2.0;
@@ -342,9 +328,8 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class MovingAverageFilterEntry {
-        private Object conditions;
+        private List<String> conditions;
     }
 
     /**
@@ -360,7 +345,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class PriceDropFilterEntry {
         private PriceDropConfigParams config;
         private List<String> conditions;
@@ -371,7 +355,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class PriceDropConfigParams {
         private Integer lookbackDays;
     }
@@ -389,7 +372,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ATRFilterEntry {
         private ATRConfigParams config;
         private List<String> conditions;
@@ -400,7 +382,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ATRConfigParams {
         private Integer period;
     }
@@ -419,7 +400,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class HistoricalVolatilityFilterEntry {
         private HistoricalVolatilityConfigParams config;
         private List<String> conditions;
@@ -430,7 +410,6 @@ public class StrategiesConfig {
      */
     @Data
     @NoArgsConstructor
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class HistoricalVolatilityConfigParams {
         private Integer period = 20;
     }

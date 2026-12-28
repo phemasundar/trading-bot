@@ -116,10 +116,10 @@ public class ExecutionStateTrackerTest {
         Assert.assertEquals(winners, 1);
         Assert.assertEquals(callbackCount.get(), 1);
         Assert.assertTrue(tracker.isExecutionRunning());
-        Assert.assertFalse(tracker.tryStartGlobalExecution("Blocked"));
+        Assert.assertFalse(tracker.tryStartGlobalExecution("Blocked", null));
 
         tracker.finishGlobalExecution();
-        Assert.assertTrue(tracker.tryStartGlobalExecution("Next Run"));
+        Assert.assertTrue(tracker.tryStartGlobalExecution("Next Run", null));
         Assert.assertEquals(tracker.getCurrentExecutionTask(), "Next Run");
     }
 

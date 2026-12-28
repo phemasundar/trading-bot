@@ -21,7 +21,6 @@ import com.hemasundar.utils.MathExpressionParser;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,13 +79,15 @@ final class TechnicalRuleBuilder {
 
         if (conditionObj instanceof String strCond) {
             rsiCondition = RSICondition.valueOf(strCond);
-        } else {
+        } else if (conditionObj instanceof Map<?, ?>) {
             RSIFilterConditionParams params = JavaUtils.convertValue(conditionObj, RSIFilterConditionParams.class);
             if (params != null) {
                 rsiCondition = params.getType();
                 minRsi = params.getMin();
                 maxRsi = params.getMax();
             }
+        } else {
+            throw new IllegalArgumentException("Invalid RSI condition format");
         }
 
         if (rsiCondition == null) {
@@ -159,17 +160,7 @@ final class TechnicalRuleBuilder {
 
         List<String> rules = extractStringRules(rawEntry);
         if (rules.isEmpty()) {
-            log.warn("Invalid {} config format.", configLabel);
             return;
-        }
-
-        List<String> splitRules = new ArrayList<>();
-        for (String rule : rules) {
-            for (String part : rule.split(",")) {
-                if (StringUtils.isNotBlank(part)) {
-                    splitRules.add(part.trim());
-                }
-            }
         }
 
         TechnicalIndicators snapshot = indicators.build();
@@ -179,12 +170,11 @@ final class TechnicalRuleBuilder {
                 snapshot.getEmaFilters() != null ? snapshot.getEmaFilters() : Map.of());
 
         SecuritiesFilterConfig cfg = periodValidator.getFilterConfig();
-        for (String rule : splitRules) {
-            MathExpression expression = MathExpressionParser.parseExpression(rule);
-            if (expression == null) {
-                log.warn("Unrecognized {} rule: {}", configLabel, rule);
-                continue;
+        for (String rule : rules) {
+            if (StringUtils.isBlank(rule)) {
+                throw new IllegalArgumentException(configLabel + " condition cannot be blank");
             }
+            MathExpression expression = MathExpressionParser.parseExpression(rule);
             periodValidator.validateExpression(expression, cfg);
             filterExpressions.add(expression);
             registerPeriodFilters(expression.getLeftVariable(), maFilters, emaFilters);
@@ -196,26 +186,20 @@ final class TechnicalRuleBuilder {
     }
 
     /**
-     * Extracts raw expression strings from a Map, List, or String filter config node.
+     * Extracts raw expression strings from a canonical {@code { conditions: [...] }} filter config object.
+     *
+     * @throws IllegalArgumentException if {@code rawEntry} is not a map object
      */
     List<String> extractStringRules(Object rawEntry) {
-        List<String> rules = new ArrayList<>();
-        if (rawEntry instanceof Map) {
-            MovingAverageFilterEntry entry = JavaUtils.convertValue(rawEntry, MovingAverageFilterEntry.class);
-            if (entry != null) {
-                Object conds = entry.getConditions();
-                if (conds instanceof List<?> list) {
-                    list.forEach(obj -> rules.add(String.valueOf(obj)));
-                } else if (conds instanceof String str) {
-                    rules.add(str);
-                }
-            }
-        } else if (rawEntry instanceof List<?> list) {
-            list.forEach(obj -> rules.add(String.valueOf(obj)));
-        } else if (rawEntry instanceof String str) {
-            rules.add(str);
+        if (!(rawEntry instanceof Map<?, ?>)) {
+            throw new IllegalArgumentException(
+                    "Invalid technical filter rule block: expected an object containing a 'conditions' list");
         }
-        return rules;
+        MovingAverageFilterEntry entry = JavaUtils.convertValue(rawEntry, MovingAverageFilterEntry.class);
+        if (entry == null || entry.getConditions() == null) {
+            return List.of();
+        }
+        return entry.getConditions();
     }
 
     /**

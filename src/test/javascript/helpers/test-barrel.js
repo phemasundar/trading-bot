@@ -47,5 +47,30 @@ export * from '../../../main/resources/static/js/pages/learning-strategies.js';
 export * from '../../../main/resources/static/js/pages/learning-greeks.js';
 export * from '../../../main/resources/static/js/pages/learning-guides.js';
 
+import { appState } from '../../../main/resources/static/js/core/state.js';
+
+/** Resets all mutable UI state fields in `appState` between Jest test runs. */
+export function resetAppState() {
+    appState.appConfig = null;
+    appState.userRole = 'ADMIN';
+    appState.allowedPages = [];
+    appState.cancellationRequested = false;
+    appState.currentExecutionTaskName = '';
+    appState.logSortColumn = null;
+    appState.logSortAsc = true;
+    appState.tableSortState = {};
+    appState.tradeDataMap = {};
+    appState.tradeStrategyIdMap = {};
+    appState.tradeStrategyTypeMap = {};
+    appState.cardFilterConfigMap = {};
+    appState.cardNameMap = {};
+    appState.strategyColumnsConfig = null;
+    appState.activeDashboardFilters = {};
+    appState.filterDescriptions = {};
+    appState.learningStrategies = [];
+    appState.learningGreeks = [];
+    appState.expectedMoveCache = new Map();
+}
+
 // ── Router Bootstrapper ──
 export * from '../../../main/resources/static/js/page-bootstrap.js';

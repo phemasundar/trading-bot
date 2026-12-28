@@ -13,7 +13,6 @@ import com.hemasundar.technical.TechnicalFilterChain;
 import com.hemasundar.technical.TechnicalIndicators;
 import com.hemasundar.utils.JavaUtils;
 import com.hemasundar.utils.MathExpressionParser;
-import com.hemasundar.utils.SecuritiesResolver;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
@@ -43,17 +42,8 @@ public class TechnicalFilterChainParser {
      */
     @Autowired
     public TechnicalFilterChainParser(IndicatorPeriodValidator periodValidator) {
-        this.periodValidator = periodValidator != null ? periodValidator : new IndicatorPeriodValidator();
+        this.periodValidator = periodValidator;
         this.ruleBuilder = new TechnicalRuleBuilder(this.periodValidator);
-    }
-
-    /**
-     * Overrides the cached {@link SecuritiesFilterConfig} used for period validation.
-     *
-     * @param filterConfig whitelist configuration, or {@code null} to clear
-     */
-    public void setFilterConfig(SecuritiesFilterConfig filterConfig) {
-        periodValidator.setFilterConfig(filterConfig);
     }
 
     /**
@@ -99,6 +89,11 @@ public class TechnicalFilterChainParser {
                 String key = entry.getKey().toUpperCase();
                 Object rawEntry = entry.getValue();
 
+                if (!(rawEntry instanceof Map<?, ?>)) {
+                    throw new IllegalArgumentException(
+                            "Invalid technical filter '" + entry.getKey() + "': expected an object configuration block");
+                }
+
                 switch (key) {
                     case "RSI" -> ruleBuilder.applyRsiFilter(rawEntry, indicatorConfigs, indicatorsBuilder, conditionsBuilder, filterExpressions);
                     case "BOLLINGER_BAND" -> ruleBuilder.applyBollingerFilter(rawEntry, indicatorConfigs, indicatorsBuilder, conditionsBuilder, filterExpressions);
@@ -109,7 +104,7 @@ public class TechnicalFilterChainParser {
                     case "AVERAGE_TRUE_RANGE" -> applyAverageTrueRangeFilter(rawEntry, indicatorsBuilder, filterExpressions);
                     case "HISTORICAL_VOLATILITY", "IMPLIED_VOLATILITY", "VOLATILITY" ->
                             applyHistoricalVolatilityFilter(rawEntry, conditionsBuilder, filterExpressions);
-                    default -> log.warn("Unknown technicalFilters key '{}' — skipping", key);
+                    default -> throw new IllegalArgumentException("Unsupported technical filter: '" + entry.getKey() + "'");
                 }
             }
         }
@@ -135,10 +130,10 @@ public class TechnicalFilterChainParser {
                 if ("MARKET_CAP".equals(key)) {
                     FundamentalFilterEntry fe = JavaUtils.convertValue(entry.getValue(), FundamentalFilterEntry.class);
                     if (fe != null && CollectionUtils.isNotEmpty(fe.getConditions())) {
-                        expressions.addAll(MathExpressionParser.parseRules(fe.getConditions()));
+                        applyRulesAndValidate(fe.getConditions(), expressions);
                     }
                 } else {
-                    log.warn("Unknown fundamentalFilters key '{}' — skipping", key);
+                    throw new IllegalArgumentException("Unsupported fundamental filter: '" + entry.getKey() + "'");
                 }
             }
         }
@@ -156,6 +151,11 @@ public class TechnicalFilterChainParser {
     public void applyRulesAndValidate(List<String> rules, List<MathExpression> filterExpressions) {
         if (CollectionUtils.isEmpty(rules)) {
             return;
+        }
+        for (String rule : rules) {
+            if (rule == null || rule.trim().isEmpty()) {
+                throw new IllegalArgumentException("Technical filter condition cannot be blank");
+            }
         }
         List<MathExpression> parsed = MathExpressionParser.parseRules(rules);
         SecuritiesFilterConfig cfg = getFilterConfig();

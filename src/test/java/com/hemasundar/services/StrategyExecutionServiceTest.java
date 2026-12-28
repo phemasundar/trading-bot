@@ -7,7 +7,6 @@ import com.hemasundar.apis.ThinkOrSwimAPIs;
 import com.hemasundar.config.StrategiesConfigLoader;
 import com.hemasundar.dto.ExecutionAlert;
 import com.hemasundar.dto.ExecutionLogEntry;
-import com.hemasundar.dto.ExecutionResult;
 import com.hemasundar.events.StrategyExecutionCompletedEvent;
 import com.hemasundar.options.models.OptionChainResponse;
 import com.hemasundar.options.models.OptionsConfig;
@@ -183,10 +182,9 @@ public class StrategyExecutionServiceTest {
                 .thenReturn(List.of(config));
 
         executionStateTracker.startGlobalExecution("Test");
-        ExecutionResult result = strategyExecutionService.executeStrategies(Set.of(0));
+        strategyExecutionService.executeStrategies(Set.of(0));
 
-        assertNotNull(result);
-        assertEquals(result.getResults().size(), 1);
+        verify(strategyResultRepository).saveStrategyResult(any());
         verify(ivDataRepository).clearIVStatsCache();
         verify(finnHubAPIs).pullEarningsForSymbols(eq(List.of("AAPL")), eq(false), eq(executionStateTracker));
     }
@@ -197,11 +195,9 @@ public class StrategyExecutionServiceTest {
                 .thenReturn(Collections.emptyList());
 
         executionStateTracker.startGlobalExecution("Test");
-        ExecutionResult result = strategyExecutionService.executeStrategies(Collections.emptySet());
+        strategyExecutionService.executeStrategies(Collections.emptySet());
 
-        assertNotNull(result);
-        assertEquals(result.getResults().size(), 0);
-        assertEquals(result.getTotalTradesFound(), 0);
+        verify(strategyResultRepository, never()).saveStrategyResult(any());
     }
 
     @Test
@@ -238,11 +234,11 @@ public class StrategyExecutionServiceTest {
 
         Set<Integer> indices = new LinkedHashSet<>(List.of(0, 1));
         executionStateTracker.startGlobalExecution("Test");
-        ExecutionResult result = strategyExecutionService.executeStrategies(indices);
+        strategyExecutionService.executeStrategies(indices);
 
         // Strategy 1 should finish, but Strategy 2 should be skipped due to
         // cancellation
-        assertEquals(result.getResults().size(), 1, "Should have cancelled after first strategy");
+        verify(strategyResultRepository, times(1)).saveStrategyResult(any());
         assertTrue(executionStateTracker.isStopping());
     }
 
@@ -265,10 +261,8 @@ public class StrategyExecutionServiceTest {
         when(strategy.findTrades(any(), any()))
                 .thenReturn(List.of(setupCustom));
 
-        ExecutionResult result = strategyExecutionService.executeCustomStrategy(config);
+        strategyExecutionService.executeCustomStrategy(config, null);
 
-        assertNotNull(result);
-        assertEquals(result.getResults().size(), 1);
         verify(customExecutionRepository).saveCustomExecutionResult(any());
     }
 
@@ -290,10 +284,8 @@ public class StrategyExecutionServiceTest {
         when(setupCustom.getBreakEvenPercentage()).thenReturn(3.0);
         when(strategy.findTrades(any(), any())).thenReturn(List.of(setupCustom));
 
-        ExecutionResult result = strategyExecutionService.executeCustomStrategy(config, 77L);
+        strategyExecutionService.executeCustomStrategy(config, 77L);
 
-        assertNotNull(result);
-        assertEquals(result.getResults().size(), 1);
         verify(customExecutionRepository).updateCustomExecutionResult(eq(77L), any());
     }
 
@@ -317,13 +309,11 @@ public class StrategyExecutionServiceTest {
         when(strat2.getStrategyType()).thenReturn(com.hemasundar.options.strategies.StrategyType.LONG_CALL_LEAP);
         when(strat2.findTrades(any(), any())).thenReturn(Collections.emptyList());
 
-        ExecutionResult result = strategyExecutionService.executeCustomStrategies(
+        strategyExecutionService.executeCustomStrategies(
                 List.of(config1, config2),
                 List.of(101L, 102L)
         );
 
-        assertNotNull(result);
-        assertEquals(result.getResults().size(), 2);
         verify(customExecutionRepository).updateCustomExecutionResult(eq(101L), any());
         verify(customExecutionRepository).updateCustomExecutionResult(eq(102L), any());
         assertFalse(executionStateTracker.isExecutionRunning());
@@ -347,13 +337,11 @@ public class StrategyExecutionServiceTest {
         when(config2.getName()).thenReturn("Strategy 2");
         when(config2.getSecurities()).thenReturn(List.of("MSFT"));
 
-        ExecutionResult result = strategyExecutionService.executeCustomStrategies(
+        strategyExecutionService.executeCustomStrategies(
                 List.of(config1, config2),
                 Arrays.asList(101L, 102L)
         );
 
-        assertNotNull(result);
-        assertEquals(result.getResults().size(), 1);
         verify(customExecutionRepository).updateCustomExecutionResult(eq(101L), any());
         verify(customExecutionRepository, never()).updateCustomExecutionResult(eq(102L), any());
         assertFalse(executionStateTracker.isExecutionRunning());
@@ -361,8 +349,8 @@ public class StrategyExecutionServiceTest {
 
     @Test
     public void testExecuteCustomStrategies_EmptyList() {
-        ExecutionResult result = strategyExecutionService.executeCustomStrategies(Collections.emptyList(), Collections.emptyList());
-        assertNull(result);
+        strategyExecutionService.executeCustomStrategies(Collections.emptyList(), Collections.emptyList());
+        verifyNoInteractions(customExecutionRepository);
     }
 
     @Test
@@ -392,9 +380,8 @@ public class StrategyExecutionServiceTest {
         when(technicalScreener.screenStocks(anyList(), any(), any(), anyString()))
                 .thenReturn(List.of(res));
 
-        ExecutionResult result = strategyExecutionService.executeCustomStrategy(config);
+        strategyExecutionService.executeCustomStrategy(config, null);
 
-        assertNotNull(result);
         verify(technicalScreener).screenStocks(eq(List.of("AAPL", "MSFT")), any(), any(), eq("Tech Strategy"));
         // Earnings pull happens upfront for BOTH AAPL and MSFT before technical filter
         verify(finnHubAPIs).pullEarningsForSymbols(eq(List.of("AAPL", "MSFT")), eq(false), eq(executionStateTracker));
@@ -429,10 +416,9 @@ public class StrategyExecutionServiceTest {
                 .thenReturn(List.of(config1, config2));
 
         executionStateTracker.startGlobalExecution("Test MicroBatch");
-        ExecutionResult result = strategyExecutionService.executeStrategies(new LinkedHashSet<>(List.of(0, 1)));
+        strategyExecutionService.executeStrategies(new LinkedHashSet<>(List.of(0, 1)));
 
-        assertNotNull(result);
-        assertEquals(result.getResults().size(), 2);
+        verify(strategyResultRepository, times(2)).saveStrategyResult(any());
         // Each of the 20 symbols should have its option chain fetched from Schwab API only ONCE across both strategies
         for (String sym : twentySymbols) {
             verify(ThinkOrSwimAPIs, times(1)).getOptionChain(sym);
@@ -467,10 +453,9 @@ public class StrategyExecutionServiceTest {
         doThrow(new RuntimeException("event err")).when(eventPublisher).publishEvent(any(StrategyExecutionCompletedEvent.class));
 
         executionStateTracker.startGlobalExecution("Faulty Run");
-        ExecutionResult res = strategyExecutionService.executeStrategies(Set.of(0));
+        strategyExecutionService.executeStrategies(Set.of(0));
         executionStateTracker.finishGlobalExecution();
 
-        assertEquals(res.getTotalTradesFound(), 1);
         List<ExecutionAlert> alerts = executionStateTracker.getAlerts();
         assertTrue(alerts.size() >= 3);
     }
@@ -490,8 +475,7 @@ public class StrategyExecutionServiceTest {
         doThrow(new IOException("update err")).when(customExecutionRepository)
                 .updateCustomExecutionResult(eq(77L), any());
 
-        ExecutionResult res = strategyExecutionService.executeCustomStrategy(config, 77L);
-        assertNotNull(res);
+        strategyExecutionService.executeCustomStrategy(config, 77L);
         assertFalse(executionStateTracker.getAlerts().isEmpty());
     }
 
@@ -519,8 +503,7 @@ public class StrategyExecutionServiceTest {
         when(strategy.findTrades(any(), any())).thenReturn(Collections.emptyList());
         when(strategiesConfigLoader.load(anyString(), anyMap())).thenReturn(List.of(config));
 
-        ExecutionResult result = serviceWithSnapshots.executeStrategies(Set.of(0));
-        assertNotNull(result);
+        serviceWithSnapshots.executeStrategies(Set.of(0));
         verify(snapshotService, times(1)).captureAndPersistForBatch(eq(List.of("NVDA", "AAPL")), any());
     }
 }

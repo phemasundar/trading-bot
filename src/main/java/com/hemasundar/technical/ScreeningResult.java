@@ -56,6 +56,7 @@ public class ScreeningResult {
     private boolean rsiOverbought;
     private boolean rsiBullishCrossover;
     private boolean rsiBearishCrossover;
+    private Double historicalVolatility;
     private Double historicalVolatilityRank;
 
     /** Implied Volatility Percentile (0-100) computed from Supabase historical IV data. */
@@ -149,7 +150,11 @@ public class ScreeningResult {
             sb.append("\n");
         }
 
-        if (historicalVolatilityRank != null) {
+        if (historicalVolatility != null && historicalVolatilityRank != null) {
+            sb.append("  📈 HV: ").append(String.format("%.1f%% (Rank: %.1f)", historicalVolatility, historicalVolatilityRank)).append("\n");
+        } else if (historicalVolatility != null) {
+            sb.append("  📈 HV: ").append(String.format("%.1f%%", historicalVolatility)).append("\n");
+        } else if (historicalVolatilityRank != null) {
             sb.append("  📈 HV Rank: ").append(String.format("%.1f", historicalVolatilityRank)).append("\n");
         }
 
@@ -221,6 +226,7 @@ public class ScreeningResult {
             case "BB_LOWER" -> bollingerLower;
             case "BB_MIDDLE" -> bollingerMiddle;
             case "BB_UPPER" -> bollingerUpper;
+            case "HISTORICAL_VOLATILITY" -> historicalVolatility;
             case "HV_RANK" -> historicalVolatilityRank;
             case "IV_PERCENTILE" -> ivPercentile;
             case "IV_RANK" -> ivRank;

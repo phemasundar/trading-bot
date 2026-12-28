@@ -131,16 +131,31 @@ public class ScreenerExecutionService {
      * @param allScreeners    all configured screeners
      */
     public void executeScreeners(Set<Integer> screenerIndices, List<ScreenerConfig> allScreeners) {
-        executeScreenersInternal(screenerIndices, allScreeners, false, null);
-    }
+        if (CollectionUtils.isEmpty(screenerIndices) || allScreeners == null) {
+            log.debug("No screener indices provided, skipping technical screeners");
+            return;
+        }
 
-    /**
-     * Executes a one-off custom screener and persists its {@code filterConfig}.
-     *
-     * @param config the resolved screener configuration
-     */
-    public void executeCustomScreener(ScreenerConfig config) {
-        executeCustomScreener(config, null);
+        if (ivDataRepository != null) {
+            ivDataRepository.clearIVStatsCache();
+        }
+
+        List<ScreenerConfig> selectedScreeners = screenerIndices.stream()
+                .filter(i -> i >= 0 && i < allScreeners.size())
+                .map(allScreeners::get)
+                .collect(Collectors.toList());
+
+        prewarmCachesForConfigs(selectedScreeners);
+
+        for (ScreenerConfig screenerConfig : selectedScreeners) {
+            if (executionStateTracker.isStopping()) {
+                log.info("Screener execution cancelled or aborted");
+                break;
+            }
+            log.info("Running screener: {}", screenerConfig.getName());
+            executionStateTracker.setCurrentExecutionTask("Screener: " + screenerConfig.getName());
+            executeSingleScreener(screenerConfig, false, null);
+        }
     }
 
     /**
@@ -187,41 +202,6 @@ public class ScreenerExecutionService {
                     String.format("Custom Screener: %s (%d of %d)", screenerConfig.getName(), i + 1, configs.size()));
 
             executeSingleScreener(screenerConfig, true, customResultId);
-        }
-    }
-
-    /**
-     * Runs the screeners at the given indices sequentially after clearing the IV cache and prewarming caches;
-     * stops early if cancellation is requested. Out-of-range indices are ignored.
-     *
-     * @param isCustom       whether results are saved as custom screener results
-     * @param customResultId existing custom result ID to update in place, or null
-     */
-    private void executeScreenersInternal(Set<Integer> screenerIndices, List<ScreenerConfig> allScreeners, boolean isCustom, Long customResultId) {
-        if (CollectionUtils.isEmpty(screenerIndices) || allScreeners == null) {
-            log.debug("No screener indices provided, skipping technical screeners");
-            return;
-        }
-
-        if (ivDataRepository != null) {
-            ivDataRepository.clearIVStatsCache();
-        }
-
-        List<ScreenerConfig> selectedScreeners = screenerIndices.stream()
-                .filter(i -> i >= 0 && i < allScreeners.size())
-                .map(allScreeners::get)
-                .collect(Collectors.toList());
-
-        prewarmCachesForConfigs(selectedScreeners);
-
-        for (ScreenerConfig screenerConfig : selectedScreeners) {
-            if (executionStateTracker.isStopping()) {
-                log.info("Screener execution cancelled or aborted");
-                break;
-            }
-            log.info("Running screener: {}", screenerConfig.getName());
-            executionStateTracker.setCurrentExecutionTask("Screener: " + screenerConfig.getName());
-            executeSingleScreener(screenerConfig, isCustom, customResultId);
         }
     }
 

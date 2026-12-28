@@ -12,7 +12,6 @@ import com.hemasundar.options.models.OptionChainResponse.ExpirationDateKey;
 import com.hemasundar.options.models.OptionFilterValueResolver;
 import com.hemasundar.options.models.OptionsStrategyFilter;
 import com.hemasundar.options.models.TradeSetup;
-import com.hemasundar.pojos.QuotesResponse.QuoteData;
 import com.hemasundar.services.EarningsDataResolver;
 import com.hemasundar.services.FilterLogStore;
 import com.hemasundar.services.supabase.IVDataRepository;
@@ -206,15 +205,6 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     }
 
     /**
-     * Applies math filter expressions configured in the filter to the {@link TradeSetup} pipeline.
-     */
-    protected FilterPipeline<TradeSetup> applyTradeMathFilterExpressions(
-            FilterPipeline<TradeSetup> pipeline,
-            OptionsStrategyFilter filter) {
-        return applyTradeMathFilterExpressions(pipeline, filter, null, null);
-    }
-
-    /**
      * Applies trade-level math filter expressions (including Expected Move expressions) to the
      * {@link TradeSetup} pipeline, lazily resolving and memoizing {@link ExpectedMoveResult}
      * per {@code (chain, expiryDate)} when needed.
@@ -261,14 +251,6 @@ public abstract class AbstractTradingStrategy implements TradingStrategy {
     protected ExpectedMoveResult resolveExpectedMove(OptionChainResponse chain, String expiryDate) {
         return StrategyVolatilityResolver.resolveExpectedMove(
                 chain, expiryDate, expectedMoveCalculator, quotesCache, finnHubAPIs, ivDataRepository);
-    }
-
-    /**
-     * Resolves the latest saved 30-day ATM Current IV percentage for {@code symbol}
-     * from {@link IVDataRepository} (requiring {@code >= 20} historical records).
-     */
-    protected Double resolveCurrentIV(String symbol) {
-        return StrategyVolatilityResolver.resolveCurrentIV(symbol, ivDataRepository);
     }
 
     /**

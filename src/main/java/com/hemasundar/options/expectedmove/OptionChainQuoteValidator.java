@@ -40,11 +40,6 @@ public class OptionChainQuoteValidator {
 
     private final Clock clock;
 
-    /** Creates a validator backed by the system UTC clock. */
-    public OptionChainQuoteValidator() {
-        this(Clock.systemUTC());
-    }
-
     /**
      * Creates a validator using an explicit {@link Clock} for deterministic DTE calculations.
      *

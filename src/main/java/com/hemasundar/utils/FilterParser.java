@@ -83,6 +83,12 @@ public class FilterParser {
         }
 
         if (filter.getEarningsFilters() != null) {
+            for (String key : filter.getEarningsFilters().keySet()) {
+                if (!"conditions".equals(key)) {
+                    throw new IllegalArgumentException(
+                            "Unsupported filter parameter in earningsFilters: '" + key + "'");
+                }
+            }
             Object earningsConditions = filter.getEarningsFilters().get("conditions");
             if (earningsConditions != null) {
                 List<String> stringRules = toStringList(earningsConditions);
@@ -137,19 +143,21 @@ public class FilterParser {
                 continue;
             }
             if (!isLegScope && LEG_KEYS.contains(key)) {
-                if (val instanceof Map<?, ?> legMap && !legMap.isEmpty()) {
-                    Map<String, Object> normalizedLeg = normalizeMap((Map<String, Object>) legMap, true);
-                    normalizedLeg.putIfAbsent("legName", key);
-                    result.put(key, normalizedLeg);
+                if (!(val instanceof Map<?, ?> legMap)) {
+                    throw new IllegalArgumentException(
+                            "Invalid leg filter '" + key + "': expected an object with 'conditions'");
                 }
+                Map<String, Object> normalizedLeg = normalizeMap((Map<String, Object>) legMap, true);
+                normalizedLeg.putIfAbsent("legName", key);
+                result.put(key, normalizedLeg);
                 continue;
             }
             if (STRING_LIST_FIELDS.contains(key)) {
                 result.put(key, toStringList(val));
             } else if (INT_FIELDS.contains(key)) {
-                result.put(key, toInt(val));
+                result.put(key, toInt(key, val));
             } else if (DOUBLE_FIELDS.contains(key)) {
-                result.put(key, toDouble(val));
+                result.put(key, toDouble(key, val));
             } else {
                 result.put(key, val);
             }
@@ -168,9 +176,14 @@ public class FilterParser {
      * @throws IllegalArgumentException if an expression references an unknown variable
      */
     private static List<MathExpression> parseAndValidate(List<String> rules, boolean isLegCondition, String scope) {
+        for (String rule : rules) {
+            if (StringUtils.isBlank(rule)) {
+                throw new IllegalArgumentException("Condition in " + scope + " cannot be blank");
+            }
+        }
         List<MathExpression> parsed = MathExpressionParser.parseRules(rules);
         if (parsed.size() != rules.size()) {
-            throw new IllegalStateException(String.format(
+            throw new IllegalArgumentException(String.format(
                     "Failed to parse all %s: expected %d expressions from %s, but got %d",
                     scope, rules.size(), rules, parsed.size()));
         }
@@ -302,12 +315,20 @@ public class FilterParser {
     }
 
     /** Coerces a number or numeric string to int. */
-    private static int toInt(Object value) {
-        return value instanceof Number num ? num.intValue() : Integer.parseInt(value.toString());
+    private static int toInt(String key, Object value) {
+        try {
+            return value instanceof Number num ? num.intValue() : Integer.parseInt(value.toString());
+        } catch (NumberFormatException e) {
+            throw new NumberFormatException("Invalid numeric value for '" + key + "': " + value);
+        }
     }
 
     /** Coerces a number or numeric string to double. */
-    private static double toDouble(Object value) {
-        return value instanceof Number num ? num.doubleValue() : Double.parseDouble(value.toString());
+    private static double toDouble(String key, Object value) {
+        try {
+            return value instanceof Number num ? num.doubleValue() : Double.parseDouble(value.toString());
+        } catch (NumberFormatException e) {
+            throw new NumberFormatException("Invalid numeric value for '" + key + "': " + value);
+        }
     }
 }

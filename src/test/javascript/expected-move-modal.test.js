@@ -2,7 +2,7 @@ const {
     openExpectedMoveModal,
     setExpectedMoveFilter,
     selectExpectedMoveExpiry,
-    clearExpectedMoveCache,
+    resetAppState,
     getTodayMarketDate,
     computeCalendarDte,
     isSnapshotStale,
@@ -24,7 +24,7 @@ function makeFutureDate(daysAhead) {
 describe('Expected Move Modal Component', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
-        clearExpectedMoveCache();
+        resetAppState();
         jest.restoreAllMocks();
     });
 
