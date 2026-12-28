@@ -108,22 +108,21 @@ public class EarningsRepositoryTest {
     @Test
     public void testGetEarningsFromCache_DynamicValidityAndMissingConfigThrows() {
         String fiveDaysAgo = LocalDate.now(EarningsRepository.CDT_ZONE).minusDays(5).toString();
-        repository.updateCache("AAPL", Collections.emptyList());
-        repository.getEarningsCache().getCache().get("AAPL").setLastFetched(fiveDaysAgo);
+        EarningsRepository shortRepo = new EarningsRepository(mockClient, 3);
+        shortRepo.updateCache("AAPL", null, Collections.emptyList());
+        shortRepo.getEarningsCache().getCache().get("AAPL").setLastFetched(fiveDaysAgo);
+        assertNull(shortRepo.getEarningsFromCache("AAPL", LocalDate.now()));
 
-        assertNotNull(repository.getEarningsFromCache("AAPL", LocalDate.now()));
-
-        repository.setCacheValidityDays(3);
-        assertNull(repository.getEarningsFromCache("AAPL", LocalDate.now()));
-
-        repository.setCacheValidityDays(10);
-        assertNotNull(repository.getEarningsFromCache("AAPL", LocalDate.now()));
+        EarningsRepository longRepo = new EarningsRepository(mockClient, 10);
+        longRepo.updateCache("AAPL", null, Collections.emptyList());
+        longRepo.getEarningsCache().getCache().get("AAPL").setLastFetched(fiveDaysAgo);
+        assertNotNull(longRepo.getEarningsFromCache("AAPL", LocalDate.now()));
     }
 
     @Test(expectedExceptions = IllegalStateException.class)
     public void testGetEarningsFromCache_ThrowsWhenValidityNotConfigured() {
-        repository.setCacheValidityDays(0);
-        repository.getEarningsFromCache("AAPL", LocalDate.now());
+        EarningsRepository unconfigured = new EarningsRepository(mockClient, 0);
+        unconfigured.getEarningsFromCache("AAPL", LocalDate.now());
     }
 
     @Test
@@ -214,7 +213,7 @@ public class EarningsRepositoryTest {
 
         EarningCalendar ev = new EarningCalendar();
         ev.setDate(LocalDate.now().plusDays(10));
-        repository.updateCache("NVDA", List.of(ev));
+        repository.updateCache("NVDA", null, List.of(ev));
 
         verify(mockClient, times(3))
                 .post(eq(EarningsRepository.UPSERT_EARNINGS_RPC_PATH), isNull(), any());
@@ -224,7 +223,7 @@ public class EarningsRepositoryTest {
 
     @Test
     public void testBlankSymbolUpdateIsIgnored() {
-        repository.updateCache("  ", Collections.emptyList());
+        repository.updateCache("  ", null, Collections.emptyList());
         verify(mockClient, never()).post(any(), any(), any());
     }
 }

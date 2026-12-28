@@ -275,4 +275,11 @@ Technical filter presets and stock screeners enforce liquidity using dollar volu
         - "DOLLAR_VOLUME >= 50000000"
   ```
 - **Dollar Liquidity**: Replaces raw share volume filters (`VOLUME >= 1000000`), scaling by 50x ($50,000,000 threshold) to evaluate true market liquidity across all share price ranges.
+- **Volume SMAs**: Supported via the `VOLUME_SMA` block using `VOLUME_SMA20` / `VOLUME_SMA50` expressions (e.g., `VOLUME_SMA20 >= VOLUME_SMA50 * 90%`).
+
+## Fail-Fast Filter Validation
+
+- Unknown technical filter keys, unsupported fundamental filter keys (e.g., `MARKET_CAP` is supported on screeners only, not options strategies), unwhitelisted/unknown indicator variables, malformed rule blocks, and unrecognized options/earnings/leg filter parameters throw `IllegalArgumentException` during startup YAML validation and synchronously on `/api/execute/custom*` requests.
+- `GlobalApiExceptionHandler` maps these failures directly to HTTP `400 Bad Request` (`{"error": "..."}`), which the shared frontend `API.request` / `showToast` pipeline surfaces to users on both `/execute.html` and `/execute-screener.html`.
+- `/execute-screener.html` supports all `ScreenerType` values including `ATR` (`NATR`, `ATR`, `PRICE_DROP_FROM_HIGH_*`, `ATR_DROP_FROM_HIGH_*`) and `VOLATILITY` (`IV_PERCENTILE`, `IV_RANK`, `CURRENT_IV`, `HV_RANK`, `HISTORICAL_VOLATILITY`).
 

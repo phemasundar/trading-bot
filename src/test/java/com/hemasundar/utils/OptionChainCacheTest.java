@@ -56,16 +56,6 @@ public class OptionChainCacheTest {
     }
 
     @Test
-    public void testClear() {
-        when(ThinkOrSwimAPIs.getOptionChain(anyString())).thenReturn(new OptionChainResponse());
-
-        cache.get("AAPL");
-        cache.clear();
-        assertEquals(cache.size(), 0);
-        assertEquals(cache.getApiCallCounter().get(), 0);
-    }
-
-    @Test
     public void testEvictAndMaxSizeBound() {
         OptionChainCache smallCache = new OptionChainCache(ThinkOrSwimAPIs, 2);
         when(ThinkOrSwimAPIs.getOptionChain(anyString())).thenReturn(new OptionChainResponse());
@@ -77,16 +67,13 @@ public class OptionChainCacheTest {
         smallCache.get("NVDA");
         assertEquals(smallCache.size(), 2, "Cache size should remain bounded by maxSize=2");
 
-        smallCache.evict("NVDA");
-        assertFalse(smallCache.isCached("NVDA"));
-
-        smallCache.evictAll(List.of("AAPL", "MSFT"));
+        smallCache.evictAll(List.of("AAPL", "MSFT", "NVDA"));
         assertEquals(smallCache.size(), 0);
     }
 
     @Test
     public void testPrewarm_AllCached() {
-        cache.clear();
+        cache = new OptionChainCache(ThinkOrSwimAPIs);
         String symbol = "AAPL";
         when(ThinkOrSwimAPIs.getOptionChain(symbol)).thenReturn(new OptionChainResponse());
         cache.get(symbol); // caches it
@@ -99,7 +86,7 @@ public class OptionChainCacheTest {
 
     @Test
     public void testPrewarm_Uncached() {
-        cache.clear();
+        cache = new OptionChainCache(ThinkOrSwimAPIs);
         String symbol1 = "AAPL";
         String symbol2 = "MSFT";
         OptionChainResponse resp1 = new OptionChainResponse();
@@ -124,7 +111,7 @@ public class OptionChainCacheTest {
 
     @Test
     public void testPrewarm_UncachedWithFailures() {
-        cache.clear();
+        cache = new OptionChainCache(ThinkOrSwimAPIs);
         String symbol1 = "AAPL";
         String symbol2 = "MSFT";
         OptionChainResponse resp1 = new OptionChainResponse();

@@ -97,10 +97,15 @@ describe('Technical Screener Execution & Dashboard Tests', () => {
             <input data-tech-filter="RSI" data-tech-field="min" value="30">`;
         expect(() => getTechnicalFiltersFromDOM()).toThrow('Min RSI and Max RSI are mandatory');
 
-        document.body.innerHTML = '<div id="ma-conditions"></div><input data-tech-filter="HISTORICAL_VOLATILITY" data-tech-field="period" value="20">';
+        document.body.innerHTML = '<div id="ma-conditions"></div><div id="volume-conditions"></div><div id="atr-conditions"></div><input data-tech-filter="HISTORICAL_VOLATILITY" data-tech-field="period" value="20">';
         addConditionRow('ma-conditions', MA_VARIABLES, 'SMA20 > SMA50');
+        addConditionRow('volume-conditions', [], 'DOLLAR_VOLUME >= 50000000');
+        addConditionRow('atr-conditions', [], 'NATR >= 1.5');
         const res = getTechnicalFiltersFromDOM();
         expect(res.SIMPLE_MOVING_AVERAGE.conditions).toEqual(['SMA20 > SMA50']);
+        expect(res.DOLLAR_VOLUME.conditions).toEqual(['DOLLAR_VOLUME >= 50000000']);
+        expect(res.VOLUME).toBeUndefined();
+        expect(res.AVERAGE_TRUE_RANGE.conditions).toEqual(['NATR >= 1.5']);
         expect(res.HISTORICAL_VOLATILITY.config.period).toBe(20);
     });
 

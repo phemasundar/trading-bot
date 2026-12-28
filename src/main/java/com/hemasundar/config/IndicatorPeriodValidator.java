@@ -27,14 +27,6 @@ public class IndicatorPeriodValidator {
     private SecuritiesFilterConfig filterConfig;
 
     /**
-     * Creates a validator with no {@link SecuritiesResolver}; whitelist loading is
-     * deferred unless explicitly provided via {@link #setFilterConfig(SecuritiesFilterConfig)}.
-     */
-    public IndicatorPeriodValidator() {
-        this(null);
-    }
-
-    /**
      * Creates a validator backed by the supplied {@link SecuritiesResolver} to load
      * {@code securities-filters.yml} on demand.
      *
@@ -43,15 +35,6 @@ public class IndicatorPeriodValidator {
     @Autowired
     public IndicatorPeriodValidator(SecuritiesResolver securitiesResolver) {
         this.securitiesResolver = securitiesResolver;
-    }
-
-    /**
-     * Overrides the cached {@link SecuritiesFilterConfig} used for period validation.
-     *
-     * @param filterConfig whitelist configuration, or {@code null} to clear
-     */
-    public void setFilterConfig(SecuritiesFilterConfig filterConfig) {
-        this.filterConfig = filterConfig;
     }
 
     /**
@@ -83,7 +66,7 @@ public class IndicatorPeriodValidator {
      * @throws IllegalArgumentException if an indicator period is not configured in the whitelist
      */
     public void validateExpression(MathExpression expr, SecuritiesFilterConfig cfg) {
-        if (expr == null || cfg == null) {
+        if (expr == null) {
             return;
         }
         validateVariable(expr.getLeftVariable(), cfg);
@@ -115,7 +98,7 @@ public class IndicatorPeriodValidator {
      * @throws IllegalArgumentException if the period is not configured
      */
     private void validateVariable(String variable, SecuritiesFilterConfig cfg) {
-        if (StringUtils.isBlank(variable) || cfg == null) {
+        if (StringUtils.isBlank(variable)) {
             return;
         }
         String key = variable.trim().toUpperCase();
@@ -134,7 +117,9 @@ public class IndicatorPeriodValidator {
         if (key.startsWith("SMA")) {
             Integer period = parsePeriod(key.substring(3));
             if (period != null) {
-                validateAllowedPeriod("SMA", period, cfg.getAllowedSmaPeriods());
+                if (cfg != null) {
+                    validateAllowedPeriod("SMA", period, cfg.getAllowedSmaPeriods());
+                }
                 return;
             }
         }
@@ -142,7 +127,9 @@ public class IndicatorPeriodValidator {
         if (key.startsWith("EMA")) {
             Integer period = parsePeriod(key.substring(3));
             if (period != null) {
-                validateAllowedPeriod("EMA", period, cfg.getAllowedEmaPeriods());
+                if (cfg != null) {
+                    validateAllowedPeriod("EMA", period, cfg.getAllowedEmaPeriods());
+                }
                 return;
             }
         }
@@ -150,18 +137,22 @@ public class IndicatorPeriodValidator {
         if (key.startsWith("VOLUME_SMA")) {
             Integer period = parsePeriod(key.substring(10));
             if (period != null) {
-                validateAllowedPeriod("Volume SMA", period, cfg.getAllowedVolumeSmaPeriods());
+                if (cfg != null) {
+                    validateAllowedPeriod("Volume SMA", period, cfg.getAllowedVolumeSmaPeriods());
+                }
                 return;
             }
         }
 
         Integer highPeriod = TechnicalIndicatorUtils.extractHighPeriod(key);
         if (highPeriod != null) {
-            validateAllowedPeriod("High/Drop", highPeriod, cfg.getAllowedHighPeriods());
+            if (cfg != null) {
+                validateAllowedPeriod("High/Drop", highPeriod, cfg.getAllowedHighPeriods());
+            }
             return;
         }
 
-        log.debug("Unrecognized indicator or variable name in filter expression: {}", variable);
+        throw new IllegalArgumentException("Unsupported technical filter variable: '" + variable + "'");
     }
 
     /**
@@ -194,8 +185,8 @@ public class IndicatorPeriodValidator {
         if (configValue instanceof String refName) {
             Object named = indicatorConfigs != null ? indicatorConfigs.get(refName) : null;
             if (named == null) {
-                log.warn("technicalIndicatorConfigs reference '{}' not found for {} — using defaults", refName, blockKey);
-                return defaultInstance;
+                throw new IllegalArgumentException(
+                        "Unknown technicalIndicatorConfigs reference: '" + refName + "'");
             }
             if (!(named instanceof Map<?, ?> namedMap)) {
                 throw new IllegalArgumentException(
@@ -227,7 +218,7 @@ public class IndicatorPeriodValidator {
             case "PRICE", "CURRENT_PRICE", "DOLLAR_VOLUME",
                  "RSI", "PREVIOUS_RSI",
                  "BB_LOWER", "BB_MIDDLE", "BB_UPPER",
-                 "HV_RANK", "IV_RANK", "IV_PERCENTILE", "CURRENT_IV",
+                 "HV_RANK", "HISTORICAL_VOLATILITY", "IV_RANK", "IV_PERCENTILE", "CURRENT_IV",
                  "DROP_PCT", "MARKET_CAP_B", "ATR", "NATR",
                  "DAYS_TO_NEXT_EARNINGS", "DTE",
                  "UPPER_EXPECTED_MOVE_PRICE", "LOWER_EXPECTED_MOVE_PRICE",

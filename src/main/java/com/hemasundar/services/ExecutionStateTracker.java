@@ -93,16 +93,6 @@ public class ExecutionStateTracker {
     }
 
     /**
-     * Atomically acquires the global execution lock and initializes execution metadata.
-     *
-     * @param initialTask initial task label displayed to clients
-     * @return {@code true} if the lock was acquired, {@code false} if an execution is already running
-     */
-    public boolean tryStartGlobalExecution(String initialTask) {
-        return tryStartGlobalExecution(initialTask, null);
-    }
-
-    /**
      * Atomically acquires the global execution lock, resets metadata and alerts,
      * invokes an optional setup callback before publishing state changes, and notifies listeners.
      *

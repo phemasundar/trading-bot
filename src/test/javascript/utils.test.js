@@ -206,7 +206,7 @@ describe('App Utility Functions', () => {
             <div id="strategies-grid"></div><div id="greeks-grid"></div>
         `;
         const clickActions = [
-            ['toggle-sidebar', {}], ['toggle-card', { target: 'x' }], ['toggle-section', { sectionId: 'strategy-section' }],
+            ['toggle-sidebar', {}], ['toggle-card-accordion', {}], ['toggle-section', { sectionId: 'strategy-section' }],
             ['select-all-strategies', { selected: 'true' }], ['select-all-screeners', { selected: 'true' }],
             ['close-modal', {}], ['show-screener-type-help', {}], ['cancel-execution', {}],
             ['dismiss-single-alert', {}], ['dismiss-error-panel', {}], ['sign-in-google', {}], ['sign-in-apple', {}],

@@ -11,7 +11,6 @@ import org.testng.annotations.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -55,31 +54,6 @@ public class LearningCenterControllerTest {
     }
 
     @Test
-    public void testGetStrategy_Found() throws Exception {
-        StrategyDescriptionDto dto = StrategyDescriptionDto.builder()
-                .id("short_put")
-                .name("Cash-Secured Put (Short Put / CSP)")
-                .filename("short_put.md")
-                .bias("Bullish")
-                .build();
-
-        when(learningCenterService.getStrategyById("short_put")).thenReturn(Optional.of(dto));
-
-        mockMvc.perform(get("/api/learning/strategies/short_put"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value("short_put"))
-                .andExpect(jsonPath("$.name").value("Cash-Secured Put (Short Put / CSP)"));
-    }
-
-    @Test
-    public void testGetStrategy_NotFound() throws Exception {
-        when(learningCenterService.getStrategyById("unknown")).thenReturn(Optional.empty());
-
-        mockMvc.perform(get("/api/learning/strategies/unknown"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     public void testGetOptionGreeks_ReturnsList() throws Exception {
         com.hemasundar.dto.OptionGreekDto dto = com.hemasundar.dto.OptionGreekDto.builder()
                 .id("delta")
@@ -102,31 +76,5 @@ public class LearningCenterControllerTest {
                 .andExpect(jsonPath("$[0].symbol").value("Δ"))
                 .andExpect(jsonPath("$[0].order").value("First-Order"))
                 .andExpect(jsonPath("$[0].derivative").value("∂V / ∂S"));
-    }
-
-    @Test
-    public void testGetGreek_Found() throws Exception {
-        com.hemasundar.dto.OptionGreekDto dto = com.hemasundar.dto.OptionGreekDto.builder()
-                .id("gamma")
-                .name("Gamma")
-                .symbol("Γ")
-                .order("Second-Order")
-                .build();
-
-        when(learningCenterService.getGreekById("gamma")).thenReturn(Optional.of(dto));
-
-        mockMvc.perform(get("/api/learning/greeks/gamma"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value("gamma"))
-                .andExpect(jsonPath("$.name").value("Gamma"))
-                .andExpect(jsonPath("$.symbol").value("Γ"));
-    }
-
-    @Test
-    public void testGetGreek_NotFound() throws Exception {
-        when(learningCenterService.getGreekById("unknown")).thenReturn(Optional.empty());
-
-        mockMvc.perform(get("/api/learning/greeks/unknown"))
-                .andExpect(status().isNotFound());
     }
 }

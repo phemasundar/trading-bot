@@ -44,18 +44,6 @@ public class FilterPipeline<T> {
     }
 
     /**
-     * Creates a new pipeline bound to the given logging context without an attached log store.
-     *
-     * @param strategy strategy display name
-     * @param symbol   ticker symbol
-     * @param expiry   expiry date string, or {@code null} for symbol-level filters
-     * @return new {@link FilterPipeline} instance
-     */
-    public static <T> FilterPipeline<T> forContext(String strategy, String symbol, String expiry) {
-        return new FilterPipeline<>(null, strategy, symbol, expiry);
-    }
-
-    /**
      * Adds a named filter step to this pipeline.
      *
      * @param name      human-readable label shown in the logs UI

@@ -176,8 +176,8 @@ public class MarketAndEarningsControllerTest {
         earning2.setSymbol("GOOG");
         earning2.setHour("amc");
 
-        earningsRepository.updateCache("GOOG", List.of(earning1));
-        earningsRepository.updateCache("GOOGL", List.of(earning2));
+        earningsRepository.updateCache("GOOG", null, List.of(earning1));
+        earningsRepository.updateCache("GOOGL", null, List.of(earning2));
 
         mockMvc.perform(get("/api/earnings-calendar"))
                 .andExpect(status().isOk())

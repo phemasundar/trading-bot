@@ -199,12 +199,7 @@ function getCustomStrategyPayload(customResultId = null) {
         }
     });
 
-    let technicalFilters;
-    try {
-        technicalFilters = getTechnicalFiltersFromDOM();
-    } catch (e) {
-        return null;
-    }
+    const technicalFilters = getTechnicalFiltersFromDOM();
 
     const body = {
         strategyType: typeEl.value,
@@ -246,13 +241,12 @@ async function executeCustom(customResultId = null, isBatch = false) {
         return false;
     }
 
-    const body = getCustomStrategyPayload(customResultId);
-    if (!body) {
-        showToast('Failed to build strategy parameters', 'error');
-        return false;
-    }
-
     try {
+        const body = getCustomStrategyPayload(customResultId);
+        if (!body) {
+            showToast('Failed to build strategy parameters', 'error');
+            return false;
+        }
         const progress = document.getElementById('custom-progress');
         if (progress) progress.className = 'progress-container active';
 

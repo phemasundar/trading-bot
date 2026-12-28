@@ -258,7 +258,7 @@ public class AbstractTradingStrategyTest {
         when(ivDataRepository.getIVStats("AAPL")).thenReturn(java.util.Map.of("ivRank", 60.0, "ivPercentile", 75.0));
 
         DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
-        customStrategy.getTechnicalIndicatorCache().clear();
+        customStrategy.setTechnicalIndicatorCache(new com.hemasundar.cache.TechnicalIndicatorCache());
         customStrategy.getFilterLogStore().clear();
 
         ScreeningResult screeningResult = ScreeningResult.builder()
@@ -293,7 +293,7 @@ public class AbstractTradingStrategyTest {
         when(ivDataRepository.getIVStats("AAPL")).thenReturn(java.util.Map.of("ivRank", 60.0, "ivPercentile", 50.0));
 
         DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
-        customStrategy.getTechnicalIndicatorCache().clear();
+        customStrategy.setTechnicalIndicatorCache(new com.hemasundar.cache.TechnicalIndicatorCache());
 
         ScreeningResult screeningResult = ScreeningResult.builder()
                 .symbol("AAPL")
@@ -319,7 +319,7 @@ public class AbstractTradingStrategyTest {
         when(ivDataRepository.getIVStats("AAPL")).thenReturn(Collections.emptyMap());
 
         DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivDataRepository);
-        customStrategy.getTechnicalIndicatorCache().clear();
+        customStrategy.setTechnicalIndicatorCache(new com.hemasundar.cache.TechnicalIndicatorCache());
 
         OptionChainResponse chain = mock(OptionChainResponse.class);
         when(chain.getSymbol()).thenReturn("AAPL");
@@ -340,7 +340,7 @@ public class AbstractTradingStrategyTest {
 
         DummyStrategy customStrategy = new DummyStrategy(finnHubAPIs, thinkOrSwimAPIs, ivRepo);
         customStrategy.getFilterLogStore().clear();
-        customStrategy.getTechnicalIndicatorCache().clear();
+        customStrategy.setTechnicalIndicatorCache(new com.hemasundar.cache.TechnicalIndicatorCache());
 
         customStrategy.getTechnicalIndicatorCache().put("AAPL", ScreeningResult.builder()
                 .symbol("AAPL")
@@ -387,13 +387,13 @@ public class AbstractTradingStrategyTest {
         assertEquals(customStrategy.findTrades(chain, dteExprOnly).size(), 1);
 
         when(ivRepo.getIVStats("AAPL")).thenThrow(new IllegalStateException("missing iv-min-records"));
-        assertThrows(IllegalStateException.class, () -> customStrategy.resolveCurrentIV("AAPL"));
+        assertThrows(IllegalStateException.class, () -> StrategyVolatilityResolver.resolveCurrentIV("AAPL", Optional.of(ivRepo)));
 
         doThrow(new RuntimeException("transient")).when(ivRepo).getIVStats("AAPL");
-        assertNull(customStrategy.resolveCurrentIV("AAPL"));
+        assertNull(StrategyVolatilityResolver.resolveCurrentIV("AAPL", Optional.of(ivRepo)));
 
         assertNull(customStrategy.resolveExpectedMove(null, "2026-01-02"));
         assertNull(customStrategy.resolveExpectedMove(chain, ""));
-        assertNull(strategy.resolveCurrentIV("AAPL"));
+        assertNull(StrategyVolatilityResolver.resolveCurrentIV("AAPL", Optional.empty()));
     }
 }

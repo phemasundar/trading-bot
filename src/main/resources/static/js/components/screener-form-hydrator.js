@@ -6,7 +6,7 @@
 import { showToast, autoAdjustSelectWidth } from '../core/dom-actions.js';
 import { appState, CardStore } from '../core/state.js';
 import { renderFilterHelpBtn, renderDocInfoBtn } from './modals-help.js';
-import { MA_VARIABLES, PRICE_DROP_VARIABLES } from './filter-schemas.js';
+import { MA_VARIABLES, ATR_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES } from './filter-schemas.js';
 import { renderTechFiltersGrid } from './filter-panel.js';
 import { renderTemplateAccordionList } from './card-dialogs-templates.js';
 import { addConditionRow } from './condition-builder.js';
@@ -21,6 +21,7 @@ const SCREENER_TYPE_META = {
     BELOW_200_DAY_SMA:        { rsi: '',                  bollinger: '',            hasDrop: false },
     PRICE_DROP:               { rsi: '',                  bollinger: '',            hasDrop: true,  hasLookback: true  },
     HIGH_52W_DROP:            { rsi: '',                  bollinger: '',            hasDrop: true,  hasLookback: false },
+    ATR:                      { rsi: '',                  bollinger: '',            hasDrop: false },
     VOLATILITY:               { rsi: '',                  bollinger: '',            hasDrop: false },
 };
 
@@ -49,8 +50,12 @@ function onScreenerTypeChange() {
     if (lookbackGroup) lookbackGroup.style.display = (meta && meta.hasLookback) ? '' : 'none';
 
     const maContainer = document.getElementById('ma-conditions');
+    const atrContainer = document.getElementById('atr-conditions');
+    const hvContainer = document.getElementById('hv-conditions');
     const dropContainer = document.getElementById('priceDrop-conditions');
     if (maContainer) maContainer.replaceChildren();
+    if (atrContainer) atrContainer.replaceChildren();
+    if (hvContainer) hvContainer.replaceChildren();
     if (dropContainer) dropContainer.replaceChildren();
 
     if (!meta) {
@@ -74,6 +79,10 @@ function onScreenerTypeChange() {
         if (lookbackInput) lookbackInput.value = '0';
     } else if (type === 'HIGH_52W_DROP') {
         if (dropContainer) addConditionRow('priceDrop-conditions', PRICE_DROP_VARIABLES, 'DROP_PCT >= 20.0');
+    } else if (type === 'ATR') {
+        if (atrContainer) addConditionRow('atr-conditions', ATR_VARIABLES, 'NATR >= 1.5');
+    } else if (type === 'VOLATILITY') {
+        if (hvContainer) addConditionRow('hv-conditions', HV_VARIABLES, 'IV_PERCENTILE >= HV_RANK * 1.5');
     }
 
     renderScreenerTemplates(type);

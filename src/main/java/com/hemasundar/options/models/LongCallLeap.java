@@ -24,7 +24,6 @@ public class LongCallLeap implements TradeSetup {
     private double finalCostOfBuying;
     private double finalCostOfOption;
     private double dividendYield;
-    private double interestRatePaidForMargin;
     private double netCredit; // Will be negative (debit)
     private double maxLoss;
     private double currentPrice; // Underlying stock price

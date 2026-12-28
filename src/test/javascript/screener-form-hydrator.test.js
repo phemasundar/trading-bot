@@ -81,7 +81,7 @@ describe('Screener Form Hydrator & Templates', () => {
                 securitiesFile: 'tech.txt',
                 technicalFilters: {
                     RSI: { condition: 'OVERSOLD' },
-                    VOLUME: { conditions: [{ type: 'MIN_VOLUME', min: 1000 }] }
+                    DOLLAR_VOLUME: { conditions: ['DOLLAR_VOLUME >= 50000000'] }
                 }
             }]
         };
@@ -97,6 +97,41 @@ describe('Screener Form Hydrator & Templates', () => {
 
         loadScreenerTemplateParams(null);
         expect(document.querySelector('.toast-error')).not.toBeNull();
+    });
+
+    test('onScreenerTypeChange seeds ATR and VOLATILITY rows and hydrates VOLATILITY period input', () => {
+        document.body.innerHTML = `
+            <select id="screener-type">
+                <option value="ATR">ATR</option>
+                <option value="VOLATILITY">VOLATILITY</option>
+            </select>
+            <button id="screener-type-info-btn"></button>
+            <div id="atr-conditions"></div>
+            <div id="hv-conditions"></div>
+            <input data-tech-filter="HISTORICAL_VOLATILITY" data-tech-field="period" value="">
+            <input data-tech-filter="AVERAGE_TRUE_RANGE" data-tech-field="period" value="">
+            <div id="screener-templates"></div>`;
+        API.get = jest.fn().mockResolvedValue({ technicalScreeners: [] });
+
+        const sel = document.getElementById('screener-type');
+        sel.value = 'ATR';
+        onScreenerTypeChange();
+        expect(document.getElementById('atr-conditions').children.length).toBe(1);
+
+        sel.value = 'VOLATILITY';
+        onScreenerTypeChange();
+        expect(document.getElementById('hv-conditions').children.length).toBe(1);
+
+        loadScreenerFiltersFromResult({
+            screenerType: 'VOLATILITY',
+            alias: 'High IV over HV',
+            securities: 'AAPL',
+            technicalFilters: {
+                VOLATILITY: { config: { period: 20 }, conditions: ['IV_PERCENTILE >= HV_RANK * 1.5'] }
+            }
+        }, true);
+        expect(document.querySelector('[data-tech-filter="HISTORICAL_VOLATILITY"][data-tech-field="period"]').value).toBe('20');
+        expect(document.getElementById('hv-conditions').children.length).toBe(1);
     });
 
     test('loadScreenerFiltersFromResult populates inputs from object and button dataset', () => {

@@ -9,7 +9,6 @@ import com.hemasundar.options.strategies.AbstractTradingStrategy;
 import com.hemasundar.options.strategies.StrategyType;
 import com.hemasundar.technical.FundamentalFilterConditions;
 import com.hemasundar.technical.ScreenerConfig;
-import com.hemasundar.technical.SecuritiesFilterConfig;
 import com.hemasundar.technical.TechnicalFilterChain;
 import com.hemasundar.utils.FilePaths;
 import com.hemasundar.utils.JavaUtils;
@@ -71,24 +70,6 @@ public class StrategiesConfigLoader {
         this.filterChainParser = filterChainParser != null
                 ? filterChainParser
                 : new TechnicalFilterChainParser(new IndicatorPeriodValidator(this.securitiesResolver));
-    }
-
-    /**
-     * Sets the indicator whitelist configuration on the underlying filter parser.
-     *
-     * @param filterConfig whitelist configuration loaded from {@code securities-filters.yml}
-     */
-    public void setFilterConfig(SecuritiesFilterConfig filterConfig) {
-        filterChainParser.setFilterConfig(filterConfig);
-    }
-
-    /**
-     * Returns the current indicator whitelist configuration, loading it lazily if needed.
-     *
-     * @return whitelist configuration or {@code null}
-     */
-    public SecuritiesFilterConfig getFilterConfig() {
-        return filterChainParser.getFilterConfig();
     }
 
     /**

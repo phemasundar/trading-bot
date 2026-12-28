@@ -42,6 +42,35 @@ public class VolatilityCalculatorTest {
         Double result = volatilityCalculator.calculateHvRank(priceHistory, 20);
         assertNotNull(result);
         assertTrue(result >= 0.0 && result <= 100.0, "Rank should be between 0 and 100");
+
+        VolatilityCalculator.HvMetrics metrics = volatilityCalculator.calculateHvMetrics(priceHistory, 20);
+        assertNotNull(metrics.historicalVolatility());
+        assertNotNull(metrics.hvRank());
+    }
+
+    @Test
+    public void testCalculateHvMetrics_SingleWindowReturnsHvOnly() {
+        PriceHistoryResponse priceHistory = new PriceHistoryResponse();
+        priceHistory.setSymbol("TEST");
+        List<PriceHistoryResponse.CandleData> candles = new java.util.ArrayList<>();
+        double price = 100.0;
+        for (int i = 0; i < 21; i++) {
+            PriceHistoryResponse.CandleData c = new PriceHistoryResponse.CandleData();
+            c.setOpen(price);
+            c.setHigh(price);
+            c.setLow(price);
+            c.setClose(price);
+            c.setVolume(100L);
+            c.setDatetime((long) i);
+            candles.add(c);
+            price *= (i % 2 == 0) ? 1.02 : 0.99;
+        }
+        priceHistory.setCandles(candles);
+
+        VolatilityCalculator.HvMetrics metrics = volatilityCalculator.calculateHvMetrics(priceHistory, 20);
+        assertNotNull(metrics.historicalVolatility());
+        assertTrue(metrics.historicalVolatility() > 0.0);
+        assertNull(metrics.hvRank());
     }
 
     @Test

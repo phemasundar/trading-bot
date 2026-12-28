@@ -106,13 +106,31 @@ public class FilterParserTest {
         Assert.assertEquals(zebraFilter.getLongCall().getFilterExpressions().size(), 1);
     }
 
+    @Test(expectedExceptions = IllegalArgumentException.class, expectedExceptionsMessageRegExp = ".*Invalid leg filter 'longLeg'.*")
+    public void testApplyLegFilter_InvalidTypeThrows() {
+        Map<String, Object> filterMap = new HashMap<>();
+        filterMap.put("longLeg", "not a map");
+        FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class, expectedExceptionsMessageRegExp = ".*Unsupported filter parameter: 'otherLeg'.*")
+    public void testUnknownFilterParameter_Throws() {
+        Map<String, Object> filterMap = new HashMap<>();
+        filterMap.put("otherLeg", Map.of("conditions", List.of("DELTA <= 0.2")));
+        FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class, expectedExceptionsMessageRegExp = ".*Unsupported filter parameter in earningsFilters.*")
+    public void testUnknownEarningsFilterParameter_Throws() {
+        Map<String, Object> filterMap = new HashMap<>();
+        filterMap.put("earningsFilters", Map.of("badKey", true));
+        FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
+    }
+
     @Test
-    public void testApplyLegFilter_EmptyOrNull() {
+    public void testApplyLegFilter_NullLegAllowed() {
         Map<String, Object> filterMap = new HashMap<>();
         filterMap.put("shortLeg", null);
-        filterMap.put("longLeg", "not a map");
-        filterMap.put("otherLeg", new HashMap<>());
-
         OptionsStrategyFilter filter = FilterParser.buildFilter(StrategyType.PUT_CREDIT_SPREAD, filterMap);
         CreditSpreadFilter csFilter = (CreditSpreadFilter) filter;
         Assert.assertNull(csFilter.getShortLeg());

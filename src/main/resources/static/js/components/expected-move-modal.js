@@ -7,6 +7,7 @@
 import { escapeHtml } from '../core/formatters.js';
 import { registerActions } from '../core/dom-actions.js';
 import { API } from '../core/auth-api.js';
+import { appState } from '../core/state.js';
 import { createModalOverlay } from './modals-help.js';
 import {
     getTodayMarketDate,
@@ -18,14 +19,7 @@ import {
     renderEmptyModalHtml
 } from './expected-move-view.js';
 
-const snapshotCache = new Map();
 let activeModalState = null;
-
-/** Clears the session-scoped Expected Move snapshot cache (used in tests). */
-function clearExpectedMoveCache() {
-    snapshotCache.clear();
-    activeModalState = null;
-}
 
 /** Re-renders the spotlight summary and term-structure table for the active modal state. */
 function rerenderActiveModalBody() {
@@ -108,11 +102,14 @@ async function openExpectedMoveModal(symbol, companyName = '', expectedUpdatedAt
     }
 
     try {
-        let snapshot = snapshotCache.get(normSym);
+        if (!(appState.expectedMoveCache instanceof Map)) {
+            appState.expectedMoveCache = new Map();
+        }
+        let snapshot = appState.expectedMoveCache.get(normSym);
         if (!snapshot || (expectedUpdatedAt && snapshot.updatedAt !== expectedUpdatedAt)) {
             snapshot = await API.get(`/api/securities/${encodeURIComponent(normSym)}/expected-moves`);
             if (snapshot) {
-                snapshotCache.set(normSym, snapshot);
+                appState.expectedMoveCache.set(normSym, snapshot);
             }
         }
 
@@ -160,6 +157,5 @@ registerActions({
 export {
     openExpectedMoveModal,
     setExpectedMoveFilter,
-    selectExpectedMoveExpiry,
-    clearExpectedMoveCache
+    selectExpectedMoveExpiry
 };

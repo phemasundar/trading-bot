@@ -154,7 +154,7 @@ public class ScreenerExecutionServiceTest {
         when(priceDropScreener.screenPriceDrop(anyList(), anyList(), anyInt(), any(), any()))
                 .thenReturn(List.of(ScreeningResult.builder().symbol("AAPL").build()));
 
-        screenerExecutionService.executeCustomScreener(config);
+        screenerExecutionService.executeCustomScreener(config, null);
 
         verify(customScreenerRepository, times(1)).saveCustomScreenerResult(any(ScreenerExecutionResult.class));
     }

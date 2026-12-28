@@ -294,6 +294,27 @@ describe('Result Card Filter Details Toggle', () => {
         expect(htmlDrop).not.toBeNull();
     });
 
+    test('buildScreenerTable renders ATR/NATR and HV/IV columns for ATR and VOLATILITY screeners', () => {
+        CardStore.setFilterConfig('scr-atr', { screenerType: 'ATR' });
+        const atrHtml = buildScreenerTable([{
+            symbol: 'NVDA', companyName: 'NVIDIA', currentPrice: 100.0, atr: 2.5, volume: 1000000
+        }], 'scr-atr');
+        expect(atrHtml).toContain('data-col="atr"');
+        expect(atrHtml).toContain('$2.50');
+        expect(atrHtml).toContain('2.50%');
+
+        CardStore.setFilterConfig('scr-vol', { screenerType: 'VOLATILITY' });
+        const volHtml = buildScreenerTable([{
+            symbol: 'TSLA', companyName: 'Tesla', currentPrice: 200.0,
+            historicalVolatility: 48.2, historicalVolatilityRank: 72.5,
+            ivPercentile: 81.0, ivRank: 68.0, currentIV: 55.0
+        }], 'scr-vol');
+        expect(volHtml).toContain('data-col="hv"');
+        expect(volHtml).toContain('48.2%');
+        expect(volHtml).toContain('72.5');
+        expect(volHtml).toContain('81.0% / 68.0%');
+    });
+
     test('buildScreenerTable should render Bollinger Bands, MA comparisons, and volume ratio in detail attributes', () => {
         const screenerResults = [
             {

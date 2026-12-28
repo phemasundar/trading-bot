@@ -2,8 +2,8 @@ package com.hemasundar.utils;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.experimental.UtilityClass;
@@ -98,20 +98,6 @@ public class JavaUtils {
     }
 
     /**
-     * Parses a JSON string into a Jackson {@link JsonNode} tree.
-     *
-     * @param jsonData raw JSON string
-     * @return parsed {@link JsonNode}
-     */
-    public static JsonNode readTree(String jsonData) {
-        try {
-            return JSON_MAPPER.readTree(jsonData);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to parse JSON tree: " + e.getMessage(), e);
-        }
-    }
-
-    /**
      * Converts an Object (e.g., Map from deserialized JSON) to a typed POJO.
      * Useful for converting nested objects within a larger JSON structure.
      *
@@ -119,9 +105,17 @@ public class JavaUtils {
      * @param toClass   The target class type
      * @param <T>       The target type
      * @return The converted POJO
+     * @throws IllegalArgumentException if an unrecognized filter parameter is encountered
      */
     public static <T> T convertValue(Object fromValue, Class<T> toClass) {
-        return JSON_MAPPER.convertValue(fromValue, toClass);
+        try {
+            return JSON_MAPPER.convertValue(fromValue, toClass);
+        } catch (IllegalArgumentException e) {
+            if (e.getCause() instanceof UnrecognizedPropertyException upe) {
+                throw new IllegalArgumentException("Unsupported filter parameter: '" + upe.getPropertyName() + "'", e);
+            }
+            throw e;
+        }
     }
 
     /**

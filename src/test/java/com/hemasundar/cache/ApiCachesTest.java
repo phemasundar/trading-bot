@@ -44,11 +44,7 @@ public class ApiCachesTest {
         assertSame(cache.get("AAPL"), q1);
         assertEquals(cache.getHits().get(), 1);
 
-        cache.evict("AAPL");
-        cache.evict(null);
-        assertFalse(cache.isCached("AAPL"));
-
-        cache.evictAll(List.of("MSFT"));
+        cache.evictAll(List.of("AAPL", "MSFT"));
         cache.evictAll(null);
         assertEquals(cache.size(), 0);
 
@@ -56,10 +52,6 @@ public class ApiCachesTest {
         assertTrue(stats.contains("Hits: 1"));
         assertTrue(stats.contains("Misses: 1"));
         cache.printStats();
-
-        cache.clear();
-        assertEquals(cache.getHits().get(), 0);
-        assertEquals(cache.getMisses().get(), 0);
     }
 
     @Test

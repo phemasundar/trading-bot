@@ -29,17 +29,6 @@ public class RolesConfigLoaderTest {
     }
 
     @Test
-    public void testReload() {
-        RolesConfigLoader loader = new RolesConfigLoader();
-        loader.load();
-        loader.reload();
-
-        List<String> pages = loader.getReadonlyAllowedPages();
-        assertNotNull(pages);
-        assertFalse(pages.isEmpty());
-    }
-
-    @Test
     public void testReloadIfChanged() {
         RolesConfigLoader loader = new RolesConfigLoader();
         loader.load();

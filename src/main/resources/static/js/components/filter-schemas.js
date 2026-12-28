@@ -25,8 +25,6 @@ const OPTION_LABELS = {
     '25000000': '$25,000,000 (25M)',
     '100000000': '$100,000,000 (100M)',
     '1000000': '1,000,000 (1M)',
-    '500000': '500,000 (500K)',
-    '2000000': '2,000,000 (2M)',
     'VOLUME_SMA50 * 90%': 'VOLUME_SMA50 * 90%',
     'VOLUME_SMA50 * 80%': 'VOLUME_SMA50 * 80%'
 };
@@ -55,15 +53,107 @@ const MA_VARIABLES = [
     makeVariable('EMA50', OPTION_LABELS.EMA50, 'e.g. SMA200 or PRICE', ['PRICE', 'EMA21', 'SMA50', 'SMA200'])
 ];
 
-/** Share and dollar volume condition variables. */
+/** Dollar volume and volume moving-average condition variables. */
 const VOLUME_VARIABLES = [
     makeVariable('DOLLAR_VOLUME', 'DOLLAR_VOLUME (Current Dollar Volume)', 'e.g. 50000000', ['50000000', '25000000', '100000000']),
-    makeVariable('VOLUME', 'VOLUME (Current Volume)', 'e.g. 1000000 or VOLUME_SMA20', ['1000000', '500000', '2000000', 'VOLUME_SMA20', 'VOLUME_SMA50']),
     makeVariable('VOLUME_SMA20', 'VOLUME_SMA20 (20-day Avg Volume)', 'e.g. VOLUME_SMA50 * 90% or 1000000', ['VOLUME_SMA50', 'VOLUME_SMA50 * 90%', 'VOLUME_SMA50 * 80%', '1000000']),
     makeVariable('VOLUME_SMA50', 'VOLUME_SMA50 (50-day Avg Volume)', 'e.g. 1000000 or VOLUME_SMA20', ['VOLUME_SMA20', '1000000'])
 ];
 
-/** Historical volatility condition variables. */
+/** Average True Range (ATR / NATR) and ATR pullback condition variables. */
+const ATR_VARIABLES = [
+    {
+        value: 'NATR',
+        label: 'NATR (Normalized ATR % of Price)',
+        placeholder: 'e.g. 1.5',
+        allowCustom: true,
+        predefinedValues: [
+            { value: '1.5', label: '1.5%' },
+            { value: '2.0', label: '2.0%' },
+            { value: '3.0', label: '3.0%' },
+            { value: '5.0', label: '5.0%' }
+        ]
+    },
+    {
+        value: 'ATR',
+        label: 'ATR (Average True Range $)',
+        placeholder: 'e.g. 2.0',
+        allowCustom: true,
+        predefinedValues: [
+            { value: '1.0', label: '$1.00' },
+            { value: '2.0', label: '$2.00' },
+            { value: '5.0', label: '$5.00' },
+            { value: '10.0', label: '$10.00' }
+        ]
+    },
+    {
+        value: 'PRICE_DROP_FROM_HIGH_5D',
+        label: 'PRICE_DROP_FROM_HIGH_5D ($ Drop from 5D High)',
+        placeholder: 'e.g. 2 * ATR',
+        allowCustom: true,
+        predefinedValues: [
+            { value: '2 * ATR', label: '2 * ATR' },
+            { value: '3 * ATR', label: '3 * ATR' },
+            { value: '5.0', label: '$5.00' }
+        ]
+    },
+    {
+        value: 'PRICE_DROP_FROM_HIGH_20D',
+        label: 'PRICE_DROP_FROM_HIGH_20D ($ Drop from 20D High)',
+        placeholder: 'e.g. 2 * ATR',
+        allowCustom: true,
+        predefinedValues: [
+            { value: '2 * ATR', label: '2 * ATR' },
+            { value: '3 * ATR', label: '3 * ATR' },
+            { value: '10.0', label: '$10.00' }
+        ]
+    },
+    {
+        value: 'PRICE_DROP_FROM_HIGH_252D',
+        label: 'PRICE_DROP_FROM_HIGH_252D ($ Drop from 52W High)',
+        placeholder: 'e.g. 3 * ATR',
+        allowCustom: true,
+        predefinedValues: [
+            { value: '3 * ATR', label: '3 * ATR' },
+            { value: '5 * ATR', label: '5 * ATR' },
+            { value: '25.0', label: '$25.00' }
+        ]
+    },
+    {
+        value: 'ATR_DROP_FROM_HIGH_5D',
+        label: 'ATR_DROP_FROM_HIGH_5D (5D High Drop in ATRs)',
+        placeholder: 'e.g. 2.0',
+        allowCustom: true,
+        predefinedValues: [
+            { value: '1.5', label: '1.5 ATR' },
+            { value: '2.0', label: '2.0 ATR' },
+            { value: '3.0', label: '3.0 ATR' }
+        ]
+    },
+    {
+        value: 'ATR_DROP_FROM_HIGH_20D',
+        label: 'ATR_DROP_FROM_HIGH_20D (20D High Drop in ATRs)',
+        placeholder: 'e.g. 3.0',
+        allowCustom: true,
+        predefinedValues: [
+            { value: '2.0', label: '2.0 ATR' },
+            { value: '3.0', label: '3.0 ATR' },
+            { value: '4.0', label: '4.0 ATR' }
+        ]
+    },
+    {
+        value: 'ATR_DROP_FROM_HIGH_252D',
+        label: 'ATR_DROP_FROM_HIGH_252D (52W High Drop in ATRs)',
+        placeholder: 'e.g. 3.0',
+        allowCustom: true,
+        predefinedValues: [
+            { value: '3.0', label: '3.0 ATR' },
+            { value: '5.0', label: '5.0 ATR' }
+        ]
+    }
+];
+
+/** Historical and Implied volatility condition variables. */
 const HV_VARIABLES = [
     {
         value: 'HV_RANK',
@@ -85,6 +175,42 @@ const HV_VARIABLES = [
             { value: '20', label: '20%' },
             { value: '30', label: '30%' },
             { value: '40', label: '40%' },
+            { value: '50', label: '50%' }
+        ]
+    },
+    {
+        value: 'IV_PERCENTILE',
+        label: 'IV_PERCENTILE (Implied Volatility Percentile 0-100)',
+        placeholder: 'e.g. HV_RANK * 1.5 or 50',
+        allowCustom: true,
+        predefinedValues: [
+            { value: 'HV_RANK * 1.5', label: 'HV_RANK * 1.5' },
+            { value: '30', label: '30 (Low)' },
+            { value: '50', label: '50 (Median)' },
+            { value: '70', label: '70 (High)' }
+        ]
+    },
+    {
+        value: 'IV_RANK',
+        label: 'IV_RANK (Implied Volatility Rank 0-100)',
+        placeholder: 'e.g. HV_RANK * 1.5 or 50',
+        allowCustom: true,
+        predefinedValues: [
+            { value: 'HV_RANK * 1.5', label: 'HV_RANK * 1.5' },
+            { value: '30', label: '30 (Low)' },
+            { value: '50', label: '50 (Median)' },
+            { value: '70', label: '70 (High)' }
+        ]
+    },
+    {
+        value: 'CURRENT_IV',
+        label: 'CURRENT_IV (30D ATM IV %)',
+        placeholder: 'e.g. HISTORICAL_VOLATILITY or 30',
+        allowCustom: true,
+        predefinedValues: [
+            { value: 'HISTORICAL_VOLATILITY', label: 'HISTORICAL_VOLATILITY' },
+            { value: 'HISTORICAL_VOLATILITY * 1.2', label: 'HISTORICAL_VOLATILITY * 1.2' },
+            { value: '30', label: '30%' },
             { value: '50', label: '50%' }
         ]
     }
@@ -152,6 +278,8 @@ const TRADE_VARIABLES = [
     { value: 'CAGR', label: 'CAGR (%)' },
     { value: 'IV_PERCENTILE', label: 'IV_PERCENTILE' },
     { value: 'IV_RANK', label: 'IV_RANK' },
+    { value: 'HV_RANK', label: 'HV_RANK' },
+    { value: 'HISTORICAL_VOLATILITY', label: 'HISTORICAL_VOLATILITY (%)' },
     { value: 'LOWER_BREAKEVEN_PRICE', label: 'LOWER_BREAKEVEN_PRICE ($)', placeholder: 'e.g. LOWER_EXPECTED_MOVE_PRICE' },
     { value: 'UPPER_BREAKEVEN_PRICE', label: 'UPPER_BREAKEVEN_PRICE ($)', placeholder: 'e.g. UPPER_EXPECTED_MOVE_PRICE' },
     { value: 'LOWER_EXPECTED_MOVE_PRICE', label: 'LOWER_EXPECTED_MOVE_PRICE ($)' },
@@ -247,7 +375,7 @@ const EARNINGS_PRESETS = [
 ];
 
 export {
-    CONDITION_OPERATORS, MA_VARIABLES, VOLUME_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES,
+    CONDITION_OPERATORS, MA_VARIABLES, VOLUME_VARIABLES, ATR_VARIABLES, HV_VARIABLES, PRICE_DROP_VARIABLES,
     STRATEGY_TYPES, TRADE_VARIABLES, LEG_VARIABLES, STRATEGY_LEG_CONFIG, STRATEGY_SCALAR_FIELDS,
     EARNINGS_PRESETS
 };

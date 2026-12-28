@@ -236,4 +236,20 @@ public class ScreenerControllerTest {
         mockMvc.perform(delete("/api/results/custom/screeners/123"))
                 .andExpect(status().isInternalServerError());
     }
+
+    @Test
+    public void testExecuteCustomScreener_UnsupportedFilterKeyReturns400() throws Exception {
+        when(technicalFilterChainParser.parseTechnicalFilters(org.mockito.ArgumentMatchers.anyMap()))
+                .thenThrow(new IllegalArgumentException("Unsupported technical filter: 'VOLUME'"));
+        CustomScreenerRequest req = CustomScreenerRequest.builder()
+                .screenerType("RSI_OVERSOLD")
+                .securities("AAPL")
+                .technicalFilters(Map.of("VOLUME", Map.of("conditions", List.of("DOLLAR_VOLUME >= 50000000"))))
+                .build();
+        mockMvc.perform(post("/api/execute/custom-screener")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Unsupported technical filter: 'VOLUME'"));
+    }
 }

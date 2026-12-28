@@ -27,7 +27,8 @@ const appState = {
     activeDashboardFilters: {},
     filterDescriptions: {},
     learningStrategies: [],
-    learningGreeks: []
+    learningGreeks: [],
+    expectedMoveCache: new Map()
 };
 
 /**
@@ -120,26 +121,4 @@ const CardStore = {
     }
 };
 
-/** Resets all mutable UI state fields in `appState` between test runs. */
-function resetAppState() {
-    appState.appConfig = null;
-    appState.userRole = 'ADMIN';
-    appState.allowedPages = [];
-    appState.cancellationRequested = false;
-    appState.currentExecutionTaskName = '';
-    appState.logSortColumn = null;
-    appState.logSortAsc = true;
-    appState.tableSortState = {};
-    appState.tradeDataMap = {};
-    appState.tradeStrategyIdMap = {};
-    appState.tradeStrategyTypeMap = {};
-    appState.cardFilterConfigMap = {};
-    appState.cardNameMap = {};
-    appState.strategyColumnsConfig = null;
-    appState.activeDashboardFilters = {};
-    appState.filterDescriptions = {};
-    appState.learningStrategies = [];
-    appState.learningGreeks = [];
-}
-
-export { isNodeTestEnv, appState, uiHooks, CardStore, resetAppState };
+export { isNodeTestEnv, appState, uiHooks, CardStore };

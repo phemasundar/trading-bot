@@ -162,36 +162,6 @@ public class TechnicalScreener {
     }
 
     /**
-     * Screens {@code symbols} against technical indicators and fundamental conditions
-     * without attaching a screener log prefix.
-     *
-     * @param symbols               list of stock tickers to evaluate
-     * @param filterChain           technical indicator settings and filter expressions
-     * @param fundamentalConditions optional fundamental filter conditions (nullable)
-     * @param alertCallback         optional error notification callback
-     * @return list of matching {@link ScreeningResult} entries
-     */
-    public List<ScreeningResult> screenStocks(
-            List<String> symbols,
-            TechnicalFilterChain filterChain,
-            FundamentalFilterConditions fundamentalConditions,
-            BiConsumer<String, String> alertCallback) {
-        return screenStocks(symbols, filterChain, fundamentalConditions, alertCallback, null);
-    }
-
-    /**
-     * Convenience overload without fundamental conditions or screener log prefix.
-     *
-     * @param symbols       list of stock tickers to evaluate
-     * @param filterChain   technical indicator settings and filter expressions
-     * @param alertCallback optional error notification callback
-     * @return list of matching {@link ScreeningResult} entries
-     */
-    public List<ScreeningResult> screenStocks(List<String> symbols, TechnicalFilterChain filterChain, BiConsumer<String, String> alertCallback) {
-        return screenStocks(symbols, filterChain, null, alertCallback, null);
-    }
-
-    /**
      * Convenience overload without fundamental conditions.
      *
      * @param symbols       list of stock tickers to evaluate
@@ -224,9 +194,9 @@ public class TechnicalScreener {
             return null;
         }
 
-        Double hvRank = (hvPeriod != null && hvPeriod > 0)
-                ? volatilityCalculator.calculateHvRank(priceHistory, hvPeriod)
-                : null;
+        VolatilityCalculator.HvMetrics hvMetrics = (hvPeriod != null && hvPeriod > 0)
+                ? volatilityCalculator.calculateHvMetrics(priceHistory, hvPeriod)
+                : new VolatilityCalculator.HvMetrics(null, null);
 
         BarSeries series = TechnicalIndicatorUtils.buildBarSeries(symbol, priceHistory);
         if (series.getBarCount() == 0) {
@@ -247,7 +217,8 @@ public class TechnicalScreener {
             }
         }
 
-        return StockIndicatorCalculator.calculateIndicators(symbol, series, hvRank, indicators, conditions, quoteData);
+        return StockIndicatorCalculator.calculateIndicators(
+                symbol, series, hvMetrics.historicalVolatility(), hvMetrics.hvRank(), indicators, conditions, quoteData);
     }
 
     /**

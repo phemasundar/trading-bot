@@ -166,11 +166,9 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
                 dividendYield,
                 callPremium,
                 strikePrice,
-                dte,
                 extrinsic,
                 costOfOptionBuyingPerStock,
                 costOfBuyingPerStock,
-                marginRate,
                 breakEvenPct,
                 breakevenCAGR,
                 costSavingsPercent);
@@ -190,7 +188,6 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
                 .finalCostOfOption(c.costOfOptionBuyingPerStock())
                 .finalCostOfBuying(c.costOfBuyingPerStock())
                 .dividendYield(c.dividendYield())
-                .interestRatePaidForMargin(c.marginInterestRate())
                 .netCredit(netCredit)
                 .maxLoss(c.callPremium() * 100)
                 .currentPrice(c.currentPrice())
@@ -334,11 +331,9 @@ public class LongCallLeapStrategy extends AbstractTradingStrategy {
             double dividendYield,
             double callPremium,
             double strikePrice,
-            int dte,
             double extrinsic,
             double costOfOptionBuyingPerStock,
             double costOfBuyingPerStock,
-            double marginInterestRate,
             double breakEvenPct,
             double breakevenCAGR,
             double costSavingsPercent) {

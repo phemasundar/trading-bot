@@ -1,7 +1,6 @@
 package com.hemasundar.options.models;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.hemasundar.technical.MathExpression;
 import com.hemasundar.technical.RelationalOperator;
@@ -29,7 +28,6 @@ import java.util.function.BiConsumer;
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class OptionsStrategyFilter {
 
@@ -150,7 +148,7 @@ public class OptionsStrategyFilter {
         if (filterExpressions == null) {
             return Collections.emptyList();
         }
-        Set<String> volatilityVars = Set.of("IV_RANK", "IV_PERCENTILE", "HV_RANK", "CURRENT_IV");
+        Set<String> volatilityVars = Set.of("IV_RANK", "IV_PERCENTILE", "HV_RANK", "HISTORICAL_VOLATILITY", "CURRENT_IV");
         return filterExpressions.stream()
                 .filter(e -> volatilityVars.contains(e.getLeftVariable().toUpperCase()))
                 .toList();

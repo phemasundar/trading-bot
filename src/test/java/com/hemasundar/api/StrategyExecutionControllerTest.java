@@ -395,4 +395,18 @@ public class StrategyExecutionControllerTest {
 
         verify(stateTracker).finishGlobalExecution();
     }
+
+    @Test
+    public void testExecuteCustomStrategy_UnsupportedFilterReturns400() throws Exception {
+        CustomExecuteRequest req = CustomExecuteRequest.builder()
+                .strategyType("PUT_CREDIT_SPREAD")
+                .securities("AAPL")
+                .filter(Map.of("badKey", 123))
+                .build();
+        mockMvc.perform(post("/api/execute/custom")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Unsupported filter parameter: 'badKey'"));
+    }
 }

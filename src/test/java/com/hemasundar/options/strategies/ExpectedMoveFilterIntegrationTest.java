@@ -86,7 +86,7 @@ public class ExpectedMoveFilterIntegrationTest {
             assertTrue(setup.getExpectedMove().isValid());
         }
 
-        Trade dto = Trade.fromTradeSetup(trades.get(0), "SPY");
+        Trade dto = Trade.fromTradeSetup(trades.get(0), "SPY", null);
         assertEquals(dto.getExpectedMoveLowerPrice(), 483.0, 0.01);
         assertEquals(dto.getExpectedMoveUpperPrice(), 517.0, 0.01);
         assertEquals(dto.getExpectedMoveTier(), "Tier 2");
@@ -247,7 +247,7 @@ public class ExpectedMoveFilterIntegrationTest {
         assertNull(ccs.getEffectiveLowerBreakEvenPrice());
         assertEquals(ccs.getEffectiveUpperBreakEvenPrice(), 112.0, 0.01);
 
-        Trade leapDto = Trade.fromTradeSetup(leap, "AAPL");
+        Trade leapDto = Trade.fromTradeSetup(leap, "AAPL", null);
         assertEquals(leapDto.getExpectedMoveReason(), "LEAPS");
         assertTrue(leapDto.getTradeDetails().contains("EM (1σ, LEAPS): $74.00 – $135.00 (-$26.00 / +$35.00"));
         assertTrue(leapDto.getTradeDetails().contains("EM tier selection notes: LEAPS"));

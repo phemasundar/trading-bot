@@ -231,13 +231,13 @@ describe('Technical Filters Form Filling', () => {
 
         const techFilters = {
             RSI: { condition: 'RSI_UNDER_30' },
-            VOLUME: { conditions: ['VOLUME >= 1000000'] }
+            DOLLAR_VOLUME: { conditions: ['DOLLAR_VOLUME >= 50000000'] }
         };
 
         fillTechFiltersForm(techFilters);
 
         expect(document.querySelector('[data-tech-filter="RSI"][data-tech-field="condition"]').value).toBe('RSI_UNDER_30');
-        expect(getConditionsFromContainer('volume-conditions')).toEqual(['VOLUME >= 1000000']);
+        expect(getConditionsFromContainer('volume-conditions')).toEqual(['DOLLAR_VOLUME >= 50000000']);
     });
 
     test('parseConditionString parses valid rules and handles invalid inputs', () => {
@@ -390,9 +390,10 @@ describe('Technical Filters Form Filling', () => {
         expect(priceVar.predefinedValues.map(p => p.value)).toContain('SMA50');
         expect(priceVar.predefinedValues.map(p => p.value)).toContain('BB_LOWER');
 
-        const volVar = VOLUME_VARIABLES.find(v => v.value === 'VOLUME');
+        const volVar = VOLUME_VARIABLES.find(v => v.value === 'DOLLAR_VOLUME');
         expect(volVar).toBeDefined();
-        expect(volVar.predefinedValues.map(p => p.value)).toContain('1000000');
+        expect(volVar.predefinedValues.map(p => p.value)).toContain('50000000');
+        expect(VOLUME_VARIABLES.find(v => v.value === 'VOLUME')).toBeUndefined();
 
         const hvVar = HV_VARIABLES.find(v => v.value === 'HV_RANK');
         expect(hvVar).toBeDefined();

@@ -113,6 +113,13 @@ function buildScreenerTable(results, cardId = null) {
     const state = cardId ? (appState.tableSortState[cardId] || { column: null, direction: 'asc' }) : null;
     const th = createSortableHeaderFn(cardId, state);
 
+    const cfg = cardId ? CardStore.getFilterConfig(cardId) : null;
+    const isAtrScreener = !!(cfg && (cfg.screenerType === 'ATR' || (cfg.technicalFilters && cfg.technicalFilters.AVERAGE_TRUE_RANGE)));
+    const isVolatilityScreener = !!(cfg && (
+        cfg.screenerType === 'VOLATILITY'
+        || (cfg.technicalFilters && (cfg.technicalFilters.VOLATILITY || cfg.technicalFilters.IMPLIED_VOLATILITY))
+    ));
+
     let hasRsi = false;
     let hasBb = false;
     let hasVolume = false;
@@ -129,6 +136,9 @@ function buildScreenerTable(results, cardId = null) {
         }
     }
     const maPeriods = Array.from(maPeriodsSet).toSorted((a, b) => b - a);
+    const showAtrCols = isAtrScreener && results.some(r => r.atr != null);
+    const showVolCols = isVolatilityScreener || (!hasRsi && !hasBb && !showAtrCols
+        && results.some(r => r.historicalVolatility != null || r.ivPercentile != null));
 
     let html = `<table class="data-table ledger-table">
         <thead><tr>
@@ -139,6 +149,8 @@ function buildScreenerTable(results, cardId = null) {
             ${hasVolume ? th('volume', 'Volume') : ''}
             ${hasRsi ? th('rsi', 'RSI') : ''}
             ${hasBb ? '<th>BB (L-U)</th>' : ''}
+            ${showAtrCols ? `${th('atr', 'ATR')}\n            ${th('natr', 'NATR')}` : ''}
+            ${showVolCols ? `${th('hv', 'HV %')}\n            ${th('hvRank', 'HV Rank')}\n            ${th('ivPercentile', 'IV %ile / Rank')}` : ''}
             ${maPeriods.map(p => th(`ma_${p}`, `SMA ${p}`)).join('\n            ')}
         </tr></thead><tbody>`;
 
@@ -193,6 +205,41 @@ function buildScreenerTable(results, cardId = null) {
             detailLines.push(maLine);
         }
 
+        if (typeof r.atr === 'number') {
+            const natrVal = (typeof r.currentPrice === 'number' && r.currentPrice > 0)
+                ? ((r.atr / r.currentPrice) * 100).toFixed(2) + '%'
+                : null;
+            detailLines.push(`📏 ATR: $${r.atr.toFixed(2)}${natrVal ? ` (NATR: ${natrVal})` : ''}`);
+        }
+
+        if (typeof r.historicalVolatility === 'number' || typeof r.historicalVolatilityRank === 'number') {
+            const hvParts = [];
+            if (typeof r.historicalVolatility === 'number') hvParts.push(`${r.historicalVolatility.toFixed(1)}%`);
+            if (typeof r.historicalVolatilityRank === 'number') hvParts.push(`Rank: ${r.historicalVolatilityRank.toFixed(1)}`);
+            detailLines.push(`📈 HV: ${hvParts.join(' · ')}`);
+        }
+
+        if (typeof r.ivPercentile === 'number' || typeof r.ivRank === 'number' || typeof r.currentIV === 'number') {
+            const ivParts = [];
+            if (typeof r.ivPercentile === 'number') ivParts.push(`%ile: ${r.ivPercentile.toFixed(1)}%`);
+            if (typeof r.ivRank === 'number') ivParts.push(`Rank: ${r.ivRank.toFixed(1)}%`);
+            if (typeof r.currentIV === 'number') ivParts.push(`ATM: ${r.currentIV.toFixed(1)}%`);
+            detailLines.push(`📊 IV: ${ivParts.join(' · ')}`);
+        }
+
+        const atrCell = showAtrCols
+            ? `<td data-zone="metric" data-col="atr" data-label="ATR" class="text-mono">${typeof r.atr === 'number' ? '$' + r.atr.toFixed(2) : '-'}</td>
+            <td data-zone="metric" data-col="natr" data-label="NATR" class="text-mono">${(typeof r.atr === 'number' && typeof r.currentPrice === 'number' && r.currentPrice > 0) ? ((r.atr / r.currentPrice) * 100).toFixed(2) + '%' : '-'}</td>`
+            : '';
+        const ivPair = (typeof r.ivPercentile === 'number' || typeof r.ivRank === 'number')
+            ? `${typeof r.ivPercentile === 'number' ? r.ivPercentile.toFixed(1) + '%' : '-'} / ${typeof r.ivRank === 'number' ? r.ivRank.toFixed(1) + '%' : '-'}`
+            : '-';
+        const volColsHtml = showVolCols
+            ? `<td data-zone="metric" data-col="hv" data-label="HV %" class="text-mono">${typeof r.historicalVolatility === 'number' ? r.historicalVolatility.toFixed(1) + '%' : '-'}</td>
+            <td data-zone="metric" data-col="hvRank" data-label="HV Rank" class="text-mono">${typeof r.historicalVolatilityRank === 'number' ? r.historicalVolatilityRank.toFixed(1) : '-'}</td>
+            <td data-zone="metric" data-col="ivPercentile" data-label="IV %ile / Rank" class="text-mono">${ivPair}</td>`
+            : '';
+
         const detailStr = escapeAttr(detailLines.join('\n'));
         const techIndicatorsAttr = escapeAttr(r.allTechnicalIndicatorsSummary || '');
 
@@ -204,6 +251,8 @@ function buildScreenerTable(results, cardId = null) {
             ${hasVolume ? `<td data-zone="metric" data-col="volume" data-label="Volume">${volume}</td>` : ''}
             ${hasRsi ? `<td data-zone="metric" data-col="rsi" data-label="RSI">${rsi}</td>` : ''}
             ${hasBb ? `<td data-zone="metric" data-col="bb" data-label="BB (L-U)" class="text-muted small">${bb}</td>` : ''}
+            ${atrCell}
+            ${volColsHtml}
             ${maPeriods.map(p => {
                 const val = r.maValues && r.maValues[p];
                 return `<td data-zone="metric" data-col="ma_${p}" data-label="SMA ${p}">${(typeof val === 'number' && val !== 0) ? val.toFixed(2) : '-'}</td>`;

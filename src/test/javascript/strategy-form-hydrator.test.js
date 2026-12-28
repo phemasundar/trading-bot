@@ -335,13 +335,14 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
             RSI: { condition: 'OVERSOLD' },
             BOLLINGER_BAND: { condition: 'LOWER_BAND' },
             SIMPLE_MOVING_AVERAGE: { conditions: ['PRICE >= SMA50', 'SMA50 >= SMA200'] },
-            VOLUME: { conditions: ['VOLUME >= 1000000', 'VOLUME_SMA20 >= VOLUME_SMA50 * 90%'] },
+            DOLLAR_VOLUME: { conditions: ['DOLLAR_VOLUME >= 50000000'] },
+            VOLUME_SMA: { conditions: ['VOLUME_SMA20 >= VOLUME_SMA50 * 90%'] },
             HISTORICAL_VOLATILITY: { config: { period: 20 }, conditions: ['HV_RANK >= 25'] },
             PRICE_DROP: { config: { lookbackDays: 0 }, conditions: ['DROP_PCT >= 3.0'] }
         });
 
         expect(getConditionsFromContainer('ma-conditions')).toEqual(['PRICE >= SMA50', 'SMA50 >= SMA200']);
-        expect(getConditionsFromContainer('volume-conditions')).toEqual(['VOLUME >= 1000000', 'VOLUME_SMA20 >= VOLUME_SMA50 * 90%']);
+        expect(getConditionsFromContainer('volume-conditions')).toEqual(['DOLLAR_VOLUME >= 50000000', 'VOLUME_SMA20 >= VOLUME_SMA50 * 90%']);
         expect(getConditionsFromContainer('hv-conditions')).toEqual(['HV_RANK >= 25']);
         expect(getConditionsFromContainer('priceDrop-conditions')).toEqual(['DROP_PCT >= 3.0']);
         expect(document.querySelector('[data-tech-filter="HISTORICAL_VOLATILITY"][data-tech-field="period"]').value).toBe('20');
@@ -365,7 +366,7 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
         `;
 
         addConditionRow('ma-conditions', MA_VARIABLES, 'PRICE >= SMA50');
-        addConditionRow('volume-conditions', VOLUME_VARIABLES, 'VOLUME >= 1000000');
+        addConditionRow('volume-conditions', VOLUME_VARIABLES, 'DOLLAR_VOLUME >= 50000000');
         addConditionRow('hv-conditions', HV_VARIABLES, 'HV_RANK >= 25');
         addConditionRow('priceDrop-conditions', PRICE_DROP_VARIABLES, 'DROP_PCT >= 3.0');
 
@@ -373,7 +374,7 @@ describe('Strategy Form Hydrator & Condition Builder Tests', () => {
         expect(tf.RSI.condition).toBe('BULLISH_CROSSOVER');
         expect(tf.BOLLINGER_BAND.condition).toBe('LOWER_BAND');
         expect(tf.SIMPLE_MOVING_AVERAGE.conditions).toEqual(['PRICE >= SMA50']);
-        expect(tf.VOLUME.conditions).toEqual(['VOLUME >= 1000000']);
+        expect(tf.DOLLAR_VOLUME.conditions).toEqual(['DOLLAR_VOLUME >= 50000000']);
         expect(tf.HISTORICAL_VOLATILITY.config.period).toBe(20);
         expect(tf.HISTORICAL_VOLATILITY.conditions).toEqual(['HV_RANK >= 25']);
         expect(tf.PRICE_DROP.config.lookbackDays).toBe(5);

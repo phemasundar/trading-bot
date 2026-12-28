@@ -241,9 +241,11 @@ function renderFilterGrid(cfg) {
 const TECH_FILTER_LABELS = {
     RSI:                   'RSI Condition',
     BOLLINGER_BAND:        'Bollinger Band',
-    VOLUME:                'Volume Rules',
     DOLLAR_VOLUME:         'Dollar Volume Rules',
+    VOLUME_SMA:            'Volume SMA Rules',
     HISTORICAL_VOLATILITY: 'Historical Volatility',
+    IMPLIED_VOLATILITY:    'Implied Volatility',
+    VOLATILITY:            'Volatility Rules',
     PRICE_DROP:            'Price Drop',
     SIMPLE_MOVING_AVERAGE: 'Moving Average Rules',
     EXP_MOVING_AVERAGE:    'Exponential Moving Average Rules',
@@ -260,7 +262,8 @@ const SCREENER_TYPE_LABELS = {
     BELOW_200_DAY_SMA:        'Below 200 Day SMA',
     PRICE_DROP:               'Price Drop',
     HIGH_52W_DROP:            '52-Week High Drop',
-    ATR:                      'Average True Range'
+    ATR:                      'Average True Range',
+    VOLATILITY:               'Volatility (IV / HV)'
 };
 
 /** Human-friendly labels for technical filter condition values. */

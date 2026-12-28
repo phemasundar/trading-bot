@@ -74,7 +74,7 @@ public class SecurityIndicatorsRepositoryTest {
                 + "\"bollinger\":{\"default\":{\"lower\":100.0,\"middle\":110.0,\"upper\":120.0,\"priceTouchingLower\":true,\"priceTouchingUpper\":false}},"
                 + "\"moving_averages\":{\"sma\":{\"20\":108.0,\"50\":105.0},\"ema\":{\"9\":109.0}},"
                 + "\"volume\":{\"currentVolume\":5000000,\"sma\":{\"20\":4500000.0}},"
-                + "\"volatility\":{\"atr\":{\"value\":3.2},\"historicalVolatility\":{\"hvRank\":64.0},\"impliedVolatility\":{\"ivPercentile\":70.0,\"ivRank\":60.0,\"currentIV\":29.0,\"recordCount\":90}}}"
+                + "\"volatility\":{\"atr\":{\"value\":3.2},\"historicalVolatility\":{\"value\":27.5,\"hvRank\":64.0},\"impliedVolatility\":{\"ivPercentile\":70.0,\"ivRank\":60.0,\"currentIV\":29.0,\"recordCount\":90}}}"
                 + "]";
 
         when(client.get(anyString())).thenReturn(new SupabaseResponse(200, richJson));
@@ -91,6 +91,7 @@ public class SecurityIndicatorsRepositoryTest {
         Assert.assertEquals(msft.getVolume(), 5000000L);
         Assert.assertEquals(msft.getVolumeMaValues().get(20), 4500000.0);
         Assert.assertEquals(msft.getAtr(), 3.2);
+        Assert.assertEquals(msft.getHistoricalVolatility(), 27.5);
         Assert.assertEquals(msft.getHistoricalVolatilityRank(), 64.0);
         Assert.assertEquals(msft.getIvPercentile(), 70.0);
         Assert.assertEquals(msft.getIvRank(), 60.0);

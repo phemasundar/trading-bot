@@ -125,10 +125,11 @@ public class SecurityIndicatorsRepository {
                     atrNode.put("value", r.getAtr());
                     volaContainer.set("atr", atrNode);
                 }
-                if (r.getHistoricalVolatilityRank() != null) {
+                if (r.getHistoricalVolatility() != null || r.getHistoricalVolatilityRank() != null) {
                     ObjectNode hvNode = mapper.createObjectNode();
                     hvNode.put("period", 20);
-                    hvNode.put("hvRank", r.getHistoricalVolatilityRank());
+                    if (r.getHistoricalVolatility() != null) hvNode.put("value", r.getHistoricalVolatility());
+                    if (r.getHistoricalVolatilityRank() != null) hvNode.put("hvRank", r.getHistoricalVolatilityRank());
                     volaContainer.set("historicalVolatility", hvNode);
                 }
                 if (r.getIvPercentile() != null || r.getIvRank() != null || r.getCurrentIV() != null || r.getIvDays() != null) {
@@ -355,6 +356,9 @@ public class SecurityIndicatorsRepository {
             if (!volaNode.isMissingNode() && !volaNode.isNull()) {
                 if (volaNode.path("atr").hasNonNull("value")) {
                     builder.atr(volaNode.path("atr").get("value").asDouble());
+                }
+                if (volaNode.path("historicalVolatility").hasNonNull("value")) {
+                    builder.historicalVolatility(volaNode.path("historicalVolatility").get("value").asDouble());
                 }
                 if (volaNode.path("historicalVolatility").hasNonNull("hvRank")) {
                     builder.historicalVolatilityRank(volaNode.path("historicalVolatility").get("hvRank").asDouble());

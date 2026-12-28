@@ -33,21 +33,6 @@ public class OptionsStrategyFilterTest {
     }
 
     @Test
-    public void testLegFilterExpressionsEvaluation() {
-        OptionChainResponse.OptionData leg = new OptionChainResponse.OptionData();
-        leg.setDelta(-0.20);
-        leg.setOpenInterest(250);
-
-        LegFilter legFilter = LegFilter.builder()
-                .filterExpressions(MathExpressionParser.parseRules(List.of("DELTA <= 0.25", "OPEN_INTEREST >= 100")))
-                .build();
-
-        assertTrue(LegFilter.passes(legFilter, leg));
-        assertTrue(LegFilter.passes(null, leg));
-        assertFalse(legFilter.passes(null));
-    }
-
-    @Test
     public void testEarningsFilterExpressionsJsonIgnored() throws Exception {
         OptionsStrategyFilter filter = OptionsStrategyFilter.builder()
                 .targetDTE(30)

@@ -1,8 +1,6 @@
 package com.hemasundar.utils;
 
 import com.hemasundar.pojos.PriceHistoryResponse;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
@@ -21,23 +19,43 @@ public class VolatilityCalculator {
     private static final int TRADING_DAYS_PER_YEAR = 252;
 
     /**
+     * Immutable pair holding annualized historical volatility (%) and its rolling min-max rank (0–100).
+     *
+     * @param historicalVolatility latest annualized historical volatility percentage
+     * @param hvRank               min-max rank of {@code historicalVolatility} across the rolling window
+     */
+    public record HvMetrics(Double historicalVolatility, Double hvRank) {}
+
+    /**
      * Calculates the Historical Volatility Rank.
-     * 
+     *
+     * @param priceHistory Price history response with candle data
+     * @param period       The rolling window period (e.g., 20)
+     * @return HV Rank (0.0 to 100.0), or null if calculation fails
+     */
+    public Double calculateHvRank(PriceHistoryResponse priceHistory, int period) {
+        HvMetrics metrics = calculateHvMetrics(priceHistory, period);
+        return metrics != null ? metrics.hvRank() : null;
+    }
+
+    /**
+     * Calculates both the latest annualized Historical Volatility (%) and its rolling min-max rank (0–100).
+     *
      * Formula:
      * 1. Calculate daily log returns for the entire available history.
      * 2. For each day (from index `period` to end), calculate the standard deviation
      *    of the preceding `period` log returns.
-     * 3. Annualize each standard deviation: stdDev × √252
-     * 4. Calculate the Min-Max rank: (Current - Low) / (High - Low) * 100
+     * 3. Annualize each standard deviation: stdDev × √252 × 100.
+     * 4. When at least two rolling values exist, calculate Min-Max rank: (Current - Low) / (High - Low) * 100.
      *
      * @param priceHistory Price history response with candle data
-     * @param period The rolling window period (e.g., 20)
-     * @return HV Rank (0.0 to 100.0), or null if calculation fails
+     * @param period       The rolling window period (e.g., 20)
+     * @return {@link HvMetrics} containing current HV (%) and HV Rank (fields may be null when data is insufficient)
      */
-    public Double calculateHvRank(PriceHistoryResponse priceHistory, int period) {
+    public HvMetrics calculateHvMetrics(PriceHistoryResponse priceHistory, int period) {
         if (priceHistory == null || CollectionUtils.isEmpty(priceHistory.getCandles())) {
             log.warn("Cannot calculate volatility rank: price history is null or empty");
-            return null;
+            return new HvMetrics(null, null);
         }
 
         List<PriceHistoryResponse.CandleData> candles = priceHistory.getCandles();
@@ -46,7 +64,7 @@ public class VolatilityCalculator {
         if (candles.size() <= period) {
             log.warn("Cannot calculate volatility rank for {}: insufficient data ({} candles, period {})",
                     priceHistory.getSymbol(), candles.size(), period);
-            return null;
+            return new HvMetrics(null, null);
         }
 
         // Calculate log returns
@@ -57,15 +75,15 @@ public class VolatilityCalculator {
 
             if (previousPrice <= 0 || currentPrice <= 0) {
                 log.warn("Invalid price data for {}: price <= 0", priceHistory.getSymbol());
-                return null;
+                return new HvMetrics(null, null);
             }
 
             logReturns[i - 1] = Math.log(currentPrice / previousPrice);
         }
 
         int numHvs = logReturns.length - period + 1;
-        if (numHvs <= 1) {
-            return null; // Not enough historical HVs to compute a rank
+        if (numHvs < 1) {
+            return new HvMetrics(null, null);
         }
 
         double[] rollingHvs = new double[numHvs];
@@ -75,6 +93,9 @@ public class VolatilityCalculator {
         }
 
         double currentHv = rollingHvs[numHvs - 1];
+        if (numHvs == 1) {
+            return new HvMetrics(currentHv, null);
+        }
 
         // Calculate Min-Max Rank (Industry standard for HV/IV Rank)
         double minHv = Double.MAX_VALUE;
@@ -85,17 +106,14 @@ public class VolatilityCalculator {
             if (hv > maxHv) maxHv = hv;
         }
 
-        double rank;
-        if (maxHv == minHv) {
-            rank = 0.0; // Avoid division by zero if volatility is perfectly flat
-        } else {
-            rank = ((currentHv - minHv) / (maxHv - minHv)) * 100.0;
-        }
+        double rank = (maxHv == minHv)
+                ? 0.0 // Avoid division by zero if volatility is perfectly flat
+                : ((currentHv - minHv) / (maxHv - minHv)) * 100.0;
 
-        log.debug("Calculated HV Rank for {}: {} (current HV: {}%, period: {}, data points: {})",
-                priceHistory.getSymbol(), rank, currentHv, period, numHvs);
+        log.debug("Calculated HV for {}: {}% (rank: {}, period: {}, data points: {})",
+                priceHistory.getSymbol(), currentHv, rank, period, numHvs);
 
-        return rank;
+        return new HvMetrics(currentHv, rank);
     }
 
     /**

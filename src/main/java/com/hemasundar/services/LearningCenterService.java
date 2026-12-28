@@ -67,22 +67,6 @@ public class LearningCenterService {
     }
 
     /**
-     * Retrieves a strategy description by its ID (filename without .md).
-     *
-     * @param id strategy identifier
-     * @return optional containing the strategy description if found
-     */
-    public Optional<StrategyDescriptionDto> getStrategyById(String id) {
-        if (StringUtils.isBlank(id)) {
-            return Optional.empty();
-        }
-        String targetId = id.trim();
-        return loadAllDescriptions().stream()
-                .filter(s -> s.getId().equalsIgnoreCase(targetId))
-                .findFirst();
-    }
-
-    /**
      * Discovers and parses all markdown files in {@code static/descriptions/}, memoizing the result in memory.
      *
      * @return cached unmodifiable list of parsed strategy descriptions
@@ -327,22 +311,6 @@ public class LearningCenterService {
         snapshot = List.copyOf(results);
         cachedGreeks = snapshot;
         return snapshot;
-    }
-
-    /**
-     * Retrieves an Option Greek description by its identifier.
-     *
-     * @param id greek identifier (e.g. delta, gamma)
-     * @return optional containing the Greek description if found
-     */
-    public Optional<OptionGreekDto> getGreekById(String id) {
-        if (StringUtils.isBlank(id)) {
-            return Optional.empty();
-        }
-        String targetId = id.trim();
-        return getOptionGreeks().stream()
-                .filter(g -> g.getId().equalsIgnoreCase(targetId))
-                .findFirst();
     }
 
     /**
